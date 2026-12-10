@@ -79,7 +79,7 @@
     <input id="nameInput" type="text" maxlength="14" autocomplete="nickname"
            autocapitalize="words" enterkeyhint="send" placeholder="nama kamu"
            aria-label="Nama untuk papan skor global" />
-    <p class="sr-only">Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, dan SUARA. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, dan Ambatron yang terbuka setelah mengumpulkan 25, 75, 150, dan 300 tempe goreng. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai.</p>
+    <p class="sr-only">Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, SUARA, TANTANGAN HARIAN, CARA MAIN, dan APA YG BARU. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, dan Ambatron yang terbuka setelah mengumpulkan 25, 75, 150, dan 300 tempe goreng. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai.</p>
 
     <script>
     (function () {
@@ -244,7 +244,7 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'title'; // title | characters | leaderboard | playing | paused | dead
+      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | playing | paused | dead
       var uiTime = 0; /* menu/wiggle clock: keeps running while gameplay is paused */
       var wiggleIdx = -1, wiggleStart = -10; /* silhouette tap feedback */
       var score = 0, best = 0, newBest = false;
@@ -778,6 +778,251 @@
         }
       }
 
+
+      /* ---------------- meta layer: daily / tutorial / changelog / ranks ----------------
+         Kathleen approved the full review list: daily challenges, teaching
+         hints, first-run tutorial, in-game changelog, and an endgame rank +
+         golden tempe layer. All of it persists in the same localStorage
+         save family the wallet/best/unlocks already use. */
+      var BUILD_VERSION = '2026.12.11-tantangan';
+      var DAILY_KEY = 'ambalamuse-daily-v1';
+      var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
+      var HINTS_KEY = 'ambalamuse-hints-seen';
+      var CHANGELOG_KEY = 'ambalamuse-changelog-seen';
+      function loadJSON(key, fallback) {
+        try {
+          var v = JSON.parse(localStorage.getItem(key) || 'null');
+          return v == null ? fallback : v;
+        } catch (e) { return fallback; }
+      }
+      function saveJSON(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+      }
+      function loadFlag(key) {
+        try { return localStorage.getItem(key) === '1'; } catch (e) { return false; }
+      }
+      function saveFlag(key) {
+        try { localStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+      }
+
+      /* endgame ranks: gelar Rongawi from wallet tempe + best score.
+         Visible on the menu from day one so the goal after Ambatron
+         (300) is never a dead end. */
+      var RANKS = [
+        { at: 0,   title: 'PEMULA RONGAVI' },
+        { at: 50,  title: 'PENJELAJAH RONGAVI' },
+        { at: 120, title: 'PEMBURU TEMPE' },
+        { at: 250, title: 'PENJAGA RONGAVI' },
+        { at: 420, title: 'KSATRIA RONGAVI' },
+        { at: 680, title: 'LEGENDA RONGAVI' }
+      ];
+      function rankInfo() {
+        var points = wallet + best * 2;
+        var idx = 0;
+        for (var i = 0; i < RANKS.length; i++) if (points >= RANKS[i].at) idx = i;
+        var next = idx + 1 < RANKS.length ? RANKS[idx + 1] : null;
+        return { title: RANKS[idx].title, points: points, index: idx,
+                 nextTitle: next ? next.title : null,
+                 nextAt: next ? next.at : null,
+                 toNext: next ? next.at - points : 0 };
+      }
+      function allUnlocked() {
+        return CHARACTERS.every(isUnlocked);
+      }
+      function flapVerb() {
+        var id = selectedChar.id;
+        if (id === 'ambacong') return 'loncat kayak pocong';
+        if (id === 'iwak-tempe') return 'berenang naik';
+        if (id === 'king-fuad') return 'jetpack naik';
+        if (id === 'ambalanak') return 'meluncur naik';
+        if (id === 'ambatron') return 'thruster naik';
+        return 'ngepak naik';
+      }
+
+      /* daily challenges: 3 per day, seeded deterministically from the
+         local date so the day's missions are the same for everyone.
+         The character mission picks from the player's unlocked roster
+         (a locked character would be an impossible mission) and the
+         day's definitions are frozen in storage once generated.
+         Progress + claim state persist per date; rewards are tempe
+         paid into the shared wallet on claim. NOTE: no daily
+         leaderboard — the Unbase board is a single all-time board and
+         date-suffixed names would pollute it; local completion +
+         reward only, honestly. */
+      var daily = null;
+      function dailyDateKey(d) {
+        d = d || new Date();
+        var m = d.getMonth() + 1, day = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+      }
+      function dailyRng(seedText) {
+        var h = 2166136261;
+        for (var i = 0; i < seedText.length; i++) {
+          h ^= seedText.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return function () {
+          h = Math.imul(h ^ (h >>> 15), 2246822507);
+          h = Math.imul(h ^ (h >>> 13), 3266489909);
+          h ^= h >>> 16;
+          return (h >>> 0) / 4294967296;
+        };
+      }
+      function generateDaily(dateKey) {
+        var rng = dailyRng('ambalamuse-' + dateKey);
+        var unlocked = CHARACTERS.filter(isUnlocked);
+        var hero = unlocked[Math.floor(rng() * unlocked.length)] || CHARACTERS[0];
+        var scoreTargets = [12, 15, 18, 20];
+        var third = rng() < 0.5
+          ? { type: 'nyaris', target: 3, reward: 3 }
+          : { type: 'gaps', target: [30, 40, 50][Math.floor(rng() * 3)], reward: 4 };
+        return {
+          date: dateKey,
+          defs: [
+            { type: 'tempe', target: 5 + Math.floor(rng() * 4), reward: 3 },
+            { type: 'charScore', target: scoreTargets[Math.floor(rng() * scoreTargets.length)],
+              reward: 5, charId: hero.id, charName: hero.name },
+            third
+          ],
+          progress: [0, 0, 0],
+          claimed: [false, false, false]
+        };
+      }
+      function saveDaily() { if (daily) saveJSON(DAILY_KEY, daily); }
+      function ensureDaily() {
+        var today = dailyDateKey();
+        if (daily && daily.date === today) return daily;
+        var stored = loadJSON(DAILY_KEY, null);
+        if (stored && stored.date === today && stored.defs && stored.defs.length === 3 &&
+            stored.progress && stored.claimed) {
+          daily = stored;
+        } else {
+          daily = generateDaily(today);
+          saveDaily();
+        }
+        return daily;
+      }
+      function dailyLabel(def) {
+        if (def.type === 'tempe') return 'Kumpulkan ' + def.target + ' tempe hari ini';
+        if (def.type === 'charScore') return 'Skor ' + def.target + '+ sebagai ' + def.charName;
+        if (def.type === 'nyaris') return 'NYARIS ' + def.target + 'x hari ini';
+        return 'Lewati ' + def.target + ' rintangan hari ini';
+      }
+      function dailyDoneCount() {
+        ensureDaily();
+        var n = 0;
+        for (var i = 0; i < 3; i++) if (daily.progress[i] >= daily.defs[i].target) n++;
+        return n;
+      }
+      function dailyClaimable() {
+        ensureDaily();
+        var n = 0;
+        for (var i = 0; i < 3; i++) {
+          if (daily.progress[i] >= daily.defs[i].target && !daily.claimed[i]) n++;
+        }
+        return n;
+      }
+      /* mode 'add' accumulates (tempe/nyaris/gaps); 'max' keeps the best
+         single-run value (character score). Completing one mid-run
+         celebrates with a popup but never interrupts play. */
+      function dailyProgress(type, amount, mode, charId) {
+        ensureDaily();
+        var changed = false;
+        for (var i = 0; i < 3; i++) {
+          var def = daily.defs[i];
+          if (def.type !== type) continue;
+          if (type === 'charScore' && def.charId !== charId) continue;
+          var before = daily.progress[i];
+          var after = mode === 'max' ? Math.max(before, amount) : before + amount;
+          after = Math.min(after, def.target);
+          if (after === before) continue;
+          daily.progress[i] = after;
+          changed = true;
+          if (before < def.target && after >= def.target && !daily.claimed[i]) {
+            if (state === 'playing') {
+              popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.05,
+                            text: 'TANTANGAN SELESAI!', color: '#ffd166',
+                            age: 0, maxLife: 1.25, size: 19 });
+            }
+            sfxNyaris();
+          }
+        }
+        if (changed) saveDaily();
+      }
+      function claimDaily(i) {
+        ensureDaily();
+        if (i < 0 || i > 2) return false;
+        if (daily.progress[i] < daily.defs[i].target || daily.claimed[i]) return false;
+        daily.claimed[i] = true;
+        wallet += daily.defs[i].reward;
+        saveWallet();
+        refreshUnlocks();
+        saveDaily();
+        sfxCollect();
+        return true;
+      }
+      ensureDaily();
+
+      /* teaching hints: once per install, small banner under the HUD,
+         never blocks a tap. */
+      var hintsSeen = loadJSON(HINTS_KEY, {});
+      var activeHint = null, hintQueue = [];
+      function showHint(kind, text) {
+        if (hintsSeen[kind]) return;
+        hintsSeen[kind] = true;
+        saveJSON(HINTS_KEY, hintsSeen);
+        var hint = { text: text, age: 0, maxLife: 3.6 };
+        if (activeHint) hintQueue.push(hint); else activeHint = hint;
+      }
+      function updateHint(dt) {
+        if (!activeHint) return;
+        activeHint.age += dt;
+        if (activeHint.age >= activeHint.maxLife) {
+          activeHint = hintQueue.length ? hintQueue.shift() : null;
+        }
+      }
+
+      /* first-run tutorial + changelog-once. A returning player (best /
+         wallet / unlocks already on the save) skips the tutorial and
+         goes straight to APA YG BARU; a brand-new player gets the
+         tutorial first, then the changelog, then the menu. */
+      var tutorialSeen = loadFlag(TUTORIAL_KEY);
+      var changelogSeenVersion = null;
+      try { changelogSeenVersion = localStorage.getItem(CHANGELOG_KEY); } catch (e) { /* private mode */ }
+      var pendingChangelog = changelogSeenVersion !== BUILD_VERSION;
+      var tutorialStep = 0;
+      if (!tutorialSeen && (best > 0 || wallet > 0 || Object.keys(unlockedIds).length > 0)) {
+        tutorialSeen = true;
+        saveFlag(TUTORIAL_KEY);
+      }
+      function finishTutorial() {
+        tutorialSeen = true;
+        saveFlag(TUTORIAL_KEY);
+        tutorialStep = 0;
+        if (pendingChangelog) { state = 'changelog'; }
+        else reset(true);
+      }
+      function closeChangelog() {
+        pendingChangelog = false;
+        changelogSeenVersion = BUILD_VERSION;
+        try { localStorage.setItem(CHANGELOG_KEY, BUILD_VERSION); } catch (e) { /* private mode */ }
+        reset(true);
+      }
+      function openDaily() {
+        ensureDaily();
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        state = 'daily';
+      }
+      function openTutorial() {
+        tutorialStep = 0;
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        state = 'tutorial';
+      }
+      function openChangelog() {
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        state = 'changelog';
+      }
+
       /* Screen layouts: shared by drawing and tap hit-testing so every
          button/card is exactly where it looks, in both orientations.
          All coordinates are playfield space (y below the title bar). */
@@ -805,31 +1050,55 @@
           ? clamp(Math.min(W * 0.11, H * 0.095), 30, 40)
           : clamp(Math.min(W * 0.108, H * 0.085), 30, 64);
         var g = { W: W, playH: playH, landscape: landscape, titleSize: titleSize };
+        function mk(id, x, y, w, h) {
+          return { id: id, x: x, y: y, w: w, h: h,
+                   centerX: x + w / 2, centerY: y + h / 2 };
+        }
         if (landscape) {
+          /* preview left; right side is a 4-row grid so MAIN, KARAKTER,
+             PAPAN SKOR, SUARA, TANTANGAN HARIAN, CARA MAIN and
+             APA YG BARU all fit a 360px-tall landscape screen */
           g.titleY = clamp(playH * 0.13, 28, 40);
-          g.previewX = W * 0.29;
-          g.previewY = playH * 0.60;
-          /* /PLAY_CHAR_SCALE: preview keeps its old size while the
-             flying sprite shrinks */
+          g.previewX = W * 0.235;
+          g.previewY = playH * 0.56;
           g.previewScale = 0.95 / PLAY_CHAR_SCALE;
-          var bw = Math.min(252, W * 0.34), bh = clamp(playH * 0.145, 38, 46), gap = 8;
-          var topY = Math.max(g.titleY + titleSize * 0.85, g.previewY - (bh * 4 + gap * 3) / 2);
-          topY = Math.min(topY, playH - (bh * 4 + gap * 3) - 8);
-          g.buttons = stackButtons(['main', 'karakter', 'papan', 'suara'], W * 0.68, topY, bw, bh, gap);
+          var areaW = Math.min(452, W * 0.585);
+          var gx = W - areaW - 16;
+          var rh = clamp(playH * 0.135, 36, 44), rgap = 8;
+          var totalH = rh * 4 + rgap * 3;
+          var topY = Math.max(g.titleY + titleSize * 0.95, playH - totalH - 8);
+          var halfW = (areaW - rgap) / 2;
+          g.buttons = [
+            mk('main', gx, topY, areaW, rh),
+            mk('karakter', gx, topY + rh + rgap, halfW, rh),
+            mk('papan', gx + halfW + rgap, topY + rh + rgap, halfW, rh),
+            mk('tantangan', gx, topY + (rh + rgap) * 2, halfW, rh),
+            mk('suara', gx + halfW + rgap, topY + (rh + rgap) * 2, halfW, rh),
+            mk('cara', gx, topY + (rh + rgap) * 3, halfW, rh),
+            mk('baru', gx + halfW + rgap, topY + (rh + rgap) * 3, halfW, rh)
+          ];
           g.bestX = g.previewX;
-          g.bestY = playH - 22;
+          g.bestY = playH - 16;
+          g.rankY = g.bestY - 21;
           g.hintY = 0;
         } else {
-          g.titleY = playH * 0.085;
+          g.titleY = playH * 0.07;
           g.previewX = W / 2;
-          g.previewY = playH * 0.315;
-          g.previewScale = 1.22 / PLAY_CHAR_SCALE;
-          var pw = Math.min(272, W - 64), ph = clamp(playH * 0.072, 46, 56), pgap = 11;
-          var pTop = playH * 0.45;
-          g.buttons = stackButtons(['main', 'karakter', 'papan', 'suara'], W / 2, pTop, pw, ph, pgap);
+          g.previewY = playH * 0.24;
+          g.previewScale = 0.98 / PLAY_CHAR_SCALE;
+          var pw = Math.min(292, W - 48), ph = clamp(playH * 0.064, 42, 50), pgap = 8;
+          var pTop = playH * 0.385;
+          g.buttons = stackButtons(['main', 'karakter', 'papan', 'suara', 'tantangan'],
+                                   W / 2, pTop, pw, ph, pgap);
+          var rowY = pTop + ph * 5 + pgap * 4 + pgap;
+          var rowH = clamp(ph * 0.92, 40, 46);
+          var halfPw = (pw - pgap) / 2;
+          g.buttons.push(mk('cara', W / 2 - pw / 2, rowY, halfPw, rowH));
+          g.buttons.push(mk('baru', W / 2 - pw / 2 + halfPw + pgap, rowY, halfPw, rowH));
           g.bestX = W / 2;
-          g.bestY = pTop + ph * 4 + pgap * 3 + 30;
-          g.hintY = g.bestY + 27;
+          g.bestY = rowY + rowH + 26;
+          g.rankY = g.bestY + 22;
+          g.hintY = g.rankY + 24 <= playH - 8 ? g.rankY + 24 : 0;
         }
         g.quoteY = g.titleY + titleSize * 0.78;
         cachedTitleGeom = g;
@@ -922,6 +1191,68 @@
           back: { id: 'back', x: (W - Math.min(220, W - 96)) / 2, y: backY,
                   w: Math.min(220, W - 96), h: backH, centerX: W / 2,
                   centerY: backY + backH / 2 }
+        };
+      }
+
+
+      /* daily challenge page: 3 mission cards + claim buttons */
+      function dailyLayout() {
+        var landscape = W > playH * 1.15;
+        var backW = landscape ? 168 : Math.min(220, W - 96);
+        var backH = landscape ? 40 : 50;
+        var backY = playH - backH - (landscape ? 8 : 20);
+        var titleY = landscape ? 30 : playH * 0.075;
+        var cards = [], i;
+        if (landscape) {
+          var cw = Math.min(248, (W - 48 - 24) / 3);
+          var ch = clamp(playH * 0.48, 126, 150);
+          var totalW = cw * 3 + 24;
+          var cy = titleY + 40 + Math.max(0, (backY - 40 - (titleY + 40) - ch) / 2);
+          for (i = 0; i < 3; i++) {
+            var cx0 = (W - totalW) / 2 + i * (cw + 12);
+            cards.push({ x: cx0, y: cy, w: cw, h: ch, index: i,
+                         claim: { id: 'claim' + i, x: cx0 + cw - 128, y: cy + ch - 48,
+                                  w: 114, h: 38, centerX: cx0 + cw - 71,
+                                  centerY: cy + ch - 29 } });
+          }
+        } else {
+          var pw = Math.min(440, W - 32);
+          var chh = clamp(playH * 0.155, 94, 118);
+          var listTop = titleY + 52;
+          var totalH = chh * 3 + 24;
+          var startY = listTop + Math.max(0, (backY - 44 - listTop - totalH) / 2);
+          for (i = 0; i < 3; i++) {
+            var yy = startY + i * (chh + 12);
+            cards.push({ x: (W - pw) / 2, y: yy, w: pw, h: chh, index: i,
+                         claim: { id: 'claim' + i, x: (W + pw) / 2 - 128, y: yy + chh - 50,
+                                  w: 114, h: 40, centerX: (W + pw) / 2 - 71,
+                                  centerY: yy + chh - 30 } });
+          }
+        }
+        return {
+          landscape: landscape, titleY: titleY,
+          titleSize: landscape ? clamp(playH * 0.12, 24, 32) : clamp(W * 0.082, 25, 36),
+          cards: cards,
+          footerY: backY - 20,
+          back: { id: 'back', x: (W - backW) / 2, y: backY, w: backW, h: backH,
+                  centerX: W / 2, centerY: backY + backH / 2 }
+        };
+      }
+
+      /* tutorial / changelog: one centered panel, both orientations */
+      function panelLayout() {
+        var landscape = W > playH * 1.15;
+        var pw = landscape ? Math.min(580, W - 32) : Math.min(440, W - 32);
+        var ph = Math.min(playH - 20, landscape ? 292 : 540);
+        var px = (W - pw) / 2, py = (playH - ph) / 2;
+        var btnW = Math.min(220, pw - 64), btnH = landscape ? 44 : 50;
+        return {
+          landscape: landscape,
+          panel: { x: px, y: py, w: pw, h: ph },
+          next: { id: 'next', x: W / 2 - btnW / 2, y: py + ph - btnH - 16,
+                  w: btnW, h: btnH, centerX: W / 2, centerY: py + ph - btnH / 2 - 16 },
+          skip: { id: 'skip', x: px + pw - 96, y: py + 12, w: 84, h: 38,
+                  centerX: px + pw - 54, centerY: py + 31 }
         };
       }
 
@@ -1617,12 +1948,26 @@
         }
       }
 
-      /* ---------------- difficulty ---------------- */
-      function currentSpeed() { return baseSpeed + Math.min(score * 4.5, 95); }
+      /* ---------------- difficulty ----------------
+         Smoothed ramp (review fix): gentle early, a long flow zone at
+         score 15-35 where speed/gap barely tighten, then a steeper
+         climb after 35. Speed bonus: 0:+0 15:+48 25:+59 35:+70
+         50:+110 (cap). Gap shrink: 0:0 15:24 25:31 35:38 50:71. */
+      function currentSpeed() {
+        var bonus;
+        if (score <= 15) bonus = score * 3.2;
+        else if (score <= 35) bonus = 48 + (score - 15) * 1.1;
+        else bonus = Math.min(110, 70 + (score - 35) * 3.4);
+        return baseSpeed + bonus;
+      }
       function currentGap() {
         var base = clamp(playH * 0.36, 140, 238);
         var minGap = Math.max(charH * 1.6, playH * 0.245, 112);
-        return Math.max(minGap, base - score * 2.4);
+        var shrink;
+        if (score <= 15) shrink = score * 1.6;
+        else if (score <= 35) shrink = 24 + (score - 15) * 0.7;
+        else shrink = 38 + (score - 35) * 2.2;
+        return Math.max(minGap, base - shrink);
       }
 
       function nextSnippet() {
@@ -1678,12 +2023,15 @@
           gapsToCollectible = 3 + Math.floor(Math.random() * 3);
           var dir = Math.random() < 0.5 ? -1 : 1;
           var off = (gap / 2 - 36) * (0.55 + Math.random() * 0.35);
+          /* endgame: once every character is unlocked, a rare golden
+             tempe (worth 5) can appear instead of a normal one */
+          var golden = allUnlocked() && Math.random() < 0.12;
           collectibles.push({
             x: x + bubbleW / 2,
             y: clamp(center + dir * off, 30, playH - 30),
-            r: clamp(charH * 0.20, 13, 18),
+            r: clamp(charH * 0.20, 13, 18) * (golden ? 1.18 : 1),
             phase: Math.random() * Math.PI * 2,
-            taken: false
+            taken: false, golden: golden, value: golden ? 5 : 1
           });
         }
       }
@@ -2011,6 +2359,9 @@
               if (b.id === 'main') startPlaying();
               else if (b.id === 'karakter') { sfxSelect(); openCharacters(); }
               else if (b.id === 'papan') { sfxSelect(); openLeaderboard(); }
+              else if (b.id === 'tantangan') { sfxSelect(); openDaily(); }
+              else if (b.id === 'cara') { sfxSelect(); openTutorial(); }
+              else if (b.id === 'baru') { sfxSelect(); openChangelog(); }
               else if (b.id === 'suara') toggleMute();
               spawnRipple(x, y);
               return;
@@ -2058,6 +2409,52 @@
             spawnRipple(x, y);
             return;
           }
+        }
+        else if (state === 'daily') {
+          if (!hasXY) { goTitle(); }
+          else {
+            var dpage = dailyLayout();
+            if (inRect(x, py, dpage.back)) {
+              sfxSelect();
+              goTitle();
+              spawnRipple(x, y);
+              return;
+            }
+            for (i = 0; i < dpage.cards.length; i++) {
+              if (inRect(x, py, dpage.cards[i].claim)) {
+                if (claimDaily(i)) { /* reward banked, button flips to DIKLAIM */ }
+                else tone(170, 115, 0.10, 'triangle', 0.08);
+                spawnRipple(x, y);
+                return;
+              }
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
+        else if (state === 'tutorial') {
+          var tpage = panelLayout();
+          if (hasXY && inRect(x, py, tpage.skip)) {
+            sfxSelect();
+            finishTutorial();
+          } else if (tutorialStep < 3) {
+            tutorialStep += 1;
+            sfxSelect();
+          } else {
+            sfxSelect();
+            finishTutorial();
+          }
+          if (hasXY) spawnRipple(x, y);
+          return;
+        }
+        else if (state === 'changelog') {
+          var cpage = panelLayout();
+          if (!hasXY || inRect(x, py, cpage.next)) {
+            sfxSelect();
+            closeChangelog();
+          }
+          if (hasXY) spawnRipple(x, y);
+          return;
         }
         else if (state === 'playing') { doFlap(); }
         else if (state === 'paused') {
@@ -2201,6 +2598,7 @@
           popups[i].y -= 34 * dt;
           if (popups[i].age >= popups[i].maxLife) popups.splice(i, 1);
         }
+        updateHint(dt);
 
         if (state === 'title') {
           var menu = menuLayout();
@@ -2228,7 +2626,8 @@
           return;
         }
 
-        if (state === 'characters' || state === 'leaderboard') {
+        if (state === 'characters' || state === 'leaderboard' ||
+            state === 'daily' || state === 'tutorial' || state === 'changelog') {
           /* cards/rows carry the show; background keeps drifting */
           bird.angle = 0;
           return;
@@ -2288,6 +2687,8 @@
             if (!ob.scored && ob.x + ob.w < bird.x - hitR) {
               ob.scored = true;
               score += 1;
+              dailyProgress('gaps', 1, 'add');
+              dailyProgress('charScore', score, 'max', selectedChar.id);
               popT = 1;
               sfxScore();
               burst(bird.x + charDrawW() * 0.4, bird.y - charDrawH() * 0.3, 7, selectedChar.accent, 90, 0.45);
@@ -2295,6 +2696,9 @@
               if (ob.minClear <= clamp(hitR * 0.55, 8, 15)) {
                 score += 1;
                 nyarisCount += 1;
+                dailyProgress('nyaris', 1, 'add');
+                dailyProgress('charScore', score, 'max', selectedChar.id);
+                showHint('nyaris', '+1 NYARIS! lewat mepet tepi = bonus');
                 popT = 1;
                 sfxNyaris();
                 popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.75,
@@ -2311,20 +2715,27 @@
           for (i = collectibles.length - 1; i >= 0; i--) {
             var col = collectibles[i];
             col.x -= speed * dt;
+            if (col.x < W - 10) {
+              showHint('tempe', 'ambil tempe buat unlock karakter!');
+            }
             var cdx = col.x - bird.x, cdy = col.y - bird.y;
             var grabR = hitR + col.r + 4;
             if (!col.taken && cdx * cdx + cdy * cdy < grabR * grabR) {
               col.taken = true;
-              wallet += 1;
+              var colValue = col.value || 1;
+              wallet += colValue;
               runCollected += 1;
+              dailyProgress('tempe', 1, 'add');
               saveWallet();
-              refreshUnlocks(); /* crossing 25/75/150 unlocks for good */
+              refreshUnlocks(); /* crossing 25/75/150/300 unlocks for good */
               sfxCollect();
-              burst(col.x, col.y, 14, selectedChar.accent, 130, 0.55);
+              burst(col.x, col.y, 14, col.golden ? '#ffd166' : selectedChar.accent, 130, 0.55);
               burst(col.x, col.y, 6, '#ffffff', 80, 0.4);
-              popups.push({ x: col.x, y: col.y - col.r - 8, text: '+1',
-                            color: selectedChar.accent,
-                            age: 0, maxLife: 0.8, size: 17 });
+              popups.push({ x: col.x, y: col.y - col.r - 8,
+                            text: col.golden ? '+5 TEMPE EMAS!' : '+1',
+                            color: col.golden ? '#ffd166' : selectedChar.accent,
+                            age: 0, maxLife: col.golden ? 1.1 : 0.8,
+                            size: col.golden ? 20 : 17 });
               collectibles.splice(i, 1);
               continue;
             }
@@ -2536,19 +2947,19 @@
       /* collectible art, shared by gameplay, HUD, character page and
          the share card: ONE collectible for every character and world
          (Kathleen) — tempe goreng. Same visual, same wallet value. */
-      function drawCollectibleIcon(c, x, y, r, phase) {
+      function drawCollectibleIcon(c, x, y, r, phase, golden) {
         var bob = Math.sin(time * 3.2 + (phase || 0)) * r * 0.10;
         c.save();
         c.translate(x, y + bob);
-        var glow = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.1);
-        glow.addColorStop(0, 'rgba(245,200,107,0.42)');
+        var glow = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r * (golden ? 2.7 : 2.1));
+        glow.addColorStop(0, golden ? 'rgba(255,209,102,0.75)' : 'rgba(245,200,107,0.42)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         c.fillStyle = glow;
         c.beginPath(); c.arc(0, 0, r * 2.1, 0, Math.PI * 2); c.fill();
         c.rotate(Math.sin(time * 2.1 + (phase || 0)) * 0.14);
-        c.fillStyle = '#b97a26';
+        c.fillStyle = golden ? '#d99a16' : '#b97a26';
         rrOn(c, -r * 0.95, -r * 0.62, r * 1.9, r * 1.24, r * 0.34); c.fill();
-        c.fillStyle = '#e8b45a';
+        c.fillStyle = golden ? '#ffd166' : '#e8b45a';
         rrOn(c, -r * 0.95, -r * 0.62, r * 1.9, r * 0.52, r * 0.30); c.fill();
         c.strokeStyle = 'rgba(90,52,10,0.85)';
         c.lineWidth = Math.max(1.4, r * 0.10);
@@ -2562,6 +2973,20 @@
         }
         c.fillStyle = 'rgba(255,244,214,0.95)';
         c.beginPath(); c.arc(-r * 0.55, -r * 0.38, r * 0.10, 0, Math.PI * 2); c.fill();
+        if (golden) {
+          /* sparkles so the +5 reads at a glance, even mid-flight */
+          c.strokeStyle = 'rgba(255,236,170,0.95)';
+          c.lineWidth = Math.max(1.4, r * 0.09);
+          var sparks = [[-1.25, -0.85], [1.2, -0.7], [0.95, 0.85]];
+          for (var si = 0; si < sparks.length; si++) {
+            var sx = sparks[si][0] * r, sy = sparks[si][1] * r;
+            var sr = r * (0.22 + 0.10 * Math.sin(time * 6 + si * 2.1 + (phase || 0)));
+            c.beginPath();
+            c.moveTo(sx - sr, sy); c.lineTo(sx + sr, sy);
+            c.moveTo(sx, sy - sr); c.lineTo(sx, sy + sr);
+            c.stroke();
+          }
+        }
         c.restore();
       }
       function collectibleKind() { return 'tempe'; }
@@ -5217,7 +5642,11 @@
         /* SUARA state unmistakable at a glance: ON with a filled dot,
            OFF in coral with a hollow dot — and it is never persisted,
            so a fresh load always starts ON */
+        var claimable = dailyClaimable();
         var labels = { main: 'MAIN', karakter: 'KARAKTER', papan: 'PAPAN SKOR',
+                       tantangan: 'TANTANGAN HARIAN' +
+                         (claimable ? ' ●' + claimable : ' ' + dailyDoneCount() + '/3'),
+                       cara: 'CARA MAIN', baru: 'APA YG BARU',
                        suara: muted ? 'SUARA: OFF ○' : 'SUARA: ON ●' };
         for (var i = 0; i < geom.buttons.length; i++) {
           var b = geom.buttons[i];
@@ -5233,6 +5662,11 @@
         ctx.font = '600 13px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(243,227,194,0.85)';
         ctx.fillText('best ' + best, geom.bestX, geom.bestY);
+        /* gelar Rongawi: the endgame goal, always on the menu */
+        var rank = rankInfo();
+        ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = rank.nextTitle ? 'rgba(255,209,102,0.92)' : '#ffd166';
+        ctx.fillText(rank.title, geom.bestX, geom.rankY);
         if (geom.hintY) {
           var hint = obstacleHint();
           var hintSize = 12;
@@ -5503,6 +5937,276 @@
         drawMenuButton(page.back, '← KEMBALI', false);
       }
 
+
+      /* ---------------- daily / tutorial / changelog / hints ---------------- */
+      var MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      function drawPageTitle(text, titleY, titleSize) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = selectedChar.accent;
+        ctx.globalAlpha = 0.9;
+        ctx.fillText(text, W / 2 + 2, titleY + 3);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = CREAM;
+        ctx.fillText(text, W / 2, titleY);
+      }
+      function drawDaily() {
+        ensureDaily();
+        var page = dailyLayout();
+        drawPageTitle('TANTANGAN HARIAN', page.titleY, page.titleSize);
+        var now = new Date();
+        ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(190,205,255,0.75)';
+        ctx.fillText(now.getDate() + ' ' + MONTHS_ID[now.getMonth()] + ' ' + now.getFullYear() +
+                     ' · misi baru tiap hari', W / 2,
+                     page.titleY + page.titleSize * 0.72);
+        for (var i = 0; i < page.cards.length; i++) {
+          var card = page.cards[i];
+          var def = daily.defs[i];
+          var prog = Math.min(daily.progress[i], def.target);
+          var done = prog >= def.target;
+          var claimed = daily.claimed[i];
+          ctx.fillStyle = done && !claimed ? 'rgba(58,44,10,0.88)' : 'rgba(8,18,36,0.72)';
+          rr(card.x, card.y, card.w, card.h, 16); ctx.fill();
+          ctx.strokeStyle = done && !claimed ? 'rgba(255,209,102,0.9)'
+            : (claimed ? 'rgba(45,212,191,0.55)' : 'rgba(148,197,255,0.32)');
+          ctx.lineWidth = done && !claimed ? 2.2 : 1.5;
+          rr(card.x, card.y, card.w, card.h, 16); ctx.stroke();
+          /* mission label */
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = '700 ' + clamp(card.w * 0.055, 15, 19) + 'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          var lines = wrapText(dailyLabel(def), card.w - 32);
+          for (var li = 0; li < lines.length; li++) {
+            ctx.fillText(lines[li], card.x + 16, card.y + 24 + li * 21);
+          }
+          /* progress bar + count, clear of the label lines */
+          var countY = card.y + 28 + lines.length * 20;
+          var barY = countY + 10;
+          var barW = card.w - 32;
+          ctx.fillStyle = 'rgba(148,197,255,0.18)';
+          rr(card.x + 16, barY, barW, 9, 4.5); ctx.fill();
+          if (prog > 0) {
+            ctx.fillStyle = done ? '#ffd166' : selectedChar.accent;
+            rr(card.x + 16, barY, Math.max(9, barW * prog / def.target), 9, 4.5); ctx.fill();
+          }
+          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(243,227,194,0.95)';
+          ctx.fillText(prog + '/' + def.target, card.x + 16, countY);
+          /* reward / claim */
+          drawCollectibleIcon(ctx, card.x + 28, card.claim.centerY, 12, i * 1.3);
+          ctx.font = '700 14px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(243,227,194,0.95)';
+          ctx.fillText('+' + def.reward, card.x + 46, card.claim.centerY + 1);
+          if (claimed) {
+            ctx.textAlign = 'center';
+            ctx.font = '700 15px Fredoka, system-ui, sans-serif';
+            ctx.fillStyle = 'rgba(45,212,191,0.95)';
+            ctx.fillText('✓ DIKLAIM', card.claim.centerX, card.claim.centerY);
+          } else if (done) {
+            drawMenuButton(card.claim, 'KLAIM +' + def.reward, true);
+          } else {
+            ctx.textAlign = 'center';
+            ctx.font = '600 12.5px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(190,205,255,0.65)';
+            ctx.fillText('belum selesai', card.claim.centerX, card.claim.centerY);
+          }
+          ctx.textAlign = 'center';
+        }
+        /* gelar progress lives here too, next to the missions that feed it */
+        var rank = rankInfo();
+        var footer = rank.nextTitle
+          ? rank.title + ' · ' + rank.toNext + ' poin lagi ke ' + rank.nextTitle
+          : rank.title + ' · gelar tertinggi!';
+        var footerSize = 12;
+        ctx.font = '600 ' + footerSize + 'px "IBM Plex Mono", monospace';
+        var footerW = ctx.measureText(footer).width;
+        if (footerW > W - 20) {
+          footerSize = Math.max(9, 12 * (W - 20) / footerW);
+          ctx.font = '600 ' + footerSize + 'px "IBM Plex Mono", monospace';
+        }
+        ctx.fillStyle = 'rgba(255,209,102,0.90)';
+        ctx.fillText(footer, W / 2, page.footerY);
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+
+      function tutorialSteps() {
+        return [
+          { head: 'TAP BUAT ' + flapVerb().toUpperCase(),
+            body: 'Ketuk di mana saja (atau spasi) buat ' + flapVerb() +
+                  '. Lepas, ' + selectedChar.name + ' turun sendiri. Ritme tap-nya yang penting!' },
+          { head: 'LEWATI CELAHNYA',
+            body: 'Terbang lewat celah di antara rintangan. Nabrak rintangan, langit-langit, atau lantai = kernel panic.' },
+          { head: 'AMBIL TEMPE GORENG',
+            body: 'Tempe yang melayang di celah itu mata uangnya: kumpulkan buat unlock Ambacong (25), King Fuad (75), Ambalanak (150), dan Ambatron (300).' },
+          { head: 'NYARIS! = BONUS',
+            body: 'Lewat mepet banget di tepi celah tanpa nabrak ngasih +1 NYARIS. Berani mepet, skor naik lebih cepat.' }
+        ];
+      }
+      function drawPanel(page, title) {
+        ctx.fillStyle = 'rgba(4,8,18,0.62)';
+        ctx.fillRect(0, 0, W, playH);
+        var p = page.panel;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(13,26,50,0.97)';
+        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(148,197,255,0.40)';
+        ctx.lineWidth = 1.5;
+        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + clamp(p.w * 0.062, 22, 30) + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = CREAM;
+        ctx.fillText(title, W / 2, p.y + 34);
+      }
+      function drawTutorial() {
+        var page = panelLayout();
+        var p = page.panel;
+        var steps = tutorialSteps();
+        var step = steps[clamp(tutorialStep, 0, 3)];
+        drawPanel(page, 'CARA MAIN');
+        drawMenuButton(page.skip, 'LEWATI', false);
+        var cx = W / 2;
+        var artY = p.y + (page.landscape ? 88 : p.h * 0.32);
+        /* step illustration */
+        if (tutorialStep === 0) {
+          var ringR = 44 + Math.sin(uiTime * 4) * 6;
+          ctx.strokeStyle = hexA(selectedChar.accent, 0.75);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(cx, artY, ringR, 0, Math.PI * 2); ctx.stroke();
+          if (selectedChar.ready) {
+            var ih = page.landscape ? 84 : 110;
+            var iw = ih * selectedChar.aspect;
+            if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(selectedChar.img, cx - iw / 2, artY - ih / 2, iw, ih);
+            ctx.imageSmoothingEnabled = true;
+            if (isIwak()) drawIwakHelmet(cx, artY, iw * HELMET_R, 0);
+          }
+        } else if (tutorialStep === 1 || tutorialStep === 3) {
+          var bw2 = 54, gapH = page.landscape ? 66 : 78;
+          var blockH = page.landscape ? 40 : 54;
+          var bx = cx + 30;
+          ctx.fillStyle = 'rgba(18,38,70,0.95)';
+          rr(bx, artY - gapH / 2 - blockH, bw2, blockH, 8); ctx.fill();
+          rr(bx, artY + gapH / 2, bw2, blockH, 8); ctx.fill();
+          ctx.strokeStyle = 'rgba(148,197,255,0.55)';
+          ctx.lineWidth = 1.5;
+          rr(bx, artY - gapH / 2 - blockH, bw2, blockH, 8); ctx.stroke();
+          rr(bx, artY + gapH / 2, bw2, blockH, 8); ctx.stroke();
+          var flyY = tutorialStep === 3 ? artY - gapH / 2 + 17 : artY;
+          if (selectedChar.ready) {
+            var fh = 54, fw = fh * selectedChar.aspect;
+            if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(selectedChar.img, cx - 66 - fw / 2, flyY - fh / 2, fw, fh);
+            ctx.imageSmoothingEnabled = true;
+          }
+          ctx.strokeStyle = tutorialStep === 3 ? '#ffd166' : hexA(selectedChar.accent, 0.9);
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(cx - 34, flyY); ctx.lineTo(bx + bw2 + 26, flyY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (tutorialStep === 3) {
+            ctx.font = '700 21px Fredoka, system-ui, sans-serif';
+            ctx.fillStyle = '#ffd166';
+            ctx.fillText('NYARIS! +1', cx - 40, artY - gapH / 2 - 22);
+          }
+        } else {
+          drawCollectibleIcon(ctx, cx, artY, page.landscape ? 34 : 42, 0.7);
+          var chips = ['25', '75', '150', '300'];
+          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          for (var ci = 0; ci < chips.length; ci++) {
+            var chipX = cx + (ci - 1.5) * 64;
+            ctx.fillStyle = 'rgba(8,18,36,0.85)';
+            rr(chipX - 27, artY + (page.landscape ? 44 : 56), 54, 28, 14); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,209,102,0.55)';
+            ctx.lineWidth = 1.2;
+            rr(chipX - 27, artY + (page.landscape ? 44 : 56), 54, 28, 14); ctx.stroke();
+            ctx.fillStyle = 'rgba(243,227,194,0.95)';
+            ctx.fillText(chips[ci], chipX, artY + (page.landscape ? 59 : 71));
+          }
+        }
+        var headY = p.y + (page.landscape ? 148 : p.h * 0.54);
+        ctx.font = '700 ' + clamp(p.w * 0.05, 18, 24) + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(step.head, cx, headY);
+        ctx.font = '500 ' + clamp(p.w * 0.036, 13.5, 16) + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(219,230,255,0.92)';
+        var bodyLines = wrapText(step.body, p.w - 56);
+        for (var bi = 0; bi < bodyLines.length; bi++) {
+          ctx.fillText(bodyLines[bi], cx,
+                       headY + (page.landscape ? 26 : 30) + bi * (page.landscape ? 19 : 21));
+        }
+        /* progress dots */
+        for (var di = 0; di < 4; di++) {
+          ctx.fillStyle = di === tutorialStep ? selectedChar.accent : 'rgba(148,197,255,0.30)';
+          ctx.beginPath();
+          ctx.arc(cx + (di - 1.5) * 20, page.next.y - 14, di === tutorialStep ? 5.5 : 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawMenuButton(page.next, tutorialStep < 3 ? 'LANJUT' : 'SIAP MAIN!', true);
+      }
+      function drawChangelog() {
+        var page = panelLayout();
+        var p = page.panel;
+        drawPanel(page, 'APA YG BARU');
+        var items = [
+          'TANTANGAN HARIAN: 3 misi tiap hari, hadiah tempe',
+          '6 karakter, 6 dunia — Ambatron unlock di 300 tempe',
+          'Tempe goreng satu collectible di semua dunia',
+          'Kesulitan lebih halus di skor 15–35, ngebut setelahnya',
+          'Gelar Rongawi + tempe emas (+5) setelah semua terbuka',
+          'CARA MAIN + petunjuk tempe & NYARIS buat pemain baru'
+        ];
+        var listTop = p.y + (page.landscape ? 66 : 84);
+        var rowH = (page.next.y - 18 - listTop) / items.length;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        for (var i = 0; i < items.length; i++) {
+          var ry = listTop + rowH * i + rowH / 2;
+          drawCollectibleIcon(ctx, p.x + 34, ry, 10, i * 1.1);
+          ctx.font = '600 ' + clamp(p.w * 0.034, 12.5, 15.5) + 'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = 'rgba(232,242,255,0.95)';
+          var lines = wrapText(items[i], p.w - 92);
+          for (var li = 0; li < lines.length; li++) {
+            ctx.fillText(lines[li], p.x + 56,
+                         ry + (li - (lines.length - 1) / 2) * 18);
+          }
+        }
+        ctx.textAlign = 'center';
+        drawMenuButton(page.next, 'OKE, GAS!', true);
+      }
+      function drawHintBanner() {
+        if (!activeHint) return;
+        var t = activeHint.age;
+        var alpha = t < 0.25 ? t / 0.25
+          : (t > activeHint.maxLife - 0.5 ? Math.max(0, (activeHint.maxLife - t) / 0.5) : 1);
+        var slide = (1 - Math.min(1, t / 0.25)) * -14;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '700 14.5px Fredoka, system-ui, sans-serif';
+        var tw = ctx.measureText(activeHint.text).width;
+        var bw = Math.min(W - 24, tw + 36), bh = 38;
+        var bx = (W - bw) / 2, by = 72 + slide + Math.sin(uiTime * 5) * 1.5;
+        ctx.fillStyle = 'rgba(8,18,36,0.88)';
+        rr(bx, by, bw, bh, bh / 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,209,102,0.85)';
+        ctx.lineWidth = 1.6;
+        rr(bx, by, bw, bh, bh / 2); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffe9b8';
+        var size = 14.5;
+        if (tw > bw - 28) {
+          size = Math.max(11, 14.5 * (bw - 28) / tw);
+          ctx.font = '700 ' + size + 'px Fredoka, system-ui, sans-serif';
+        }
+        ctx.fillText(activeHint.text, W / 2, by + bh / 2 + 1);
+        ctx.restore();
+      }
+
       function drawPause() {
         var page = pauseLayout();
         ctx.fillStyle = 'rgba(4,8,18,0.55)';
@@ -5749,7 +6453,7 @@
         }
         for (i = 0; i < collectibles.length; i++) {
           var col = collectibles[i];
-          drawCollectibleIcon(ctx, col.x, col.y, col.r, col.phase);
+          drawCollectibleIcon(ctx, col.x, col.y, col.r, col.phase, col.golden);
         }
 
         /* binary data-stream trail flowing from behind Ambalamuse */
@@ -5771,7 +6475,8 @@
 
         drawFxTrail();
         drawBubbles();
-        if (state !== 'characters' && state !== 'leaderboard') drawBird();
+        if (state !== 'characters' && state !== 'leaderboard' &&
+            state !== 'daily' && state !== 'tutorial' && state !== 'changelog') drawBird();
 
         for (i = 0; i < particles.length; i++) {
           var p = particles[i];
@@ -5801,7 +6506,10 @@
         if (state === 'title') drawTitle();
         else if (state === 'characters') drawCharacters();
         else if (state === 'leaderboard') drawLeaderboard();
-        else if (state === 'playing') drawScore();
+        else if (state === 'daily') drawDaily();
+        else if (state === 'tutorial') drawTutorial();
+        else if (state === 'changelog') drawChangelog();
+        else if (state === 'playing') { drawScore(); drawHintBanner(); }
         else if (state === 'paused') { drawScore(); drawPause(); }
         else drawGameOver();
         ctx.restore();
@@ -5895,7 +6603,9 @@
           unlockCharacterAudio();
           if (state === 'playing') pauseGame();
           else if (state === 'paused') resumeGame();
-          else if (state === 'characters' || state === 'leaderboard') goTitle();
+          else if (state === 'tutorial') finishTutorial();
+          else if (state === 'changelog') closeChangelog();
+          else if (state === 'characters' || state === 'leaderboard' || state === 'daily') goTitle();
         } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') {
           e.preventDefault();
           if (!e.repeat) press();
@@ -5972,6 +6682,9 @@
       /* ---------------- boot ---------------- */
       layout();
       reset(true);
+      /* first run teaches, an update announces — once each */
+      if (!tutorialSeen) { tutorialStep = 0; state = 'tutorial'; }
+      else if (pendingChangelog) state = 'changelog';
       requestAnimationFrame(frame);
 
       /* small handle for automated play-testing */
@@ -6024,8 +6737,32 @@
             fxCount: fxTrail.length,
             rippleCount: ripples.length, particleCount: particles.length,
             wallet: wallet, runCollected: runCollected, nyarisCount: nyarisCount,
+            daily: (function () {
+              ensureDaily();
+              return { date: daily.date,
+                       defs: daily.defs.map(function (d) {
+                         return { type: d.type, target: d.target, reward: d.reward,
+                                  charId: d.charId || null, label: dailyLabel(d) };
+                       }),
+                       progress: daily.progress.slice(),
+                       claimed: daily.claimed.slice(),
+                       done: dailyDoneCount(), claimable: dailyClaimable() };
+            })(),
+            rank: rankInfo(), allUnlocked: allUnlocked(),
+            tutorialSeen: tutorialSeen, tutorialStep: tutorialStep,
+            changelogSeen: changelogSeenVersion, pendingChangelog: pendingChangelog,
+            buildVersion: BUILD_VERSION,
+            hintsSeen: hintsSeen,
+            activeHint: activeHint ? activeHint.text : null,
+            dailyButtons: dailyLayout().cards.map(function (card) {
+              return toScreen(card.claim);
+            }),
+            dailyBack: toScreen(dailyLayout().back),
+            panelButtons: { next: toScreen(panelLayout().next),
+                            skip: toScreen(panelLayout().skip) },
             collectibles: collectibles.map(function (c) {
-              return { x: c.x, y: c.y, r: c.r, kind: collectibleKind() };
+              return { x: c.x, y: c.y, r: c.r, kind: collectibleKind(),
+                       golden: !!c.golden, value: c.value || 1 };
             }),
             popups: popups.map(function (p) { return p.text; }),
             unlockThresholds: UNLOCK_THRESHOLDS.slice(),
@@ -6083,10 +6820,13 @@
         debugPlaceObstacle: function (x, center) {
           obstacles.push(makeObstacle(x, center, currentGap()));
         },
-        debugSpawnCollectible: function (x, y) {
-          collectibles.push({ x: x, y: y, r: clamp(charH * 0.20, 13, 18),
-                              phase: 0, taken: false });
+        debugSpawnCollectible: function (x, y, golden) {
+          collectibles.push({ x: x, y: y,
+                              r: clamp(charH * 0.20, 13, 18) * (golden ? 1.18 : 1),
+                              phase: 0, taken: false,
+                              golden: !!golden, value: golden ? 5 : 1 });
         },
+        debugClaimDaily: function (i) { return claimDaily(i); },
         debugSetWallet: function (n) { wallet = n; saveWallet(); refreshUnlocks(); },
         debugSetBirdY: function (y) { bird.y = y; bird.vy = 0; },
         debugShareCard: function () {
