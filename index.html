@@ -1644,88 +1644,381 @@
         ctx.globalAlpha = 1;
       }
 
-      /* Iwak Tempe flies outside his lake, so he wears a round glass
-         aquarium helmet to breathe — Patrick-in-Sandy's-treedome style:
-         a transparent water bowl around his whole head. Drawn over the
-         pixel sprite wherever he appears (gameplay + menu preview via
-         drawBird, character card, death panel). Crisp flat shapes only
-         (no blur) to sit with the pixel art; tint stays pale so his
+      /* Iwak Tempe flies outside his lake, so he wears a glass
+         aquarium helmet to breathe — Patrick-in-Sandy's-treedome style,
+         but shaped like a real fishbowl / astronaut dome, not a plain
+         circle: a slightly oval dome with tapered sides, a flattened
+         base and a bolted collar ring where it seats on his body, with
+         glass thickness suggested by a double edge. Inside, the water
+         is alive: layered sine ripples with foam and specular sparkle
+         on the waterline, a meniscus where the surface meets the
+         glass, caustic light drifting through the bowl, rising bubbles
+         with their own highlights, and a subtle refraction wobble on
+         the part of the sprite under water. The surface still sloshes
+         against his tilt/flap. Drawn over the pixel sprite wherever he
+         appears (gameplay + menu preview via drawBird, character card,
+         death panel) so he looks the same everywhere; shapes stay flat
+         and crisp to sit with the pixel art, tints stay pale so his
          face reads clearly and obstacles show through. Purely visual:
-         the hitbox is unchanged. r is the bowl radius in the caller's
-         local coords; tilt is the sprite's rotation so the waterline
-         can slosh against it and stay near level. */
+         the hitbox is unchanged, and the whole helmet (dome + collar)
+         fits inside the old bowl's 2r box so no layout geometry moves.
+         r is the nominal bowl radius in the caller's local coords;
+         tilt is the sprite's rotation so the waterline can slosh
+         against it and stay near level. */
       var HELMET_R = 0.54; /* bowl radius as a multiple of sprite width */
+
+      /* dome outline in r units: oval top, tapered sides, flat base */
+      function helmetDomePath(r, s) {
+        var k = s || 1;
+        ctx.beginPath();
+        ctx.moveTo(0, -0.99 * r * k);
+        ctx.bezierCurveTo(0.52 * r * k, -0.99 * r * k,
+                          0.94 * r * k, -0.66 * r * k,
+                          0.99 * r * k, -0.18 * r * k);
+        ctx.bezierCurveTo(1.02 * r * k, 0.12 * r * k,
+                          0.97 * r * k, 0.42 * r * k,
+                          0.82 * r * k, 0.64 * r * k);
+        ctx.bezierCurveTo(0.73 * r * k, 0.77 * r * k,
+                          0.66 * r * k, 0.80 * r * k,
+                          0.58 * r * k, 0.80 * r * k);
+        ctx.lineTo(-0.58 * r * k, 0.80 * r * k);
+        ctx.bezierCurveTo(-0.66 * r * k, 0.80 * r * k,
+                          -0.73 * r * k, 0.77 * r * k,
+                          -0.82 * r * k, 0.64 * r * k);
+        ctx.bezierCurveTo(-0.97 * r * k, 0.42 * r * k,
+                          -1.02 * r * k, 0.12 * r * k,
+                          -0.99 * r * k, -0.18 * r * k);
+        ctx.bezierCurveTo(-0.94 * r * k, -0.66 * r * k,
+                          -0.52 * r * k, -0.99 * r * k,
+                          0, -0.99 * r * k);
+        ctx.closePath();
+      }
+
+      /* layered sine ripple height at x (slosh frame) */
+      function helmetWaveY(x, r, waterY, phase, amp) {
+        return waterY
+          + Math.sin(x / r * 3.4 + phase) * r * 0.028 * amp
+          + Math.sin(x / r * 6.7 - phase * 1.6) * r * 0.014 * amp
+          + Math.sin(x / r * 11.3 + phase * 2.3) * r * 0.006 * amp;
+      }
+
+      function helmetSurfacePath(r, waterY, phase, amp, closeBottom) {
+        var step = Math.max(3, r / 14), i, x, y;
+        ctx.beginPath();
+        for (i = 0; i <= 34; i++) {
+          x = -1.18 * r + i * step;
+          if (x > 1.18 * r) x = 1.18 * r;
+          y = helmetWaveY(x, r, waterY, phase, amp);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          if (x >= 1.18 * r) break;
+        }
+        if (closeBottom) {
+          ctx.lineTo(1.18 * r, 1.25 * r);
+          ctx.lineTo(-1.18 * r, 1.25 * r);
+          ctx.closePath();
+        }
+      }
+
       function drawIwakHelmet(cx, cy, r, tilt) {
         if (r < 6) return;
+        var inFlight = state === 'playing' || state === 'dead';
+        var vyFrac = inFlight ? clamp(bird.vy / Math.max(1, maxFall), -1, 1) : 0;
         /* slosh: counter the tilt, plus a flap-driven wobble in flight */
-        var flap = state === 'playing' || state === 'dead'
-          ? clamp(-bird.vy / Math.max(1, maxFall), -1, 1) * 0.16 : 0;
-        var slosh = -tilt * 0.72 + flap + Math.sin(time * 2.6) * 0.035;
-        var waterY = -r * 0.60 + Math.sin(time * 3.1) * r * 0.02 +
-                     clamp(bird.vy / Math.max(1, maxFall), -1, 1) * r * 0.05 *
-                     ((state === 'playing' || state === 'dead') ? 1 : 0);
+        var slosh = -tilt * 0.72 - vyFrac * 0.16 + Math.sin(time * 2.6) * 0.035;
+        var waterY = -r * 0.58 + Math.sin(time * 3.1) * r * 0.018 + vyFrac * r * 0.05;
+        var amp = 1 + Math.abs(vyFrac) * 0.9 + Math.abs(slosh) * 1.4;
+        var phase = time * 4.2;
+        var baseAlpha = ctx.globalAlpha;
+        var i, x, y;
         ctx.save();
         ctx.translate(cx, cy);
-        /* pale water tint over the whole bowl */
-        ctx.fillStyle = 'rgba(110,195,255,0.10)';
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-        /* deeper water below the sloshing surface line, clipped to
-           the bowl; the small air pocket above it stays lighter */
+        ctx.lineCap = 'round';
+
+        /* air pocket + faint glass tint over the whole dome */
+        helmetDomePath(r, 1);
+        var air = ctx.createLinearGradient(0, -r, 0, r * 0.85);
+        air.addColorStop(0, 'rgba(215,242,255,0.13)');
+        air.addColorStop(0.45, 'rgba(140,205,250,0.06)');
+        air.addColorStop(1, 'rgba(70,150,225,0.10)');
+        ctx.fillStyle = air;
+        ctx.fill();
+
+        /* everything wet is clipped to the dome */
         ctx.save();
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+        helmetDomePath(r, 1);
+        ctx.clip();
+
+        /* refraction: redraw the underwater part of the sprite in
+           horizontal slices nudged by a travelling sine, so his face
+           wobbles gently through the water. Sprite width is r/HELMET_R
+           at every call site. Skipped when the caller dimmed the
+           sprite (unselected card) so the alpha stays even. */
+        if (CHARACTERS[1].ready && baseAlpha > 0.99) {
+          ctx.save();
+          ctx.rotate(slosh);
+          helmetSurfacePath(r, waterY, phase, amp, true);
+          ctx.clip();
+          ctx.rotate(-slosh);
+          var sw = r / HELMET_R, sh = sw * 546 / 640;
+          var slices = 14, sliceH = sh / slices;
+          ctx.imageSmoothingEnabled = false;
+          for (i = 0; i < slices; i++) {
+            y = -sh / 2 + i * sliceH;
+            var dx = Math.sin(y / r * 5.2 - time * 5.0) * r * 0.016
+                   + Math.sin(y / r * 9.1 + time * 3.1) * r * 0.007;
+            ctx.drawImage(CHARACTERS[1].img,
+                          0, i * 546 / slices, 640, 546 / slices + 1,
+                          -sw / 2 + dx, y, sw, sliceH + 0.6);
+          }
+          ctx.imageSmoothingEnabled = true;
+          ctx.restore();
+        }
+
+        /* water body + surface detail, in the sloshing frame */
+        ctx.save();
         ctx.rotate(slosh);
-        ctx.fillStyle = 'rgba(70,165,245,0.13)';
-        ctx.fillRect(-r - 2, waterY, r * 2 + 4, r * 2);
-        /* surface line: bright rim where water meets air */
-        ctx.fillStyle = 'rgba(205,240,255,0.55)';
-        ctx.fillRect(-r - 2, waterY - Math.max(1, r * 0.028),
-                     r * 2 + 4, Math.max(1.4, r * 0.05));
-        ctx.restore();
-        /* tiny bubbles drifting up inside the bowl, kept off his face */
+        /* back ripple layer, offset phase, peeking above the surface */
+        helmetSurfacePath(r, waterY - r * 0.035, phase * 0.82 + 1.7, amp * 0.8, true);
+        ctx.fillStyle = 'rgba(90,180,240,0.10)';
+        ctx.fill();
+        /* main water: pale at the surface, deeper toward the base */
+        helmetSurfacePath(r, waterY, phase, amp, true);
+        var water = ctx.createLinearGradient(0, waterY, 0, r * 0.9);
+        water.addColorStop(0, 'rgba(125,205,255,0.14)');
+        water.addColorStop(0.35, 'rgba(70,165,240,0.16)');
+        water.addColorStop(1, 'rgba(25,95,180,0.21)');
+        ctx.fillStyle = water;
+        ctx.fill();
+
+        /* caustic light: wavy bright bands drifting through the bowl,
+           crossed by fainter vertical shimmer so it reads as a net */
+        for (i = 0; i < 5; i++) {
+          var cyBase = r * (0.06 + i * 0.16);
+          var cAlpha = Math.max(0.018, 0.048 + 0.030 * Math.sin(time * 1.7 + i * 1.9));
+          ctx.strokeStyle = 'rgba(190,235,255,' + cAlpha.toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1.2, r * 0.045);
+          ctx.beginPath();
+          for (var ci = 0; ci <= 20; ci++) {
+            x = -r + ci * r * 0.1;
+            y = cyBase + Math.sin(x / r * 4.6 + time * 2.2 + i * 2.4) * r * 0.035
+                       + Math.sin(x / r * 9.0 - time * 3.0 + i) * r * 0.015;
+            if (ci === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(190,235,255,0.035)';
+        ctx.lineWidth = Math.max(1, r * 0.035);
+        for (i = 0; i < 4; i++) {
+          var cxBase = r * (-0.6 + i * 0.4) + Math.sin(time * 0.9 + i * 2.1) * r * 0.05;
+          ctx.beginPath();
+          for (var vi = 0; vi <= 12; vi++) {
+            y = waterY + vi * r * 0.12;
+            x = cxBase + Math.sin(y / r * 5.0 - time * 2.6 + i * 1.7) * r * 0.04;
+            if (vi === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        /* depth shading toward the glass + shadow where dome meets collar */
+        var depth = ctx.createRadialGradient(0, -r * 0.15, r * 0.35, 0, 0, r * 1.05);
+        depth.addColorStop(0, 'rgba(0,40,90,0)');
+        depth.addColorStop(1, 'rgba(8,55,110,0.15)');
+        ctx.fillStyle = depth;
+        ctx.fillRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
+        ctx.fillStyle = 'rgba(0,40,80,0.18)';
+        ctx.fillRect(-r * 0.62, r * 0.68, r * 1.24, r * 0.14);
+
+        /* foam flecks riding the crests, just under the surface */
+        for (i = 0; i < 16; i++) {
+          x = -r * 0.92 + i * (r * 1.84 / 15);
+          var crest = Math.sin(x / r * 3.4 + phase);
+          if (crest < 0.15) continue;
+          y = helmetWaveY(x, r, waterY, phase, amp) + r * 0.045;
+          ctx.strokeStyle = 'rgba(225,248,255,' + (0.16 + 0.30 * crest).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1, r * 0.022);
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.045, y);
+          ctx.lineTo(x + r * 0.045, y);
+          ctx.stroke();
+        }
+        /* subsurface echo ripple, then the bright surface line itself */
+        helmetSurfacePath(r, waterY + r * 0.055, phase * 0.9 + 0.8, amp * 0.7, false);
+        ctx.strokeStyle = 'rgba(170,225,255,0.35)';
+        ctx.lineWidth = Math.max(1, r * 0.02);
+        ctx.stroke();
+        helmetSurfacePath(r, waterY, phase, amp, false);
+        ctx.strokeStyle = 'rgba(235,252,255,0.90)';
+        ctx.lineWidth = Math.max(1.3, r * 0.032);
+        ctx.stroke();
+
+        /* specular sparkle twinkling along the waterline */
+        for (i = 0; i < 9; i++) {
+          x = -r * 0.80 + i * r * 0.20 + Math.sin(i * 12.9) * r * 0.03;
+          var tw = Math.sin(time * 5.5 + i * 2.39);
+          if (tw < 0.25) continue;
+          y = helmetWaveY(x, r, waterY, phase, amp) - r * 0.02;
+          var ss = Math.max(1.2, r * 0.028) * (0.7 + tw * 0.5);
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.55 * tw).toFixed(3) + ')';
+          ctx.fillRect(x - ss / 2, y - ss / 2, ss, ss);
+          ctx.fillRect(x - ss * 1.15, y - ss * 0.18, ss * 2.3, ss * 0.36);
+        }
+
+        /* meniscus: surface curling up where it meets the glass,
+           with foam dots when the slosh is strong */
+        for (i = 0; i < 2; i++) {
+          var ms = i ? 1 : -1;
+          var mx = ms * r * 0.83;
+          var my = helmetWaveY(mx, r, waterY, phase, amp);
+          ctx.strokeStyle = 'rgba(240,253,255,0.85)';
+          ctx.lineWidth = Math.max(1.2, r * 0.03);
+          ctx.beginPath();
+          ctx.moveTo(mx - ms * r * 0.10, my + r * 0.012);
+          ctx.quadraticCurveTo(mx - ms * r * 0.01, my - r * 0.005,
+                               mx + ms * r * 0.045, my - r * 0.085);
+          ctx.stroke();
+          var foamA = clamp(Math.abs(slosh) * 2.2, 0, 0.8);
+          if (foamA > 0.08) {
+            ctx.fillStyle = 'rgba(235,250,255,' + foamA.toFixed(3) + ')';
+            for (var fd = 0; fd < 3; fd++) {
+              var fs = Math.max(1.1, r * (0.02 + fd * 0.008));
+              ctx.fillRect(mx - ms * r * (0.03 + fd * 0.055) - fs / 2,
+                           my - r * (0.03 + fd * 0.028) - fs / 2, fs, fs);
+            }
+          }
+        }
+        ctx.restore(); /* slosh frame */
+
+        /* condensation specks in the air pocket */
+        var cond = [[-0.45, -0.82], [-0.20, -0.90], [0.15, -0.88],
+                    [0.45, -0.80], [0.62, -0.66], [-0.62, -0.68]];
+        ctx.fillStyle = 'rgba(230,250,255,0.18)';
+        var condS = Math.max(1, r * 0.014);
+        for (i = 0; i < cond.length; i++) {
+          ctx.fillRect(cond[i][0] * r - condS / 2, cond[i][1] * r - condS / 2,
+                       condS, condS);
+        }
+
+        /* bubbles rising inside the bowl — edge streams plus a small
+           stream from his mouth — each with rim, top arc highlight
+           and a pixel glint; they swell and fade as they near the
+           surface. Kept off the middle of his face. */
         var bub = [
-          { x: -0.72, s: 0.055, v: 0.055, p: 0.0 },
-          { x: -0.55, s: 0.038, v: 0.075, p: 0.45 },
-          { x: 0.68, s: 0.048, v: 0.062, p: 0.25 },
-          { x: 0.80, s: 0.034, v: 0.085, p: 0.7 },
-          { x: 0.30, s: 0.030, v: 0.07, p: 0.88 }
+          { x: -0.80, s: 0.050, v: 0.060, p: 0.10 },
+          { x: -0.66, s: 0.034, v: 0.085, p: 0.55 },
+          { x: -0.74, s: 0.026, v: 0.110, p: 0.82 },
+          { x: 0.78, s: 0.046, v: 0.066, p: 0.35 },
+          { x: 0.86, s: 0.030, v: 0.095, p: 0.05 },
+          { x: 0.64, s: 0.024, v: 0.120, p: 0.68 },
+          { x: 0.58, s: 0.018, v: 0.145, p: 0.22 },
+          { x: -0.30, s: 0.020, v: 0.100, p: 0.40 }
         ];
-        for (var i = 0; i < bub.length; i++) {
+        for (i = 0; i < bub.length; i++) {
           var b = bub[i];
           var frac = (time * b.v + b.p) % 1;
-          var bx = b.x * r + Math.sin(time * 2.2 + b.p * 9) * r * 0.03;
-          var by = r * 0.78 - frac * r * 1.30;
-          var br = Math.max(1.1, b.s * r);
-          if (bx * bx + by * by > (r - br * 2) * (r - br * 2)) continue;
-          ctx.globalAlpha = 0.35 + 0.4 * Math.sin(frac * Math.PI);
-          ctx.fillStyle = 'rgba(190,232,255,0.35)';
+          var bx = b.x * r + Math.sin(time * 2.6 + b.p * 17 + frac * 7) * r * 0.035;
+          var by = r * 0.72 - frac * r * 1.22;
+          var br = Math.max(1.1, b.s * r * (0.75 + frac * 0.45));
+          var ex = bx / (r * 0.97), ey = (by + r * 0.08) / (r * 0.95);
+          if (ex * ex + ey * ey > 0.92) continue;
+          ctx.globalAlpha = baseAlpha * (0.30 + 0.65 * Math.sin(frac * Math.PI));
+          ctx.fillStyle = 'rgba(185,230,255,0.16)';
           ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = 'rgba(220,245,255,0.85)';
+          ctx.strokeStyle = 'rgba(220,245,255,0.75)';
           ctx.lineWidth = Math.max(0.8, r * 0.02);
           ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+          ctx.lineWidth = Math.max(1, r * 0.028);
+          ctx.beginPath();
+          ctx.arc(bx, by, br * 0.82, Math.PI * 0.95, Math.PI * 1.65);
+          ctx.stroke();
           ctx.fillStyle = 'rgba(255,255,255,0.9)';
-          ctx.fillRect(bx - br * 0.45, by - br * 0.55,
-                       Math.max(1, br * 0.4), Math.max(1, br * 0.4));
+          var gs = Math.max(1, br * 0.38);
+          ctx.fillRect(bx - br * 0.48, by - br * 0.58, gs, gs);
         }
-        ctx.globalAlpha = 1;
-        /* glass outline: darker outer edge + pale inner edge, crisp */
-        ctx.strokeStyle = 'rgba(38,110,160,0.55)';
-        ctx.lineWidth = Math.max(1.6, r * 0.055);
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(200,240,255,0.85)';
-        ctx.lineWidth = Math.max(1, r * 0.03);
-        ctx.beginPath(); ctx.arc(0, 0, r - Math.max(1.2, r * 0.045), 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = baseAlpha;
+        ctx.restore(); /* dome clip */
+
+        /* glass thickness: dark outer edge, pale inner edge, and a
+           thicker pale sweep along the lower sides */
+        helmetDomePath(r, 1);
+        ctx.strokeStyle = 'rgba(24,84,128,0.65)';
+        ctx.lineWidth = Math.max(1.8, r * 0.06);
+        ctx.stroke();
+        helmetDomePath(r, 0.945);
+        ctx.strokeStyle = 'rgba(205,242,255,0.85)';
+        ctx.lineWidth = Math.max(1, r * 0.028);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(170,225,255,0.32)';
+        ctx.lineWidth = Math.max(2, r * 0.07);
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.05, r * 0.90, Math.PI * 0.20, Math.PI * 0.40);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.05, r * 0.90, Math.PI * 0.60, Math.PI * 0.80);
+        ctx.stroke();
+
         /* highlight streak upper-left, stepped pixel blocks so it
            matches the sprite instead of a smooth glossy smear */
         var px = Math.max(2, r * 0.085);
         ctx.fillStyle = 'rgba(255,255,255,0.60)';
-        for (var a = 0; a < 5; a++) {
-          var ang = Math.PI * (1.08 + a * 0.085); /* upper-left arc */
-          var hx = Math.cos(ang) * r * 0.80, hy = Math.sin(ang) * r * 0.80;
-          var hs = px * (a === 1 || a === 2 ? 1.25 : 0.85);
+        for (i = 0; i < 5; i++) {
+          var ang = Math.PI * (1.08 + i * 0.085); /* upper-left arc */
+          var hx = Math.cos(ang) * r * 0.80, hy = Math.sin(ang) * r * 0.84;
+          var hs = px * (i === 1 || i === 2 ? 1.25 : 0.85);
           ctx.fillRect(Math.round(hx - hs / 2), Math.round(hy - hs / 2), hs, hs);
         }
+        /* thin reflection down the right glass + a low glint */
+        ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+        ctx.lineWidth = Math.max(1.2, r * 0.035);
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.05, r * 0.90, r * 0.92, 0, -0.55, 0.18);
+        ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.fillRect(Math.round(r * 0.52), Math.round(r * 0.58), px * 0.8, px * 0.8);
+
+        /* collar ring: bolted neck rim seating the dome on his body,
+           wider than the flattened base so it reads as a lip */
+        var collarTop = r * 0.76, collarBot = r * 0.95;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.66, collarTop);
+        ctx.lineTo(r * 0.66, collarTop);
+        ctx.lineTo(r * 0.59, collarBot - r * 0.04);
+        ctx.quadraticCurveTo(r * 0.58, collarBot, r * 0.48, collarBot);
+        ctx.lineTo(-r * 0.48, collarBot);
+        ctx.quadraticCurveTo(-r * 0.58, collarBot, -r * 0.59, collarBot - r * 0.04);
+        ctx.closePath();
+        var collarGrad = ctx.createLinearGradient(0, collarTop, 0, collarBot);
+        collarGrad.addColorStop(0, '#2b6b7d');
+        collarGrad.addColorStop(0.5, '#17475c');
+        collarGrad.addColorStop(1, '#0d2f42');
+        ctx.fillStyle = collarGrad;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6,30,45,0.85)';
+        ctx.lineWidth = Math.max(1.2, r * 0.03);
+        ctx.stroke();
+        /* lip highlight where glass meets metal */
+        ctx.fillStyle = 'rgba(190,240,255,0.55)';
+        ctx.fillRect(-r * 0.66, collarTop, r * 1.32, Math.max(1.2, r * 0.03));
+        /* bolts + centre latch */
+        var boltS = Math.max(1.6, r * 0.045);
+        var boltY = collarTop + r * 0.085;
+        var boltXs = [-0.48, -0.24, 0.24, 0.48];
+        for (i = 0; i < boltXs.length; i++) {
+          x = boltXs[i] * r;
+          ctx.fillStyle = '#081f2e';
+          ctx.fillRect(x - boltS / 2, boltY - boltS / 2, boltS, boltS);
+          ctx.fillStyle = 'rgba(205,242,255,0.85)';
+          ctx.fillRect(x - boltS / 2, boltY - boltS / 2, boltS, Math.max(1, boltS * 0.35));
+        }
+        ctx.fillStyle = '#0d2f42';
+        ctx.fillRect(-r * 0.07, collarTop + r * 0.04, r * 0.14, r * 0.10);
+        ctx.strokeStyle = 'rgba(190,240,255,0.6)';
+        ctx.lineWidth = Math.max(1, r * 0.02);
+        ctx.strokeRect(-r * 0.07, collarTop + r * 0.04, r * 0.14, r * 0.10);
+        /* accent groove under the bolts */
+        ctx.fillStyle = 'rgba(45,212,191,0.70)';
+        ctx.fillRect(-r * 0.60, collarTop + r * 0.145, r * 1.20,
+                     Math.max(1, r * 0.026));
         ctx.restore();
       }
 
