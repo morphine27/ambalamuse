@@ -370,7 +370,23 @@
       /* death clip volume: clearly audible on a phone speaker */
       var DEATH_VOLUME = 0.9;
       CHARACTERS.forEach(function (c) {
-        c.img.onload = function () { c.ready = true; };
+        c.img.onload = function () {
+          c.ready = true;
+          /* locked-slot silhouette: the sprite's own alpha mask blacked
+             out, so Ambacong reads as a tied-kafan pocong, King Fuad as
+             the prone jetpack pose, Ambalanak as long hair + daster —
+             never a generic blob */
+          if (c.unlock) {
+            var sc = document.createElement('canvas');
+            sc.width = c.img.naturalWidth; sc.height = c.img.naturalHeight;
+            var sctx = sc.getContext('2d');
+            sctx.drawImage(c.img, 0, 0);
+            sctx.globalCompositeOperation = 'source-in';
+            sctx.fillStyle = 'rgba(3,7,18,0.97)';
+            sctx.fillRect(0, 0, sc.width, sc.height);
+            c.silhouette = sc;
+          }
+        };
         c.img.src = c.src;
         if (c.deathSrc) {
           c.deathImg = new Image();
@@ -1607,6 +1623,11 @@
       }
 
       function openCharacters() {
+        /* re-evaluate unlocks from the persisted wallet every time the
+           page opens: a player who crossed 25/75/150 on an older build
+           (wallet saved, characters not yet in) unlocks retroactively
+           here, without collecting anything more */
+        refreshUnlocks();
         binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
         state = 'characters';
       }
@@ -4541,7 +4562,8 @@
         }
       }
 
-      /* mystery silhouettes for characters still in development */
+      /* generic placeholder shapes, only until a locked character's
+         sprite (and its alpha-mask silhouette) has loaded */
       function drawSilhouette(kind, cx, cy, size) {
         ctx.save();
         ctx.translate(cx, cy);
@@ -4666,8 +4688,23 @@
               ctx.fillText('✓', card.w / 2 - 15, -card.h / 2 + 15.5);
             }
           } else {
-            drawSilhouette(card.silIndex, 0, -card.h / 2 + 8 + boxH / 2,
-                           Math.min(boxW, boxH) * 0.92);
+            if (c.silhouette) {
+              /* the character's own shape, blacked out, with a faint
+                 accent rim so it reads against the dark card */
+              var silH = Math.min(boxH, boxW / c.aspect);
+              var silW = silH * c.aspect;
+              var silY = -card.h / 2 + 8 + (boxH - silH) / 2;
+              ctx.save();
+              ctx.shadowColor = c.accent;
+              ctx.shadowBlur = 12;
+              if (c.pixel) ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(c.silhouette, -silW / 2, silY, silW, silH);
+              ctx.restore();
+            } else {
+              /* sprite still loading: generic placeholder for a beat */
+              drawSilhouette(card.silIndex, 0, -card.h / 2 + 8 + boxH / 2,
+                             Math.min(boxW, boxH) * 0.92);
+            }
             ctx.font = '600 ' + clamp(card.w * 0.105, 10, 14) + 'px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = 'rgba(219,230,255,0.85)';
             ctx.fillText(c.name, 0, card.h / 2 - 40);
