@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi tombol MAIN, CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, GHOST, TANTANGAN, LIGA, KALENDER, KARAKTER, PAPAN SKOR, PENCAPAIAN, TRAIL SHOP, GACHA, PROFIL, KARTU PEMAIN, SUARA, CARA MAIN, dan APA YG BARU. Tiap mode beda warna, aturan, dan reward: Normal tempe combo dan Hujan Tempe, Cerita 3 hati per stage, Boss Rush boss tiap 10 skor dan tempe cuma dari boss, duel rebutan tempe tengah, Turnamen best of 5, Ghost tempe dobel kalau di depan, Misi progres tempe dobel, Liga bonus skor 10 plus. Gacha 20 tempe per tarik, 33 item koleksi dengan pity. Kalender Rongawi berisi ultah karakter, Hari Tempe, dan Jumat Kliwon dengan bonus tempe dunia. Kartu Pemain bisa edit nama dan dibagikan sebagai gambar. </p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, GHOST. Tab HARIAN berisi TANTANGAN, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER, TRAIL SHOP, GACHA, KOLEKSI, PENCAPAIAN. Tab PROFIL berisi PROFIL, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Tiap mode beda warna, aturan, dan reward: Normal tempe combo dan Hujan Tempe, Cerita 3 hati per stage, Boss Rush boss tiap 10 skor dan tempe cuma dari boss, duel rebutan tempe tengah, Turnamen best of 5, Ghost tempe dobel kalau di depan, Misi progres tempe dobel, Liga bonus skor 10 plus. Gacha 20 tempe per tarik, 33 item koleksi dengan pity. Kalender Rongawi berisi ultah karakter, Hari Tempe, dan Jumat Kliwon dengan bonus tempe dunia. Kartu Pemain bisa edit nama dan dibagikan sebagai gambar. </p>
 
     <script>
     (function () {
@@ -971,7 +971,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-bot-turnamen-bossrush-gacha-kalender-kartu';
+      var BUILD_VERSION = '2026.12.11-menu-tab-rapi';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -3865,7 +3865,7 @@
         cerita:   { name: 'CERITA',    icon: '♥', color: '#c792ea',
                     rule: 'target stage + lore · 3 hati per stage' },
         bossrush: { name: 'BOSS RUSH', icon: '☠', color: '#ff7a6b',
-                    rule: 'boss tiap 10 skor · tempe cuma dari boss' },
+                    rule: 'boss tiap 10 skor · tempe dari boss' },
         versus:   { name: '2 PEMAIN',  icon: 'VS', color: '#8ab4ff',
                     rule: 'duel lane atas-bawah · rebutan tempe tengah' },
         bot:      { name: 'LAWAN BOT', icon: '◎', color: '#ffb347',
@@ -3873,7 +3873,7 @@
         turnamen: { name: 'TURNAMEN',  icon: '♛', color: '#ffd166',
                     rule: 'best of 5 · duluan 3 ronde juara' },
         ghost:    { name: 'GHOST',     icon: '◐', color: '#67e8f9',
-                    rule: 'lawan bayangan · tempe dobel kalau di depan' },
+                    rule: 'tempe dobel kalau di depan ghost' },
         daily:    { name: 'MISI',      icon: '☀', color: '#9be15d',
                     rule: 'misi harian · progres tempe dobel' },
         liga:     { name: 'LIGA',      icon: '♜', color: '#f5c86b',
@@ -5410,81 +5410,213 @@
         });
       }
 
-      /* main menu: title, bobbing selected-character preview, MAIN /
-         KARAKTER / SUARA buttons, best score. Landscape puts the preview
-         left and the button column right so nothing is cropped. */
+      /* ============================================================
+         MENU UTAMA (redesign 2026-12-11, Kathleen: "menunya
+         kebanyakan"): pola game mobile — hero karakter + tombol
+         MAIN besar selalu kelihatan, sisanya masuk tab bawah
+         MODE / HARIAN / KOLEKSI / PROFIL. Maks 6 kartu tampil
+         sekaligus, tiap kartu ikon+warna identitas + satu baris
+         specialty, badge buat yg bisa diklaim. Semua halaman
+         lama tetap reachable, ga ada yg dibuang. */
+      var menuTab = 'mode';
+      var MENU_TABS = [
+        { id: 'mode',    label: 'MODE',    icon: '▶' },
+        { id: 'harian',  label: 'HARIAN',  icon: '☀' },
+        { id: 'koleksi', label: 'KOLEKSI', icon: '★' },
+        { id: 'profil',  label: 'PROFIL',  icon: '▣' }
+      ];
+      var MENU_CARDS = {
+        mode:    ['cerita', 'versus', 'bot', 'turnamen', 'bossrush', 'ghost'],
+        harian:  ['tantangan', 'liga', 'kalender', 'papan'],
+        koleksi: ['karakter', 'trail', 'gacha', 'koleksi', 'pencapaian'],
+        profil:  ['profil', 'kartu', 'cara', 'suara', 'baru']
+      };
+      function menuTabBadge(tabId) {
+        if (tabId === 'harian') {
+          var c = dailyClaimable();
+          if (c > 0) return String(c);
+          if (liga && liga.pendingPrize > 0) return '!';
+        }
+        if (tabId === 'koleksi' && wallet >= GACHA_COST) return '★';
+        if (tabId === 'profil' && pendingChangelog) return '!';
+        return null;
+      }
+      function menuCardMeta(id) {
+        var claimable = dailyClaimable();
+        var calEv = calendarToday();
+        switch (id) {
+          case 'cerita': return { label: 'CERITA', icon: '♥', color: MODE_ID.cerita.color,
+            sub: 'target stage + lore · 3 hati per stage' };
+          case 'versus': return { label: '2 PEMAIN', icon: 'VS', color: MODE_ID.versus.color,
+            sub: 'duel 1 HP atas-bawah · rebut tempe' };
+          case 'bot': return { label: 'LAWAN BOT', icon: '◎', color: MODE_ID.bot.color,
+            sub: 'duel lawan AI · Pemula s.d. Legenda' };
+          case 'turnamen': return { label: 'TURNAMEN', icon: '♛', color: MODE_ID.turnamen.color,
+            sub: 'best of 5 · duluan 3 ronde juara' };
+          case 'bossrush': return { label: 'BOSS RUSH', icon: '☠', color: MODE_ID.bossrush.color,
+            sub: 'boss tiap 10 skor · tempe dari boss' };
+          case 'ghost': return { label: ghostOn ? 'GHOST RACE' : 'GHOST OFF',
+            icon: '◐', color: MODE_ID.ghost.color, alert: !ghostOn,
+            sub: ghostOn ? 'tempe dobel kalau di depan ghost'
+                         : 'ghost mati · tap buat nyalain lagi' };
+          case 'tantangan': return { label: 'TANTANGAN', icon: '☀',
+            color: MODE_ID.daily.color,
+            badge: claimable > 0 ? String(claimable) : null,
+            sub: 'misi hari ini ' + dailyDoneCount() + '/3' +
+                 (claimable > 0 ? ' · hadiah belum diklaim!'
+                                : ' · progres tempe dobel') };
+          case 'liga': return { label: 'LIGA RONGAWI', icon: '♜',
+            color: MODE_ID.liga.color,
+            badge: liga && liga.pendingPrize > 0 ? '!' : null,
+            sub: liga && liga.pendingPrize > 0
+              ? 'hadiah +' + liga.pendingPrize + ' tempe belum diklaim!'
+              : 'papan mingguan · skor 10+ bonus tempe' };
+          case 'kalender': return { label: 'KALENDER', icon: '▦',
+            color: MODE_ID.kalender.color,
+            sub: calEv ? 'hari ini: ' + calEv.name + ' · ' + calEv.desc
+                       : 'ultah karakter · Hari Tempe · Kliwon' };
+          case 'papan': return { label: 'PAPAN SKOR', icon: '♜',
+            color: '#8ab4ff',
+            sub: 'peringkat global · best kamu ' + best };
+          case 'karakter': return { label: 'KARAKTER', icon: '☺',
+            color: selectedChar.accent,
+            sub: 'pakai ' + selectedChar.name + ' · 8 karakter' };
+          case 'trail': return { label: 'TRAIL SHOP', icon: '✦',
+            color: '#2dd4bf',
+            sub: 'jejak kosmetik · bayar pakai tempe' };
+          case 'gacha': return { label: 'GACHA TEMPE', icon: '★',
+            color: MODE_ID.gacha.color,
+            badge: wallet >= GACHA_COST ? '★' : null,
+            sub: GACHA_COST + ' tempe/tarik · koleksi ' +
+                 gachaOwnedCount() + '/' + GACHA_ITEMS.length + ' item' };
+          case 'koleksi': return { label: 'KOLEKSI', icon: '▣',
+            color: '#e3b341',
+            sub: 'item kamu ' + gachaOwnedCount() + '/' +
+                 GACHA_ITEMS.length + ' · pasang dari sini' };
+          case 'pencapaian': return { label: 'PENCAPAIAN', icon: '♛',
+            color: '#ffd166', sub: 'misi jangka panjang Rongawi' };
+          case 'profil': return { label: 'PROFIL', icon: '☺',
+            color: '#8ab4ff',
+            sub: 'statistik + gelar ' + rankInfo().title };
+          case 'kartu': return { label: 'KARTU PEMAIN', icon: '▣',
+            color: MODE_ID.kartu.color,
+            sub: playerName() + ' · bisa dibagikan' };
+          case 'cara': return { label: 'CARA MAIN', icon: '?',
+            color: '#9be15d', sub: 'kontrol + bedanya tiap mode' };
+          case 'suara': return { label: muted ? 'SUARA OFF' : 'SUARA ON',
+            icon: muted ? '○' : '●', color: muted ? '#ff7a6b' : '#3ddc84',
+            alert: muted,
+            sub: muted ? 'semua mati · tap buat nyalain'
+                       : 'musik + efek nyala · tap matiin' };
+          case 'baru': return { label: 'APA YG BARU', icon: '✦',
+            color: '#c792ea',
+            badge: pendingChangelog ? '!' : null,
+            sub: 'catatan update build terbaru' };
+        }
+        return { label: id.toUpperCase(), icon: '●', color: '#8ab4ff', sub: '' };
+      }
+
+      /* menu layout: hero (judul, quote, preview, statistik) +
+         MAIN besar + kartu tab aktif + tab bar bawah jempol.
+         Landscape: hero kolom kiri, kartu grid 2 kolom kanan,
+         tab bar tetap di bawah full-width. */
       function menuLayout() {
-        if (cachedTitleGeom && cachedTitleGeom.W === W && cachedTitleGeom.playH === playH) {
+        var eventOn = !!(calendarToday() || jumatKliwonActive());
+        if (cachedTitleGeom && cachedTitleGeom.W === W &&
+            cachedTitleGeom.playH === playH &&
+            cachedTitleGeom.tab === menuTab &&
+            cachedTitleGeom.eventOn === eventOn) {
           return cachedTitleGeom;
         }
         var landscape = W > playH * 1.15;
         var titleSize = landscape
-          ? clamp(Math.min(W * 0.11, H * 0.095), 30, 40)
-          : clamp(Math.min(W * 0.108, H * 0.085), 30, 64);
-        var g = { W: W, playH: playH, landscape: landscape, titleSize: titleSize };
+          ? clamp(Math.min(W * 0.055, playH * 0.11), 26, 36)
+          : clamp(Math.min(W * 0.108, playH * 0.058), 30, 46);
+        var g = { W: W, playH: playH, landscape: landscape,
+                  titleSize: titleSize, tab: menuTab, eventOn: eventOn };
         function mk(id, x, y, w, h) {
           return { id: id, x: x, y: y, w: w, h: h,
                    centerX: x + w / 2, centerY: y + h / 2 };
         }
-        /* mode entries grouped by identity: duel row, challenge
-           row, progress row, collection row, identity row */
-        var gridIds = ['cerita', 'versus', 'bot',
-                       'turnamen', 'bossrush', 'ghost',
-                       'tantangan', 'liga', 'kalender',
-                       'karakter', 'papan', 'pencapaian',
-                       'trail', 'gacha', 'profil',
-                       'kartu', 'suara', 'cara'];
+        var tabH = landscape ? 52 : 64;
+        g.tabBar = { x: 0, y: playH - tabH, w: W, h: tabH };
+        g.tabs = MENU_TABS.map(function (t, i) {
+          var tw = W / MENU_TABS.length;
+          var r = mk('tab:' + t.id, i * tw, playH - tabH, tw, tabH);
+          r.tabId = t.id; r.label = t.label; r.icon = t.icon;
+          return r;
+        });
+        var cardIds = MENU_CARDS[menuTab];
+        var contentBottom = playH - tabH;
         if (landscape) {
-          /* preview left; right side MAIN full-width + 4-column
-             grid (19 entries incl APA YG BARU = 5 rows) fits a
-             360px-tall screen with uniform rows */
-          g.titleY = clamp(playH * 0.105, 24, 36);
-          g.previewX = W * 0.20;
-          g.previewY = playH * 0.55;
-          g.previewScale = 0.92 / PLAY_CHAR_SCALE;
-          var areaW = Math.min(560, W * 0.66);
-          var gx = W - areaW - 14;
-          var rh = clamp(playH * 0.105, 30, 38), rgap = 6;
-          var rows = 6; /* MAIN + 5 grid rows */
-          var totalH = rh * rows + rgap * (rows - 1);
-          var topY = Math.max(g.titleY + titleSize * 0.85, playH - totalH - 8);
-          var colW = (areaW - rgap * 3) / 4;
-          var landIds = gridIds.concat(['baru']);
-          g.buttons = [mk('main', gx, topY, areaW, rh)];
-          for (var gi = 0; gi < landIds.length; gi++) {
-            var gc = gi % 4, gr = Math.floor(gi / 4);
-            g.buttons.push(mk(landIds[gi], gx + gc * (colW + rgap),
-                              topY + (rh + rgap) * (gr + 1), colW, rh));
+          var leftW = Math.min(310, W * 0.38);
+          g.titleX = leftW / 2;
+          g.titleY = 27;
+          g.quoteY = g.titleY + titleSize * 0.72;
+          g.previewX = leftW / 2;
+          g.previewY = g.quoteY + clamp(contentBottom * 0.24, 46, 66);
+          g.previewScale = 0.80 / PLAY_CHAR_SCALE;
+          g.statsX = leftW / 2;
+          g.statsY = contentBottom - 84;
+          var mainW = leftW - 36, mainH = 48;
+          g.buttons = [mk('main', (leftW - mainW) / 2,
+                          contentBottom - mainH - 10, mainW, mainH)];
+          /* kartu: grid 2 kolom di kanan; tinggi kartu tetap
+             (basis 3 baris) biar pindah tab ga lompat-lompat */
+          var areaX = leftW + 6, areaW = W - areaX - 16;
+          var bannerH = eventOn ? 38 : 0;
+          g.bannerX = areaX + areaW / 2;
+          g.bannerY = 22;
+          var areaTop = 12 + bannerH;
+          var areaH = contentBottom - areaTop - 10;
+          var gapL = 9;
+          var cardHL = clamp((areaH - gapL * 2) / 3, 44, 66);
+          var rowsL = Math.ceil(cardIds.length / 2);
+          var blockHL = cardHL * rowsL + gapL * (rowsL - 1);
+          var topL = areaTop + Math.max(0, (areaH - blockHL) / 2);
+          var cardWL = (areaW - gapL) / 2;
+          for (var li = 0; li < cardIds.length; li++) {
+            var lc = li % 2, lr = Math.floor(li / 2);
+            g.buttons.push(mk(cardIds[li],
+              areaX + lc * (cardWL + gapL),
+              topL + lr * (cardHL + gapL), cardWL, cardHL));
           }
-          g.bestX = g.previewX;
-          g.bestY = playH - 15;
-          g.rankY = g.bestY - 20;
           g.hintY = 0;
         } else {
-          /* portrait: title, preview, MAIN, 3-column grid (18
-             entries, 6 rows), APA YG BARU full-width */
-          g.titleY = playH * 0.052;
+          g.titleX = W / 2;
+          g.titleY = clamp(playH * 0.042, 26, 38);
+          g.quoteY = g.titleY + titleSize * 0.74;
           g.previewX = W / 2;
-          g.previewY = playH * 0.185;
-          g.previewScale = 0.92 / PLAY_CHAR_SCALE;
-          var pw = Math.min(340, W - 36), ph = clamp(playH * 0.052, 38, 46), pgap = 7;
-          var pTop = playH * 0.305;
-          var colPw = (pw - pgap * 2) / 3;
-          g.buttons = [mk('main', W / 2 - pw / 2, pTop, pw, ph)];
-          for (var pi = 0; pi < gridIds.length; pi++) {
-            var pc = pi % 3, pr = Math.floor(pi / 3);
-            g.buttons.push(mk(gridIds[pi],
-              W / 2 - pw / 2 + pc * (colPw + pgap),
-              pTop + (ph + pgap) * (pr + 1), colPw, ph));
+          g.previewY = g.quoteY + clamp(playH * 0.068, 44, 58);
+          g.previewScale = 0.86 / PLAY_CHAR_SCALE;
+          g.statsX = W / 2;
+          g.statsY = g.previewY + clamp(playH * 0.128, 84, 106);
+          var pw = Math.min(360, W - 32);
+          var mainHP = clamp(playH * 0.068, 50, 58);
+          var mainY = g.statsY + 24;
+          g.buttons = [mk('main', W / 2 - pw / 2, mainY, pw, mainHP)];
+          /* kartu: list 1 kolom; tinggi basis 6 kartu tetap,
+             blok di-center di sisa ruang (tab 4 kartu ga
+             kelihatan kopong, tab 6 kartu tetap muat) */
+          var bannerHP = eventOn ? 38 : 0;
+          g.bannerX = W / 2;
+          g.bannerY = contentBottom - 22;
+          var cardsTop = mainY + mainHP + 12;
+          var cardsAvail = contentBottom - bannerHP - 8 - cardsTop;
+          var gapP = 8;
+          var cardHP = clamp((cardsAvail - gapP * 5) / 6, 42, 57);
+          var blockHP = cardHP * cardIds.length +
+                        gapP * (cardIds.length - 1);
+          var topP = cardsTop + Math.max(0, (cardsAvail - blockHP) / 2);
+          for (var pi = 0; pi < cardIds.length; pi++) {
+            g.buttons.push(mk(cardIds[pi], W / 2 - pw / 2,
+              topP + pi * (cardHP + gapP), pw, cardHP));
           }
-          var baruY = pTop + (ph + pgap) * 7;
-          g.buttons.push(mk('baru', W / 2 - pw / 2, baruY, pw, ph));
-          g.bestX = W / 2;
-          g.bestY = baruY + ph + 22;
-          g.rankY = g.bestY + 20;
-          g.hintY = g.rankY + 22 <= playH - 8 ? g.rankY + 22 : 0;
+          /* hint kontrol cuma kalau ada ruang sisa di bawah kartu */
+          var hintCand = topP + blockHP + 20;
+          g.hintY = (!eventOn && hintCand < contentBottom - 12)
+            ? hintCand : 0;
         }
-        g.quoteY = g.titleY + titleSize * 0.78;
         cachedTitleGeom = g;
         return g;
       }
@@ -7357,6 +7489,15 @@
           if (!hasXY) { startPlaying(); } /* keyboard: MAIN */
           else {
             var menu = menuLayout();
+            for (i = 0; i < menu.tabs.length; i++) {
+              if (!inRect(x, py, menu.tabs[i])) continue;
+              if (menuTab !== menu.tabs[i].tabId) {
+                menuTab = menu.tabs[i].tabId;
+                sfxSelect();
+              }
+              spawnRipple(x, y);
+              return;
+            }
             for (i = 0; i < menu.buttons.length; i++) {
               b = menu.buttons[i];
               if (!inRect(x, py, b)) continue;
@@ -7379,6 +7520,7 @@
               }
               else if (b.id === 'bossrush') startBossRush();
               else if (b.id === 'gacha') { sfxSelect(); openPage('gacha'); }
+              else if (b.id === 'koleksi') { sfxSelect(); openPage('koleksi'); }
               else if (b.id === 'kalender') {
                 sfxSelect(); openPage('kalender');
               }
@@ -13324,60 +13466,212 @@
         ctx.restore();
       }
 
+      /* satu kartu menu: chip ikon warna identitas, judul,
+         satu baris specialty, chevron, badge klaim */
+      function drawMenuCard(b) {
+        var meta = menuCardMeta(b.id);
+        ctx.save();
+        var grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+        grad.addColorStop(0, 'rgba(20,42,78,0.86)');
+        grad.addColorStop(1, 'rgba(10,24,48,0.90)');
+        ctx.fillStyle = grad;
+        rr(b.x, b.y, b.w, b.h, 16); ctx.fill();
+        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.75)'
+                                     : hexA(meta.color, 0.45);
+        ctx.lineWidth = 1.4;
+        rr(b.x, b.y, b.w, b.h, 16); ctx.stroke();
+        /* chip ikon */
+        var chip = Math.min(42, b.h - 14);
+        var chipX = b.x + 10, chipY = b.y + (b.h - chip) / 2;
+        ctx.fillStyle = hexA(meta.color, 0.18);
+        rr(chipX, chipY, chip, chip, 12); ctx.fill();
+        ctx.strokeStyle = hexA(meta.color, 0.65);
+        ctx.lineWidth = 1.3;
+        rr(chipX, chipY, chip, chip, 12); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + (meta.icon.length > 1 ? 14 : 19) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = meta.color;
+        ctx.fillText(meta.icon, chipX + chip / 2, b.y + b.h / 2 + 1);
+        /* judul + specialty */
+        var textX = chipX + chip + 12;
+        var textMax = b.x + b.w - 34 - textX;
+        ctx.textAlign = 'left';
+        ctx.font = '700 ' + clamp(b.h * 0.32, 15, 18) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = meta.alert ? '#ffb3a3' : '#ffffff';
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
+        /* subtitle sempit (landscape HP): wrap 2 baris, jangan
+           kepotong '…' di tengah kalimat */
+        var subLines = [meta.sub];
+        if (ctx.measureText(meta.sub).width > textMax && b.h >= 54) {
+          var words = meta.sub.split(' '), line1 = '';
+          while (words.length &&
+                 ctx.measureText(line1 + (line1 ? ' ' : '') + words[0])
+                   .width <= textMax) {
+            line1 += (line1 ? ' ' : '') + words.shift();
+          }
+          if (line1 && words.length) subLines = [line1, words.join(' ')];
+        }
+        var twoLine = subLines.length > 1;
+        ctx.font = '700 ' + clamp(b.h * 0.32, 15, 18) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = meta.alert ? '#ffb3a3' : '#ffffff';
+        ctx.fillText(meta.label, textX,
+                     b.y + b.h / 2 - (twoLine ? 17 : 11));
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(190,205,255,0.78)';
+        for (var si = 0; si < subLines.length; si++) {
+          var sub = subLines[si];
+          while (sub.length > 10 && ctx.measureText(sub).width > textMax) {
+            sub = sub.slice(0, -1);
+          }
+          if (sub !== subLines[si]) sub = sub.slice(0, -1) + '…';
+          ctx.fillText(sub, textX,
+                       b.y + b.h / 2 + (twoLine ? 3 + si * 14 : 12));
+        }
+        /* chevron */
+        ctx.textAlign = 'center';
+        ctx.font = '700 20px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(190,205,255,0.45)';
+        ctx.fillText('›', b.x + b.w - 18, b.y + b.h / 2);
+        /* badge klaim di pojok */
+        if (meta.badge) {
+          var bx = b.x + b.w - 4, by = b.y + 4;
+          ctx.fillStyle = meta.badge === '★' ? '#ffd166' : '#ff5a4e';
+          ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(6,12,26,0.9)'; ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = meta.badge === '★' ? '#3a2a05' : '#ffffff';
+          ctx.fillText(meta.badge, bx, by + 0.5);
+        }
+        ctx.restore();
+      }
+
+      /* baris statistik hero: dompet tempe · best · gelar */
+      function drawMenuStats(geom) {
+        var rank = rankInfo();
+        var items = [
+          { text: wallet + ' tempe', icon: true },
+          { text: 'best ' + best },
+          { text: rank.title, gold: true }
+        ];
+        ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+        var widths = items.map(function (it) {
+          return ctx.measureText(it.text).width + (it.icon ? 44 : 26);
+        });
+        var total = widths[0] + widths[1] + widths[2] + 16;
+        var maxW = geom.landscape ? Math.min(310, W * 0.38) - 16 : W - 24;
+        if (total > maxW) { /* layar sempit: gelar turun baris sendiri */
+          items = items.slice(0, 2);
+          total = widths[0] + widths[1] + 8;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffd166';
+          ctx.fillText(rank.title, geom.statsX, geom.statsY - 30);
+        }
+        var x = geom.statsX - total / 2;
+        for (var i = 0; i < items.length; i++) {
+          var w = widths[i], h = 28, y = geom.statsY - h / 2;
+          ctx.fillStyle = 'rgba(8,18,36,0.72)';
+          rr(x, y, w, h, h / 2); ctx.fill();
+          ctx.strokeStyle = items[i].gold ? 'rgba(255,209,102,0.55)'
+                                          : hexA(selectedChar.accent, 0.45);
+          ctx.lineWidth = 1.2;
+          rr(x, y, w, h, h / 2); ctx.stroke();
+          if (items[i].icon) drawCollectibleIcon(ctx, x + 17, geom.statsY, 10, 0.7);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = items[i].gold ? '#ffd166' : 'rgba(243,227,194,0.95)';
+          ctx.fillText(items[i].text,
+                       x + w / 2 + (items[i].icon ? 9 : 0), geom.statsY + 0.5);
+          x += w + 8;
+        }
+      }
+
+      /* tab bar bawah: 4 kategori, jempol-friendly, tab aktif
+         jelas (pill aksen), badge klaim per kategori */
+      function drawMenuTabBar(geom) {
+        var bar = geom.tabBar;
+        ctx.fillStyle = 'rgba(6,14,30,0.94)';
+        ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+        ctx.fillStyle = hexA(selectedChar.accent, 0.40);
+        ctx.fillRect(bar.x, bar.y, bar.w, 1.5);
+        for (var i = 0; i < geom.tabs.length; i++) {
+          var t = geom.tabs[i];
+          var active = t.tabId === menuTab;
+          if (active) {
+            ctx.fillStyle = hexA(selectedChar.accent, 0.20);
+            rr(t.x + 7, t.y + 6, t.w - 14, t.h - 12, 14); ctx.fill();
+            ctx.strokeStyle = hexA(selectedChar.accent, 0.65);
+            ctx.lineWidth = 1.3;
+            rr(t.x + 7, t.y + 6, t.w - 14, t.h - 12, 14); ctx.stroke();
+          }
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = '700 ' + (geom.landscape ? 16 : 18) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = active ? selectedChar.accent
+                                 : 'rgba(190,205,255,0.55)';
+          ctx.fillText(t.icon, t.centerX,
+                       t.y + (geom.landscape ? 18 : 22));
+          ctx.font = '700 ' + (geom.landscape ? 11 : 12) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = active ? '#ffffff' : 'rgba(190,205,255,0.60)';
+          ctx.fillText(t.label, t.centerX,
+                       t.y + t.h - (geom.landscape ? 13 : 16));
+          var badge = menuTabBadge(t.tabId);
+          if (badge && !active) {
+            var bx = t.centerX + 24, by = t.y + 13;
+            ctx.fillStyle = badge === '★' ? '#ffd166' : '#ff5a4e';
+            ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(6,12,26,0.9)'; ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.font = '700 10.5px Fredoka, system-ui, sans-serif';
+            ctx.fillStyle = badge === '★' ? '#3a2a05' : '#ffffff';
+            ctx.fillText(badge, bx, by + 0.5);
+          }
+        }
+      }
+
       function drawTitle() {
         var geom = menuLayout();
-        var cx = W / 2;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 ' + geom.titleSize + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = selectedChar.accent;
         ctx.globalAlpha = 0.9;
-        ctx.fillText('AMBALAMUSE', cx + 2, geom.titleY + 3);
+        ctx.fillText('AMBALAMUSE', geom.titleX + 2, geom.titleY + 3);
         ctx.globalAlpha = 1;
         ctx.fillStyle = CREAM;
-        ctx.fillText('AMBALAMUSE', cx, geom.titleY);
+        ctx.fillText('AMBALAMUSE', geom.titleX, geom.titleY);
 
-        ctx.font = '600 ' + clamp(geom.titleSize * 0.34, 13, 24) + 'px "IBM Plex Mono", monospace';
+        ctx.font = '600 ' + clamp(geom.titleSize * 0.34, 12, 20) +
+                   'px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
-        ctx.fillText(selectedChar.quote, cx, geom.quoteY);
+        ctx.fillText(selectedChar.quote, geom.titleX, geom.quoteY);
 
-        /* selected character name under the bobbing preview */
+        /* nama karakter di bawah preview hero */
         ctx.font = '600 13px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(219,230,255,0.80)';
-        var nameY = geom.previewY + charDrawH() * geom.previewScale * 0.5 + 16;
-        if (geom.landscape) nameY = Math.min(nameY, geom.bestY - 24);
-        else nameY = Math.min(nameY, geom.buttons[0].y - 14);
+        ctx.fillStyle = 'rgba(219,230,255,0.85)';
+        var nameY = geom.previewY +
+          charDrawH() * geom.previewScale * 0.5 + 13;
+        nameY = Math.min(nameY, geom.statsY - 26);
         ctx.fillText(skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
           : selectedChar.name, geom.previewX, nameY);
 
-        /* SUARA state unmistakable at a glance: ON with a filled dot,
-           OFF in coral with a hollow dot — and it is never persisted,
-           so a fresh load always starts ON */
-        var claimable = dailyClaimable();
-        var labels = { main: 'MAIN', karakter: 'KARAKTER', papan: 'PAPAN SKOR',
-                       tantangan: 'TANTANGAN' +
-                         (claimable ? ' ●' + claimable : ' ' + dailyDoneCount() + '/3'),
-                       pencapaian: 'PENCAPAIAN',
-                       cerita: 'CERITA',
-                       ghost: ghostOn ? 'GHOST' : 'GHOST OFF ○',
-                       cara: 'CARA MAIN', baru: 'APA YG BARU',
-                       versus: '2 PEMAIN', bot: 'LAWAN BOT',
-                       turnamen: 'TURNAMEN', bossrush: 'BOSS RUSH',
-                       liga: 'LIGA', kalender: 'KALENDER',
-                       gacha: 'GACHA ★', kartu: 'KARTU PEMAIN',
-                       trail: 'TRAIL SHOP', profil: 'PROFIL',
-                       suara: muted ? 'SUARA OFF ○' : 'SUARA ON ●' };
-        for (var i = 0; i < geom.buttons.length; i++) {
-          var b = geom.buttons[i];
-          var mid = modeIdForButton(b.id);
-          drawMenuButton(b, labels[b.id], b.id === 'main',
-                         (b.id === 'suara' && muted) || (b.id === 'ghost' && !ghostOn),
-                         mid && b.id !== 'main' ? mid.color : null);
+        drawMenuStats(geom);
+
+        /* MAIN besar + kartu tab aktif */
+        drawMenuButton(geom.buttons[0], '▶  MAIN', true);
+        for (var i = 1; i < geom.buttons.length; i++) {
+          drawMenuCard(geom.buttons[i]);
         }
+        drawMenuTabBar(geom);
+
         if (audioLoadFailed()) {
           ctx.font = '600 11.5px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(255,179,163,0.95)';
-          ctx.fillText('suara gagal dimuat', cx, playH - 12);
+          ctx.textAlign = 'center';
+          ctx.fillText('suara gagal dimuat', geom.titleX, geom.quoteY + 20);
         }
         var calEv = calendarToday();
         if (calEv && !jumatKliwonActive()) {
@@ -13385,22 +13679,22 @@
                         calEv.desc;
           ctx.font = '700 11.5px "IBM Plex Mono", monospace';
           var calW = Math.min(W - 24, ctx.measureText(calText).width + 44);
-          var calX = geom.landscape ? geom.previewX : cx;
-          var calY = geom.landscape ? geom.quoteY + 22
-                   : (playH - 30 > (geom.hintY || geom.rankY) + 26
-                      ? playH - 30 : geom.quoteY + 22);
           while (calText.length > 14 &&
                  ctx.measureText(calText).width > calW - 44) {
             calText = calText.slice(0, -1);
           }
           ctx.fillStyle = 'rgba(10,32,44,0.90)';
-          rr(calX - calW / 2, calY - 14, calW, 28, 14); ctx.fill();
+          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 14);
+          ctx.fill();
           ctx.strokeStyle = MODE_ID.kalender.color;
           ctx.lineWidth = 1.5;
-          rr(calX - calW / 2, calY - 14, calW, 28, 14); ctx.stroke();
-          drawCollectibleIcon(ctx, calX - calW / 2 + 18, calY, 9, 0.7, true);
+          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 14);
+          ctx.stroke();
+          drawCollectibleIcon(ctx, geom.bannerX - calW / 2 + 18,
+                              geom.bannerY, 9, 0.7, true);
           ctx.fillStyle = '#dff4ff';
-          ctx.fillText(calText, calX + 12, calY + 1);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(calText, geom.bannerX + 12, geom.bannerY + 1);
         }
         if (jumatKliwonActive()) {
           /* event banner: red moon + the honest window, in the menu */
@@ -13409,36 +13703,27 @@
             : 'JUMAT KLIWON · TEMPE KUBURAN DOBEL';
           ctx.font = '700 12px "IBM Plex Mono", monospace';
           var kW = ctx.measureText(kText).width + 52;
-          var kX = geom.landscape ? geom.previewX : cx;
-          var kY;
-          if (geom.landscape) kY = geom.quoteY + 22;
-          else if (playH - 30 > (geom.hintY || geom.rankY) + 26) kY = playH - 30;
-          else kY = geom.quoteY + 22;
           ctx.fillStyle = 'rgba(46,10,12,0.88)';
-          rr(kX - kW / 2, kY - 14, kW, 28, 14); ctx.fill();
+          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 14); ctx.fill();
           ctx.strokeStyle = 'rgba(255,107,94,0.9)';
           ctx.lineWidth = 1.5;
-          rr(kX - kW / 2, kY - 14, kW, 28, 14); ctx.stroke();
+          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 14); ctx.stroke();
           ctx.fillStyle = '#e2483a';
           ctx.beginPath();
-          ctx.arc(kX - kW / 2 + 18, kY, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.arc(geom.bannerX - kW / 2 + 18, geom.bannerY, 7, 0,
+                  Math.PI * 2); ctx.fill();
           ctx.fillStyle = 'rgba(160,40,32,0.8)';
           ctx.beginPath();
-          ctx.arc(kX - kW / 2 + 15.5, kY - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+          ctx.arc(geom.bannerX - kW / 2 + 15.5, geom.bannerY - 2, 1.8, 0,
+                  Math.PI * 2); ctx.fill();
           ctx.beginPath();
-          ctx.arc(kX - kW / 2 + 20.5, kY + 2.5, 1.4, 0, Math.PI * 2); ctx.fill();
+          ctx.arc(geom.bannerX - kW / 2 + 20.5, geom.bannerY + 2.5, 1.4, 0,
+                  Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffd9d2';
-          ctx.fillText(kText, kX + 12, kY + 1);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(kText, geom.bannerX + 12, geom.bannerY + 1);
         }
 
-        ctx.font = '600 13px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(243,227,194,0.85)';
-        ctx.fillText('best ' + best, geom.bestX, geom.bestY);
-        /* gelar Rongawi: the endgame goal, always on the menu */
-        var rank = rankInfo();
-        ctx.font = '700 12.5px "IBM Plex Mono", monospace';
-        ctx.fillStyle = rank.nextTitle ? 'rgba(255,209,102,0.92)' : '#ffd166';
-        ctx.fillText(rank.title, geom.bestX, geom.rankY);
         if (geom.hintY) {
           var hint = obstacleHint();
           var hintSize = 12;
@@ -13449,7 +13734,8 @@
             ctx.font = '500 ' + hintSize + 'px "IBM Plex Mono", monospace';
           }
           ctx.fillStyle = 'rgba(190,205,255,0.60)';
-          ctx.fillText(hint, cx, geom.hintY);
+          ctx.textAlign = 'center';
+          ctx.fillText(hint, W / 2, geom.hintY);
         }
       }
 
@@ -14112,13 +14398,13 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'MENU BARU RAPI: tab MODE / HARIAN / KOLEKSI / PROFIL di bawah',
           'LAWAN BOT: Pemula / Penjaga / Legenda Rongawi',
           'TURNAMEN BEST OF 5: duluan 3 ronde juara + trofi',
           'BOSS RUSH: boss tiap 10 skor, tempe cuma dari boss',
           'GACHA TEMPE + KOLEKSI: 33 item, pity, duplikat jadi tempe',
           'KALENDER RONGAWI: ultah karakter + Hari Tempe, bonus dunia',
-          'KARTU PEMAIN: nama, gelar, frame, bisa dibagikan',
-          'TIAP MODE BEDA: warna, aturan & reward sendiri (CARA MAIN)'
+          'KARTU PEMAIN: nama, gelar, frame, bisa dibagikan'
         ];
         var listTop = p.y + (page.landscape ? 66 : 84);
         var rowH = (page.next.y - 18 - listTop) / items.length;
@@ -15238,6 +15524,20 @@
           }
         } else if (e.code === 'KeyM') {
           toggleMute();
+        } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && state === 'title') {
+          e.preventDefault();
+          if (!e.repeat) {
+            userGestured = true;
+            unlockCharacterAudio();
+            var tabIdx = 0;
+            for (var ti = 0; ti < MENU_TABS.length; ti++) {
+              if (MENU_TABS[ti].id === menuTab) tabIdx = ti;
+            }
+            tabIdx = (tabIdx + (e.code === 'ArrowRight' ? 1 : -1) +
+                      MENU_TABS.length) % MENU_TABS.length;
+            menuTab = MENU_TABS[tabIdx].id;
+            sfxSelect();
+          }
         } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && state === 'characters') {
           e.preventDefault();
           userGestured = true;
@@ -15499,6 +15799,10 @@
             })(),
             lastShare: lastShare,
             menuButtons: menuLayout().buttons.map(toScreen),
+            menuTab: menuTab,
+            menuTabs: menuLayout().tabs.map(function (t) {
+              var r = toScreen(t); r.tabId = t.tabId; return r;
+            }),
             hujan: { t: hujan.t, caught: hujan.caught,
                      items: hujan.items.length, fired: hujan.fired },
             trails: { owned: Object.keys(ownedTrails),
