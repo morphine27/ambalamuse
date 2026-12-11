@@ -116,7 +116,7 @@
            autocapitalize="off" enterkeyhint="search"
            placeholder="cari item koleksi…"
            aria-label="Cari item di koleksi" />
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol kanan bawah atau double-tap, cooldown tampil di tombol. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, aksesoris, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol gede kanan bawah terpisah dari flap, angka cooldown detik besar di tombol, tombol abu saat cooldown dan menyala berbunyi bergetar saat siap, ghost titik mendarat teleport, semua ability memberi kebal singkat, double-tap mati secara default dan bisa dinyalakan di tab PROFIL. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, aksesoris, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
 
     <script>
     (function () {
@@ -1010,7 +1010,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-rogue-raid-ability';
+      var BUILD_VERSION = '2026.12.11-ability-aman';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -3324,7 +3324,20 @@
           var laneBot = laneTop + laneH;
           pl.x = clamp(W * 0.30, 84, 280);
           pl.hopT += dt;
-          if (pl.abilityCd > 0) pl.abilityCd -= dt;
+          if (pl.abilityCd > 0) {
+            pl.abilityCd -= dt;
+            if (pl.abilityCd <= 0) {
+              pl.abilityCd = 0;
+              pl.readyFlashT = 0.9;
+              /* bunyi+getar cuma buat pemain manusia */
+              if (versus.kind !== 'bot' || pl === versus.p1) {
+                tone(880, 1318, 0.14, 'triangle', 0.10);
+                abilityVibrate(35);
+              }
+            }
+          }
+          if (pl.readyFlashT > 0) pl.readyFlashT -= dt;
+          if (pl.denyT > 0) pl.denyT -= dt;
           if (pl.invulnT > 0) pl.invulnT -= dt;
           if (pl.slowT > 0) pl.slowT -= dt;
           if (pl.afterburnerT > 0) pl.afterburnerT -= dt;
@@ -3908,28 +3921,59 @@
             }
           }
           drawMenuButton(page.menuBtn, '✕ MENU', false);
-          /* chip ability tiap lane: ikon + cooldown/siap */
+          /* chip ability tiap lane = TOMBOL: tap chip =
+             ability (ga flap), CD abu + bar progres + detik,
+             SIAP menyala + flash pas baru siap */
           [versus.p1, versus.p2].forEach(function (pl2) {
             var adef = abilityDef(pl2.char);
             var aready = versusAbilityReady(pl2);
-            var ay = pl2.lane === 0 ? 26 : playH - 26;
-            ctx.font = '700 11.5px "IBM Plex Mono", monospace';
-            var atxt = adef.icon + ' ' + adef.name + ' ' +
-              (adef.once ? (pl2.abilityUsed ? 'HABIS' : 'SEKALI')
-               : aready ? 'SIAP · 2x tap'
-               : Math.ceil(pl2.abilityCd) + 's') +
-              (pl2.shield > 0 ? ' ◈x' + pl2.shield : '');
-            var aw = ctx.measureText(atxt).width + 24;
-            ctx.fillStyle = 'rgba(8,18,36,0.82)';
-            rr(W - aw - 12, ay - 14, aw, 28, 14); ctx.fill();
-            ctx.strokeStyle = aready ? adef.color
-                                     : 'rgba(148,197,255,0.35)';
-            ctx.lineWidth = aready ? 2 : 1.2;
-            rr(W - aw - 12, ay - 14, aw, 28, 14); ctx.stroke();
+            var chip = versusAbilityChipRect(pl2);
+            var vflash = clamp((pl2.readyFlashT || 0) / 0.9, 0, 1);
+            var vshake = pl2.denyT > 0
+              ? Math.sin(pl2.denyT * 55) * 3 : 0;
+            ctx.save();
+            if (vflash > 0) {
+              ctx.strokeStyle = hexA(adef.color, vflash * 0.9);
+              ctx.lineWidth = 3;
+              rr(chip.x + vshake - 3 - (1 - vflash) * 8,
+                 chip.y - 3 - (1 - vflash) * 5,
+                 chip.w + 6 + (1 - vflash) * 16,
+                 chip.h + 6 + (1 - vflash) * 10, 18);
+              ctx.stroke();
+            }
+            ctx.fillStyle = aready ? 'rgba(8,18,36,0.9)'
+                                   : 'rgba(38,42,52,0.92)';
+            rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+            ctx.fill();
+            if (!aready && !adef.once && adef.cd > 0) {
+              var vfrac = 1 - clamp(pl2.abilityCd / adef.cd, 0, 1);
+              ctx.save();
+              rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+              ctx.clip();
+              ctx.fillStyle = hexA(adef.color, 0.35);
+              ctx.fillRect(chip.x + vshake, chip.y,
+                           chip.w * vfrac, chip.h);
+              ctx.restore();
+            }
+            if (vflash > 0) {
+              ctx.fillStyle = 'rgba(255,255,255,' +
+                              (vflash * 0.35) + ')';
+              rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+              ctx.fill();
+            }
+            ctx.strokeStyle = pl2.denyT > 0 ? '#ff7a6b'
+                            : aready ? adef.color
+                            : 'rgba(160,168,185,0.5)';
+            ctx.lineWidth = aready ? 2.4 : 1.4;
+            rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+            ctx.stroke();
+            ctx.font = '700 12px "IBM Plex Mono", monospace';
             ctx.fillStyle = aready ? '#ffffff'
-                                   : 'rgba(190,205,255,0.7)';
+                                   : 'rgba(205,213,230,0.9)';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(atxt, W - aw / 2 - 12, ay + 0.5);
+            ctx.fillText(chip.txt, chip.centerX + vshake,
+                         chip.centerY + 0.5);
+            ctx.restore();
           });
           if (!countdown && versus.t < 5.2) {
             ctx.font = '700 12.5px "IBM Plex Mono", monospace';
@@ -8139,10 +8183,12 @@
       }
 
       /* ============================================================
-         ABILITY AKTIF PER KARAKTER — tombol kanan bawah +
-         double-tap, cooldown tampil di tombol, tiap karakter
-         unik. Power-up tempe emas tetap bonus terpisah.
-         2P/bot: double-tap di lane / bot pakai saat bahaya. */
+         ABILITY AKTIF PER KARAKTER — tombol gede kanan bawah
+         zona tap terpisah dari flap, CD angka detik + sweep +
+         abu, SIAP flash/bunyi/getar, ghost titik mendarat,
+         grace invincibility tiap aktivasi. Double-tap OFF
+         default (toggle PROFIL) — penyebab loncat-mati.
+         2P/bot: chip ability tiap lane = tombol. */
       var ABILITIES = {
         'ambalamuse': { name: 'CTRL+Z', icon: '↩', cd: 0, once: true,
           color: '#2dd4bf',
@@ -8165,9 +8211,29 @@
         'lord-reza': { name: 'MUTE CHAT', icon: '✕', cd: 15,
           color: '#c084fc', desc: 'hapus rintangan berikut' }
       };
+      /* double-tap ability OFF default (Kathleen 2026-12-11:
+         tap flap cepat kepicu jadi ability+flap bareng =
+         tiba-tiba loncat mati). Nyalain manual di PROFIL. */
+      var ABILITY_DBLTAP_KEY = 'ambalamuse-ability-dbltap';
+      var abilityDblTapOn = false;
+      try { abilityDblTapOn =
+        localStorage.getItem(ABILITY_DBLTAP_KEY) === '1'; }
+      catch (e) { abilityDblTapOn = false; }
+      function setAbilityDblTap(on) {
+        abilityDblTapOn = !!on;
+        try { localStorage.setItem(ABILITY_DBLTAP_KEY,
+                                   abilityDblTapOn ? '1' : '0'); }
+        catch (e) { /* private mode */ }
+        return abilityDblTapOn;
+      }
+      function abilityVibrate(ms) {
+        try { if (navigator.vibrate) navigator.vibrate(ms); }
+        catch (e) { /* haptics opsional */ }
+      }
       var ability = { cd: 0, usedOnce: false, shields: 0,
                       afterburnerT: 0, slowT: 0, fogT: 0,
-                      history: [], histT: 0, lastTapT: -9 };
+                      history: [], histT: 0, lastTapT: -9,
+                      readyFlashT: 0, denyT: 0, graceT: 0 };
       function abilityDef(c) {
         return ABILITIES[(c || selectedChar).id] || ABILITIES.ambalamuse;
       }
@@ -8175,6 +8241,37 @@
         ability.cd = 0; ability.usedOnce = false; ability.shields = 0;
         ability.afterburnerT = 0; ability.slowT = 0; ability.fogT = 0;
         ability.history = []; ability.histT = 0;
+        ability.readyFlashT = 0; ability.denyT = 0;
+        ability.graceT = 0; ability.lastTapT = -9;
+      }
+      /* CD habis -> SIAP harus kerasa: flash tombol + suara +
+         getar + popup, sekali pas transisi (bukan tiap frame) */
+      function abilityBecameReady() {
+        var def = abilityDef();
+        var b = abilityButtonRect();
+        ability.readyFlashT = 0.9;
+        popups.push({ x: Math.min(b.centerX, W - 112),
+                      y: b.centerY - b.r - 34,
+                      text: def.icon + ' ' + def.name + ' SIAP!',
+                      color: def.color, age: 0, maxLife: 1.1,
+                      size: 17 });
+        tone(880, 1318, 0.16, 'triangle', 0.13);
+        abilityVibrate(45);
+      }
+      /* titik mendarat teleport / target mute / posisi Ctrl+Z:
+         digambar sebagai ghost SEBELUM dipakai biar ga kaget */
+      function abilityTargetY() {
+        var id = selectedChar.id;
+        if (id === 'ambacong' || id === 'lord-reza') {
+          var ob = nextObstacleAhead();
+          return ob ? clamp((ob.gapTop + ob.gapBottom) / 2,
+                            hitR + 4, playH - hitR - 4)
+                    : playH / 2;
+        }
+        if (id === 'ambalamuse' && ability.history.length) {
+          return ability.history[0].y;
+        }
+        return null;
       }
       function abilityReady() {
         var def = abilityDef();
@@ -8232,7 +8329,19 @@
           return false;
         }
         if (!abilityReady()) {
+          /* tap pas CD: tombol goyang + angka sisa jelas,
+             dan tap-nya TIDAK jadi flap (zona terpisah) */
+          var ddef = abilityDef();
+          var db = abilityButtonRect();
+          ability.denyT = 0.35;
+          popups.push({ x: Math.min(db.centerX, W - 112),
+                        y: db.centerY - db.r - 34,
+                        text: ddef.once ? 'HABIS — sekali per run'
+                          : 'CD ' + Math.ceil(ability.cd) + ' detik lagi',
+                        color: '#ff9d8a', age: 0, maxLife: 0.85,
+                        size: 16 });
           tone(170, 115, 0.10, 'triangle', 0.08);
+          abilityVibrate(15);
           return false;
         }
         var def = abilityDef();
@@ -8244,6 +8353,16 @@
                       color: def.color, age: 0, maxLife: 1.15, size: 20 });
         burst(bird.x, bird.y, 18, def.color, 160, 0.6);
         tone(784, 1174, 0.14, 'triangle', 0.13);
+        abilityVibrate(25);
+        /* SEMUA ability: kebal singkat + momentum dijinakkan.
+           Skill ga boleh jadi penyebab mati — aktivasi selalu
+           ngasih napas buat baca situasi lagi. */
+        var grace = id === 'ambalanak' ? 3
+                  : (id === 'ambacong' || id === 'ambalamuse') ? 1.25
+                  : 0.9;
+        invulnT = Math.max(invulnT, grace);
+        ability.graceT = grace;
+        bird.vy = clamp(bird.vy, flapV * 0.35, maxFall * 0.30);
         if (id === 'ambalamuse') {
           /* Ctrl+Z: mundur 2 detik persis (posisi, skor,
              rintangan, tempe) */
@@ -8255,7 +8374,8 @@
           }
           if (!snap) snap = ability.history[0];
           if (snap) {
-            bird.y = snap.y; bird.vy = snap.vy;
+            bird.y = clamp(snap.y, hitR + 4, playH - hitR - 4);
+            bird.vy = clamp(snap.vy, flapV * 0.35, maxFall * 0.30);
             score = snap.score;
             obstacles = snap.obstacles.map(function (o) {
               return Object.assign({}, o);
@@ -8265,21 +8385,18 @@
             });
             ability.history = [];
           }
-          invulnT = Math.max(invulnT, 1.0);
           glitchT = Math.max(glitchT, 0.35);
         } else if (id === 'ambacong') {
-          var ob = nextObstacleAhead();
+          /* mendarat PERSIS tengah celah (titik ghost yg
+             ditunjukin sebelum tap), vy = 0: ga loncat,
+             ga jatuh — gravitasi mulai dari diam + kebal
+             1.25 detik buat lewatin celahnya */
           burst(bird.x, bird.y, 24, def.color, 190, 0.65);
-          if (ob) {
-            bird.y = clamp((ob.gapTop + ob.gapBottom) / 2,
-                           hitR + 4, playH - hitR - 4);
-          }
-          bird.vy = flapV * 0.3;
-          invulnT = Math.max(invulnT, 0.6);
+          bird.y = abilityTargetY();
+          bird.vy = 0;
           burst(bird.x, bird.y, 24, '#ffffff', 170, 0.6);
         } else if (id === 'ambalanak') {
           ability.fogT = 3;
-          invulnT = Math.max(invulnT, 3);
         } else if (id === 'king-fuad') {
           ability.afterburnerT = 4;
         } else if (id === 'ambatron' || id === 'iwak-tempe' ||
@@ -8307,61 +8424,191 @@
         return true;
       }
       function abilityButtonRect() {
-        var r = clamp(Math.min(W, playH) * 0.085, 28, 38);
-        return { x: W - r - 16, y: playH - r * 2 - 104,
+        var r = clamp(Math.min(W, playH) * 0.105, 36, 46);
+        return { x: W - r * 2 - 14, y: playH - 104 - r * 2,
                  w: r * 2, h: r * 2, r: r,
-                 centerX: W - 16 - r, centerY: playH - 104 - r };
+                 centerX: W - 14 - r, centerY: playH - 104 - r };
+      }
+      /* zona tap ability TERPISAH dari flap: blok kanan-bawah
+         (tombol + margin jempol sampai pojok) selalu ability,
+         ga pernah flap — meleset dikit ga bunuh pemain */
+      function abilityTapHit(x, py) {
+        var b = abilityButtonRect();
+        return x >= b.centerX - b.r - 18 &&
+               py >= b.centerY - b.r - 18;
+      }
+      /* ghost preview: titik mendarat teleport / posisi
+         Ctrl+Z / rintangan yg bakal dimute, kelihatan
+         selama ability SIAP biar hasil tap ga ngagetin */
+      function drawAbilityGhost() {
+        if (state !== 'playing' || !abilityReady()) return;
+        var id = selectedChar.id;
+        var def = abilityDef();
+        var pulse = 0.55 + Math.sin(uiTime * 5) * 0.25;
+        ctx.save();
+        if (id === 'lord-reza') {
+          var ob = nextObstacleAhead();
+          if (ob) {
+            ctx.strokeStyle = hexA(def.color, pulse);
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 6]);
+            rr(ob.x - 4, 6, ob.w + 8, ob.gapTop - 2, 8); ctx.stroke();
+            rr(ob.x - 4, ob.gapBottom + 4, ob.w + 8,
+               playH - ob.gapBottom - 10, 8); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = '700 15px Fredoka, system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = hexA(def.color, 0.95);
+            ctx.fillText('✕ DIMUTE', ob.x + ob.w / 2,
+                         (ob.gapTop + ob.gapBottom) / 2);
+          }
+        } else {
+          var ty = abilityTargetY();
+          if (ty != null && Math.abs(ty - bird.y) > 14) {
+            ctx.strokeStyle = hexA(def.color, pulse * 0.8);
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 6]);
+            ctx.beginPath();
+            ctx.moveTo(bird.x, bird.y);
+            ctx.lineTo(bird.x, ty);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.arc(bird.x, ty, hitR + 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.font = '700 19px Fredoka, system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = hexA(def.color, 0.95);
+            ctx.fillText(def.icon, bird.x, ty + 1);
+            ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+            ctx.fillText(id === 'ambacong' ? 'mendarat di sini'
+                                           : 'balik ke sini',
+                         bird.x, ty + hitR + 20);
+          }
+        }
+        ctx.restore();
       }
       function drawAbilityButton() {
         if (state !== 'playing') return;
+        drawAbilityGhost();
+        /* ring kebal singkat habis aktivasi: kelihatan kapan
+           grace-nya habis */
+        if (ability.graceT > 0 && invulnT > 0) {
+          ctx.save();
+          ctx.strokeStyle = hexA(abilityDef().color,
+                                 clamp(invulnT, 0, 1) * 0.85);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(bird.x, bird.y, hitR + 12, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         var def = abilityDef();
         var b = abilityButtonRect();
         var ready = abilityReady();
+        var flash = clamp(ability.readyFlashT / 0.9, 0, 1);
+        var shakeX = ability.denyT > 0
+          ? Math.sin(ability.denyT * 55) * 4 : 0;
+        var cx = b.centerX + shakeX, cy = b.centerY;
+        var r = b.r * (1 + flash * 0.10 +
+                       (ready ? Math.sin(uiTime * 4) * 0.015 : 0));
         ctx.save();
-        ctx.shadowColor = ready ? hexA(def.color, 0.8) : 'rgba(0,0,0,0.4)';
-        ctx.shadowBlur = ready ? 16 + Math.sin(uiTime * 5) * 5 : 6;
-        ctx.fillStyle = ready ? 'rgba(13,26,50,0.94)'
-                              : 'rgba(8,18,36,0.82)';
-        ctx.beginPath(); ctx.arc(b.centerX, b.centerY, b.r, 0,
-                                 Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = ready ? def.color : 'rgba(148,197,255,0.4)';
-        ctx.lineWidth = ready ? 2.6 : 1.6;
-        ctx.beginPath(); ctx.arc(b.centerX, b.centerY, b.r, 0,
-                                 Math.PI * 2); ctx.stroke();
-        /* sweep cooldown */
-        if (!ready && !def.once && def.cd > 0) {
-          var frac = 1 - clamp(ability.cd / def.cd, 0, 1);
-          ctx.strokeStyle = def.color; ctx.lineWidth = 4;
+        /* cincin zona tap (faint): batas area ability vs flap */
+        ctx.strokeStyle = 'rgba(190,220,255,0.20)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        /* gelombang READY */
+        if (flash > 0) {
+          ctx.strokeStyle = hexA(def.color, flash * 0.9);
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
-          ctx.arc(b.centerX, b.centerY, b.r - 3, -Math.PI / 2,
-                  -Math.PI / 2 + frac * Math.PI * 2);
+          ctx.arc(cx, cy, r + 6 + (1 - flash) * 30, 0,
+                  Math.PI * 2);
           ctx.stroke();
         }
+        ctx.shadowColor = ready ? hexA(def.color, 0.85)
+                                : 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = ready ? 18 + flash * 22 : 6;
+        /* CD = ABU-ABU jelas; SIAP = warna ability menyala */
+        ctx.fillStyle = ready ? 'rgba(13,26,50,0.96)'
+                              : 'rgba(38,42,52,0.94)';
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        if (flash > 0) {
+          ctx.fillStyle = 'rgba(255,255,255,' +
+                          (flash * 0.45) + ')';
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        /* sweep cooldown: irisan gelap = sisa CD menyusut
+           searah jarum jam + busur terang = progres */
+        if (!ready && !def.once && def.cd > 0) {
+          var remain = clamp(ability.cd / def.cd, 0, 1);
+          ctx.fillStyle = 'rgba(10,12,18,0.55)';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r - 2, -Math.PI / 2,
+                  -Math.PI / 2 + remain * Math.PI * 2);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = def.color; ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 4, -Math.PI / 2,
+                  -Math.PI / 2 + (1 - remain) * Math.PI * 2);
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        ctx.strokeStyle = ability.denyT > 0 ? '#ff7a6b'
+                        : ready ? def.color
+                        : 'rgba(160,168,185,0.55)';
+        ctx.lineWidth = ready ? 3.2 : 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + Math.round(b.r * 0.72) +
-                   'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = ready ? def.color : 'rgba(190,205,255,0.55)';
-        ctx.fillText(def.icon, b.centerX, b.centerY - 7);
-        ctx.font = '700 10px "IBM Plex Mono", monospace';
-        ctx.fillStyle = ready ? '#ffffff' : 'rgba(190,205,255,0.75)';
-        ctx.fillText(def.once
-          ? (ability.usedOnce ? 'HABIS' : 'SEKALI')
-          : ready ? 'SIAP!' : Math.ceil(ability.cd) + 's',
-          b.centerX, b.centerY + b.r * 0.48);
-        /* nama ability di kiri tombol, tidak nabrak chip mode */
-        ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+        if (!ready && !def.once) {
+          /* ANGKA DETIK GEDE di tengah — CD kebaca sekilas */
+          ctx.font = '700 ' + Math.round(r * 0.78) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(Math.ceil(ability.cd)), cx, cy - 6);
+          ctx.font = '700 10px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(200,208,225,0.85)';
+          ctx.fillText('detik lagi', cx, cy + r * 0.52);
+        } else {
+          ctx.font = '700 ' + Math.round(r * 0.72) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = ready ? def.color
+                                : 'rgba(170,178,195,0.6)';
+          ctx.fillText(def.icon, cx, cy - r * 0.26);
+          ctx.font = '700 ' + Math.round(r * 0.34) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = ready ? '#ffffff'
+                                : 'rgba(200,208,225,0.75)';
+          ctx.fillText(def.once
+            ? (ability.usedOnce ? 'HABIS' : 'SEKALI')
+            : 'SIAP!', cx, cy + r * 0.44);
+        }
+        /* nama ability di atas tombol, rata kanan */
+        ctx.font = '700 11px "IBM Plex Mono", monospace';
         var label = def.name +
           (ability.shields > 0 ? ' ◈x' + ability.shields : '');
-        var tw = ctx.measureText(label).width + 18;
-        var lx = b.x - tw - 8;
-        ctx.fillStyle = 'rgba(8,18,36,0.72)';
-        rr(lx, b.centerY - 12, tw, 24, 12); ctx.fill();
-        ctx.strokeStyle = hexA(def.color, ready ? 0.8 : 0.35);
-        ctx.lineWidth = 1.2;
-        rr(lx, b.centerY - 12, tw, 24, 12); ctx.stroke();
-        ctx.fillStyle = ready ? '#ffffff' : 'rgba(190,205,255,0.7)';
-        ctx.fillText(label, lx + tw / 2, b.centerY + 0.5);
+        var tw = ctx.measureText(label).width + 20;
+        var lx = W - 14 - tw;
+        var ly = cy - r - 30;
+        ctx.fillStyle = ready ? 'rgba(8,18,36,0.88)'
+                              : 'rgba(30,34,44,0.82)';
+        rr(lx, ly, tw, 24, 12); ctx.fill();
+        ctx.strokeStyle = hexA(def.color, ready ? 0.9 : 0.3);
+        ctx.lineWidth = 1.4;
+        rr(lx, ly, tw, 24, 12); ctx.stroke();
+        ctx.fillStyle = ready ? '#ffffff'
+                              : 'rgba(195,203,220,0.8)';
+        ctx.fillText(label, lx + tw / 2, ly + 12.5);
         ctx.restore();
       }
       /* ability versus: tiap pemain cooldown sendiri, efek
@@ -8370,7 +8617,24 @@
         pl.abilityCd = 0; pl.abilityUsed = false;
         pl.shield = 0; pl.invulnT = 0; pl.slowT = 0;
         pl.afterburnerT = 0; pl.history = []; pl.histT = 0;
-        pl.lastTapT = -9;
+        pl.lastTapT = -9; pl.readyFlashT = 0; pl.denyT = 0;
+      }
+      /* chip ability versus = tombol beneran (zona tap
+         terpisah dari flap lane), geometri satu sumber
+         buat gambar + tap */
+      function versusAbilityChipRect(pl) {
+        var def = abilityDef(pl.char);
+        var ready = versusAbilityReady(pl);
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        var txt = def.icon + ' ' + def.name + ' ' +
+          (def.once ? (pl.abilityUsed ? 'HABIS' : 'SEKALI · TAP')
+           : ready ? 'SIAP · TAP'
+           : 'CD ' + Math.ceil(pl.abilityCd) + 's') +
+          (pl.shield > 0 ? ' ◈x' + pl.shield : '');
+        var w = ctx.measureText(txt).width + 28;
+        var ay = pl.lane === 0 ? 28 : playH - 28;
+        return { x: W - w - 12, y: ay - 18, w: w, h: 36,
+                 centerX: W - w / 2 - 12, centerY: ay, txt: txt };
       }
       function versusAbilityReady(pl) {
         var def = abilityDef(pl.char);
@@ -8391,6 +8655,12 @@
                       color: def.color, age: 0, maxLife: 1.0, size: 17 });
         burst(pl.x, pl.y, 16, def.color, 150, 0.55);
         tone(784, 1174, 0.12, 'triangle', 0.10);
+        /* grace + momentum dijinakkan, sama kayak solo */
+        pl.invulnT = Math.max(pl.invulnT,
+          id === 'ambalanak' ? 3
+          : (id === 'ambacong' || id === 'ambalamuse') ? 1.25
+          : 0.9);
+        pl.vy = clamp(pl.vy, flapV * 0.35, maxFall * 0.30);
         var nextOb = null;
         pl.obstacles.forEach(function (o) {
           if (o.x + o.w > pl.x - hitR &&
@@ -8399,22 +8669,21 @@
         if (id === 'ambalamuse') {
           var snap = pl.history[0];
           if (snap) {
-            pl.y = snap.y; pl.vy = snap.vy;
+            pl.y = snap.y;
+            pl.vy = clamp(snap.vy, flapV * 0.35, maxFall * 0.30);
             pl.obstacles = snap.obstacles.map(function (o) {
               return Object.assign({}, o);
             });
             pl.history = [];
           }
-          pl.invulnT = Math.max(pl.invulnT, 1);
         } else if (id === 'ambacong') {
           if (nextOb) {
             pl.y = clamp((nextOb.gapTop + nextOb.gapBottom) / 2,
                          laneTop + hitR + 4, laneTop + laneH - hitR - 4);
           }
-          pl.vy = flapV * 0.3;
-          pl.invulnT = Math.max(pl.invulnT, 0.6);
+          pl.vy = 0; /* mendarat diam di tengah celah */
         } else if (id === 'ambalanak') {
-          pl.invulnT = Math.max(pl.invulnT, 3);
+          /* invuln 3 detik dari grace di atas */
         } else if (id === 'king-fuad') {
           pl.afterburnerT = 4;
           pl.shield = Math.min(2, pl.shield + 1);
@@ -10020,7 +10289,7 @@
                   'kalender', 'papan'],
         koleksi: ['karakter', 'trail', 'gacha', 'koleksi', 'pencapaian'],
         profil:  ['profil', 'base', 'foto', 'kartu', 'jukebox',
-                  'cara', 'suara', 'baru']
+                  'cara', 'dbltap', 'suara', 'baru']
       };
       function menuTabBadge(tabId) {
         if (tabId === 'harian') {
@@ -10133,6 +10402,13 @@
             sub: playerName() + ' · bisa dibagikan' };
           case 'cara': return { label: 'CARA MAIN', icon: '?',
             color: '#9be15d', sub: 'kontrol + bedanya tiap mode' };
+          case 'dbltap': return {
+            label: abilityDblTapOn ? 'DOUBLE-TAP SKILL ON'
+                                   : 'DOUBLE-TAP SKILL OFF',
+            icon: '✧', color: abilityDblTapOn ? '#ffd166' : '#9db4d0',
+            sub: abilityDblTapOn
+              ? 'tap 2x cepat = ability · tap matiin'
+              : 'anti kepencet · skill cuma tombol kanan bawah' };
           case 'suara': return { label: muted ? 'SUARA OFF' : 'SUARA ON',
             icon: muted ? '○' : '●', color: muted ? '#ff7a6b' : '#3ddc84',
             alert: muted,
@@ -10250,7 +10526,12 @@
             Math.max(8, titleSize * 0.18) + quoteFont / 2;
           g.previewX = W / 2;
           g.statsX = W / 2;
-          g.statsY = g.quoteY + clamp(playH * 0.235, 148, 186);
+          /* tab padat (MODE 8 / PROFIL 9 kartu): hero
+             dikecilin dikit biar kartu terakhir ga ketutup
+             tab bar (Kathleen: menu ga boleh nabrak) */
+          g.statsY = g.quoteY + (cardIds.length > 6
+            ? clamp(playH * 0.185, 124, 150)
+            : clamp(playH * 0.235, 148, 186));
           heroFit(0.86 / PLAY_CHAR_SCALE);
           var pw = Math.min(360, W - 32);
           g.leftW = W; g.pw = pw;
@@ -10265,10 +10546,10 @@
           g.bannerY = contentBottom - 22;
           var cardsTop = mainY + mainHP + 12;
           var cardsAvail = contentBottom - bannerHP - 8 - cardsTop;
-          var gapP = 8;
+          var gapP = cardIds.length > 6 ? 6 : 8;
           var basisP = Math.max(6, cardIds.length);
-          var cardHP = clamp((cardsAvail - gapP * (basisP - 1)) / basisP,
-                             38, 57);
+          var cardHP = Math.min(57,
+            (cardsAvail - gapP * (basisP - 1)) / basisP);
           var blockHP = cardHP * cardIds.length +
                         gapP * (cardIds.length - 1);
           var topP = cardsTop + Math.max(0, (cardsAvail - blockHP) / 2);
@@ -12378,6 +12659,15 @@
               else if (b.id === 'profil') { sfxSelect(); openPage('profile'); }
               else if (b.id === 'cara') { sfxSelect(); openTutorial(); }
               else if (b.id === 'baru') { sfxSelect(); openChangelog(); }
+              else if (b.id === 'dbltap') {
+                setAbilityDblTap(!abilityDblTapOn);
+                sfxSelect();
+                showToast(abilityDblTapOn
+                  ? 'DOUBLE-TAP SKILL ON' : 'DOUBLE-TAP SKILL OFF',
+                  abilityDblTapOn
+                  ? 'tap 2x cepat = ability saja, tanpa flap'
+                  : 'skill cuma tombol gede kanan bawah');
+              }
               else if (b.id === 'suara') toggleMute();
               spawnRipple(x, y);
               return;
@@ -12631,21 +12921,25 @@
               }
             }
           }
-          /* tombol ability kanan bawah: tap = ability, ga flap */
-          if (hasXY) {
-            var ab = abilityButtonRect();
-            var adx = x - ab.centerX, ady = py - ab.centerY;
-            if (adx * adx + ady * ady <= (ab.r + 8) * (ab.r + 8)) {
-              useAbility();
-              spawnRipple(x, y);
-              return;
-            }
-          }
-          /* double-tap: ability + tetap flap (ga kehilangan
-             angkatan); cooldown belum siap = flap biasa */
-          var nowTap = Date.now() / 1000;
-          if (nowTap - ability.lastTapT < 0.26 && abilityReady()) {
+          /* zona ability kanan-bawah TERPISAH dari flap:
+             tap di situ selalu ability (atau feedback CD),
+             ga pernah flap — meleset dari tombol ga bunuh */
+          if (hasXY && abilityTapHit(x, py)) {
             useAbility();
+            spawnRipple(x, y);
+            return;
+          }
+          /* double-tap OPT-IN (default OFF di PROFIL): tap
+             flap cepat ga boleh kepicu jadi skill. Kalau
+             dinyalain pun tap kedua = ability SAJA, ga
+             ditambah flap (itu yg bikin loncat mati). */
+          var nowTap = Date.now() / 1000;
+          if (abilityDblTapOn &&
+              nowTap - ability.lastTapT < 0.26 && abilityReady()) {
+            ability.lastTapT = -9;
+            useAbility();
+            spawnRipple(x, y);
+            return;
           }
           ability.lastTapT = nowTap;
           if (runMode === 'ritme') ritmeJudgeTap();
@@ -13019,22 +13313,52 @@
             } else if (countdown && !countdown.go) {
               /* tap selama countdown diabaikan */
             } else if (versus.kind === 'bot') {
-              var nowV = Date.now() / 1000;
-              if (nowV - versus.p1.lastTapT < 0.26 &&
-                  versusAbilityReady(versus.p1)) {
-                versusUseAbility(versus.p1);
+              /* chip ability P1 = tombol terpisah dari flap */
+              var chip1 = versusAbilityChipRect(versus.p1);
+              if (inRect(x, py, chip1, 10)) {
+                if (!versusUseAbility(versus.p1)) {
+                  versus.p1.denyT = 0.35;
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                }
+              } else {
+                var nowV = Date.now() / 1000;
+                if (abilityDblTapOn &&
+                    nowV - versus.p1.lastTapT < 0.26 &&
+                    versusAbilityReady(versus.p1)) {
+                  versus.p1.lastTapT = -9;
+                  versusUseAbility(versus.p1);
+                } else {
+                  versus.p1.lastTapT = nowV;
+                  versusFlap(versus.p1); /* tap di mana saja */
+                }
               }
-              versus.p1.lastTapT = nowV;
-              versusFlap(versus.p1); /* tap di mana saja */
             } else {
-              var vpl = py < playH / 2 ? versus.p1 : versus.p2;
-              var nowV2 = Date.now() / 1000;
-              if (nowV2 - vpl.lastTapT < 0.26 &&
-                  versusAbilityReady(vpl)) {
-                versusUseAbility(vpl);
+              /* 2P: chip tiap lane tombol ability masing-masing */
+              var chipA = versusAbilityChipRect(versus.p1);
+              var chipB = versusAbilityChipRect(versus.p2);
+              if (inRect(x, py, chipA, 10)) {
+                if (!versusUseAbility(versus.p1)) {
+                  versus.p1.denyT = 0.35;
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                }
+              } else if (inRect(x, py, chipB, 10)) {
+                if (!versusUseAbility(versus.p2)) {
+                  versus.p2.denyT = 0.35;
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                }
+              } else {
+                var vpl = py < playH / 2 ? versus.p1 : versus.p2;
+                var nowV2 = Date.now() / 1000;
+                if (abilityDblTapOn &&
+                    nowV2 - vpl.lastTapT < 0.26 &&
+                    versusAbilityReady(vpl)) {
+                  vpl.lastTapT = -9;
+                  versusUseAbility(vpl);
+                } else {
+                  vpl.lastTapT = nowV2;
+                  versusFlap(vpl);
+                }
               }
-              vpl.lastTapT = nowV2;
-              versusFlap(vpl);
             }
             spawnRipple(x, y);
             return;
@@ -13322,7 +13646,16 @@
             if (power.t <= 0) clearPower();
           }
           if (invulnT > 0) invulnT -= dt;
-          if (ability.cd > 0) ability.cd -= dt;
+          if (ability.cd > 0) {
+            ability.cd -= dt;
+            if (ability.cd <= 0) {
+              ability.cd = 0;
+              abilityBecameReady();
+            }
+          }
+          if (ability.readyFlashT > 0) ability.readyFlashT -= dt;
+          if (ability.denyT > 0) ability.denyT -= dt;
+          if (ability.graceT > 0) ability.graceT -= dt;
           if (ability.afterburnerT > 0) ability.afterburnerT -= dt;
           if (ability.fogT > 0) ability.fogT -= dt;
           if (ability.slowT > 0) ability.slowT -= dt / 0.55;
@@ -19716,10 +20049,10 @@
           { head: 'RITME, SEASON, KOMUNITAS',
             body: 'MODE RITME: tap pas ketukan BGM dunia ini, combo x8 bonus tempe. SEASON: 30 level gratis dari XP main + misi. TARGET KOMUNITAS: tempe terkumpul bareng semua pemain. BASE + FOTO MODE ada di tab PROFIL.' },
           { head: 'ABILITY AKTIF TIAP KARAKTER',
-            body: 'Tombol kanan bawah atau double-tap: ' +
+            body: 'Tap tombol gede kanan bawah = ability SAJA, ga ikut flap: ' +
                   selectedChar.name + ' = ' + abilityDef().icon + ' ' +
                   abilityDef().name + ' (' + abilityDef().desc + '). ' +
-                  'Cooldown tampil di tombol. Ctrl+Z + Tali Pengaman sekali per run. Di 2P/bot: double-tap di lane kamu, bot juga pakai ability-nya. Power-up tempe emas tetap bonus terpisah.' },
+                  'Angka gede di tombol = sisa cooldown detik (abu = belum siap); pas SIAP tombol menyala + bunyi + getar. Ghost nunjukin titik mendarat teleport. Semua ability kasih kebal singkat, skill ga bikin mati. Double-tap OFF default (nyalain di PROFIL). Di 2P/bot: tap chip ability di lane kamu. Keyboard: E. Ctrl+Z + Tali Pengaman sekali per run.' },
           { head: 'BOSS NGEJAR, ROGUE & RAID',
             body: 'Fase boss: boss RAKSASA mengejar dari belakang, bar JARAK AMAN menunjukkan seberapa dekat — nabrak diselamatkan shield bikin dia makin dekat, ketangkap = mati, lolos 5 celah dia mundur. ROGUELIKE: tiap 10 skor pilih 1 dari 3 modifier yang menumpuk. RAID: boss mingguan ber-HP bersama, skor run jadi damage (HP global estimasi dari papan skor). JUKEBOX di PROFIL mengunci BGM. Koleksi: filter + cari, set lengkap = efek + gelar.' }
         ];
@@ -19874,6 +20207,9 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'SKILL AMAN: double-tap OFF default, anti kepencet',
+          'CD JELAS: angka detik gede, abu, SIAP bunyi+getar',
+          'TELEPORT: ghost titik mendarat + kebal singkat',
           'AKSESORIS QA 36 KOMBO: muka ga ketutup lagi',
           'ROGUELIKE RUN: pilih modifier tiap 10 skor',
           'RAID BOSS mingguan: skor jadi damage',
@@ -21088,6 +21424,19 @@
             unlockCharacterAudio();
             versusFlap(e.code === 'KeyA' ? versus.p1 : versus.p2);
           }
+        } else if (e.code === 'KeyE' || e.code === 'Slash') {
+          e.preventDefault();
+          if (!e.repeat) {
+            userGestured = true;
+            unlockCharacterAudio();
+            if (state === 'playing') useAbility();
+            else if (state === 'versus' && versus &&
+                     !versus.winner) {
+              versusUseAbility(e.code === 'Slash' &&
+                               versus.kind !== 'bot'
+                               ? versus.p2 : versus.p1);
+            }
+          }
         } else if (e.code === 'KeyM') {
           toggleMute();
         } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && state === 'title') {
@@ -21592,6 +21941,11 @@
                        shields: ability.shields,
                        afterburnerT: ability.afterburnerT,
                        slowT: ability.slowT, fogT: ability.fogT,
+                       dblTapOn: abilityDblTapOn,
+                       readyFlashT: ability.readyFlashT,
+                       graceT: ability.graceT, invulnT: invulnT,
+                       targetY: abilityTargetY(),
+                       birdY: bird.y, birdVy: bird.vy,
                        button: toScreen(abilityButtonRect()) },
             jukebox: { theme: jukeboxTheme,
                        label: jukeboxTheme
@@ -21689,6 +22043,12 @@
           return bossChase.prox;
         },
         debugUseAbility: function () { return useAbility(); },
+        debugSetAbilityCd: function (n) {
+          ability.cd = n; return ability.cd;
+        },
+        debugSetDblTap: function (on) {
+          return setAbilityDblTap(on);
+        },
         debugVersusAbility: function (side) {
           if (!versus) return false;
           return versusUseAbility(side === 2 ? versus.p2 : versus.p1);
