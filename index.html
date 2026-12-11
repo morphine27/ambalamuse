@@ -89,7 +89,7 @@
     </style>
   </head>
   <body>
-    <canvas id="game" role="img" aria-label="AMBALAMUSE — game terbang. Menu utama: MAIN untuk bermain, KARAKTER untuk memilih Ambalamuse, Iwak Tempe, Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, atau Mas Amba Pendaki, PENCAPAIAN untuk misi jangka panjang, GHOST untuk balapan melawan bayangan run terbaik dan berbagi kode ghost, SUARA untuk menyalakan atau mematikan suara. Saat bermain, ketuk layar atau tekan spasi untuk mengepak melewati celah di antara rintangan sesuai tema dunia karakternya, dan ketuk tombol pause atau tekan Esc untuk jeda."></canvas>
+    <canvas id="game" role="img" aria-label="AMBALAMUSE — game terbang. Menu utama: MAIN untuk bermain, KARAKTER untuk memilih Ambalamuse, Iwak Tempe, Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, atau Mas Amba Pendaki, PENCAPAIAN untuk misi jangka panjang, GHOST untuk balapan melawan bayangan run terbaik dan berbagi kode ghost, CERITA untuk Mode Cerita Rongawi, SUARA untuk menyalakan atau mematikan suara. Saat bermain, ketuk layar atau tekan spasi untuk mengepak melewati celah di antara rintangan sesuai tema dunia karakternya, dan ketuk tombol pause atau tekan Esc untuk jeda."></canvas>
     <div id="safeProbe" aria-hidden="true"></div>
     <button id="pauseBtn" type="button" aria-label="Jeda">❚❚</button>
     <input id="nameInput" type="text" maxlength="14" autocomplete="nickname"
@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, SUARA, TANTANGAN HARIAN, PENCAPAIAN, GHOST, CARA MAIN, dan APA YG BARU. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, dan Mas Amba Pendaki yang terbuka setelah mengumpulkan total 25, 75, 150, 300, 450, dan 600 tempe goreng. Jumat malam pukul 18.00-24.00 event Jumat Kliwon: tempe di dunia kuburan dobel. Menu GHOST bisa membagikan kode ghost dan melawan ghost teman. Skin lore bisa dibeli pakai tempe di halaman karakter. Tiap skor kelipatan 50 boss VIRUS menyerang. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai. Dunia tiap karakter bereaksi dan rintangannya bergerak pelan; di dunia Ambalamuse jendela error bisa diklik untuk bonus tempe.</p>
+    <p class="sr-only">Animasi pembuka enam detik bisa dilewati dengan ketukan. Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, SUARA, TANTANGAN HARIAN, PENCAPAIAN, GHOST, CERITA, CARA MAIN, dan APA YG BARU. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, dan Mas Amba Pendaki yang terbuka setelah mengumpulkan total 25, 75, 150, 300, 450, dan 600 tempe goreng. Jumat malam pukul 18.00-24.00 event Jumat Kliwon: tempe di dunia kuburan dobel. Menu GHOST bisa membagikan kode ghost dan melawan ghost teman. Skin lore bisa dibeli pakai tempe di halaman karakter. Tiap skor kelipatan 50 boss khas tiap dunia menyerang. Tempe emas memberi power-up khas dunia, tempe beruntun membangun combo, dan panel mati punya replay 5 detik terakhir. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai. Dunia tiap karakter bereaksi dan rintangannya bergerak pelan; di dunia Ambalamuse jendela error bisa diklik untuk bonus tempe.</p>
 
     <script>
     (function () {
@@ -268,8 +268,20 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | playing | paused | dead
+      var state = 'intro'; // intro | title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | playing | paused | dead
       var uiTime = 0; /* menu/wiggle clock: keeps running while gameplay is paused */
+      /* OPENING: ~6s short-story intro on every game open, tap to skip.
+         Desktop VM -> cursor clicks AMBALAMUSE.exe -> he jumps out of
+         the window, belt snagged -> tempe flies, friends peek ->
+         logo drops, everyone poses -> fade to menu. Real sprites. */
+      var introT = 0, INTRO_DUR = 6.0;
+      function finishIntro() {
+        if (state !== 'intro') return;
+        if (!tutorialSeen) { tutorialStep = 0; state = 'tutorial'; }
+        else if (pendingChangelog) state = 'changelog';
+        else reset(true);
+        bgmUpdate();
+      }
       var wiggleIdx = -1, wiggleStart = -10; /* silhouette tap feedback */
       var score = 0, best = 0, newBest = false;
       var obstacles = [];
@@ -932,7 +944,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-dunia-hidup';
+      var BUILD_VERSION = '2026.12.11-gas-semuanya';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -1384,9 +1396,44 @@
         state = 'ghostshare';
       }
 
-      /* boss VIRUS every 50 score: glitch + warning banner, the next
-         spawned gaps drift (moving gaps, slow and telegraphed), BGM
-         pushes harder; surviving 5 gaps pays +10 tempe. */
+      /* ============================================================
+         GAS SEMUANYA (Kathleen approved all six, no new characters):
+         1) power-up per world from golden tempe  2) combo tempe
+         3) boss per world  4) adaptive music layers
+         5) Mode Cerita Rongawi  6) replay highlight.
+         Fairness: score/gap physics unchanged except each power-up's
+         stated effect; shields save exactly one hit. */
+
+      /* ---- 3) BOSS PER WORLD: same fair structure every 50 score —
+         warning banner, next 5 spawned gaps drift harder, survive
+         for +10 tempe — but the boss is themed per world. ---- */
+      var BOSSES = {
+        'ambalamuse': { name: 'VIRUS', title: 'VIRUS MENYERANG!',
+                        sub: 'lewati 5 celah bergerak!', color: '#ff7a6b',
+                        tag: 'VIRUS', glitch: true },
+        'iwak-tempe': { name: 'IKAN RAKSASA DANAU', title: 'IKAN RAKSASA!',
+                        sub: '5 celah, ombaknya ngamuk!', color: '#67e8f9',
+                        tag: 'RAKSASA' },
+        'ambacong':   { name: 'POCONG MERAH', title: 'POCONG MERAH NGEJAR!',
+                        sub: '5 celah, jangan berhenti loncat!', color: '#ff5e4d',
+                        tag: 'MERAH' },
+        'king-fuad':  { name: 'INSPEKSI MENDADAK', title: 'INSPEKSI MENDADAK!',
+                        sub: '5 celah, laporan harus rapi!', color: '#ffd166',
+                        tag: 'INSPEKSI' },
+        'ambalanak':  { name: 'KUNTI RATU', title: 'KUNTI RATU DATANG!',
+                        sub: '5 celah, tawanya makin dekat!', color: '#c792ea',
+                        tag: 'RATU' },
+        'ambatron':   { name: 'FIREWALL', title: 'FIREWALL AKTIF!',
+                        sub: '5 celah, tembus pertahanannya!', color: '#38bdf8',
+                        tag: 'FIREWALL', glitch: true },
+        'hambatuhan': { name: 'CAHAYA KHIDMAT', title: 'CAHAYA KHIDMAT',
+                        sub: '5 celah, tetap tenang...', color: '#ffe9b8',
+                        tag: 'KHIDMAT' },
+        'mas-amba':   { name: 'BADAI GUNUNG', title: 'BADAI GUNUNG!',
+                        sub: '5 celah, pegangan yang kuat!', color: '#a8d8ea',
+                        tag: 'BADAI' }
+      };
+      function bossDef() { return BOSSES[selectedChar.id] || BOSSES.ambalamuse; }
       var bossActive = false, bossGapsLeft = 0, glitchT = 0, glitchPulseT = 0;
       var banner = null; /* {title, sub, age, maxLife, color} */
       function showBanner(title, sub, color) {
@@ -1406,19 +1453,20 @@
       function startBoss() {
         bossActive = true;
         bossGapsLeft = 5;
-        glitchT = 1.15;
+        var def = bossDef();
+        glitchT = def.glitch ? 1.15 : 0;
         glitchPulseT = 0;
-        showBanner('VIRUS MENYERANG!', 'lewati 5 celah bergerak!', '#ff7a6b');
+        showBanner(def.title, def.sub, def.color);
         sfxBossAlarm();
-        bgmUpdate(); /* backsound intensifies */
+        bgmUpdate(); /* backsound intensifies (adaptive layer 3) */
       }
       function winBoss() {
         bossActive = false;
         bossGapsLeft = 0;
-        glitchT = Math.max(glitchT, 0.7);
+        if (bossDef().glitch) glitchT = Math.max(glitchT, 0.7);
         stats.bossWins += 1;
         saveStats();
-        showBanner('BOSS KALAH!', '+10 tempe bonus', '#ffd166');
+        showBanner(bossDef().name + ' KALAH!', '+10 tempe bonus', '#ffd166');
         sfxBossWin();
         earnTempe(10);
         bgmUpdate();
@@ -1427,6 +1475,232 @@
         if (bossActive) return;
         if (Math.floor(newScore / 50) > Math.floor(prevScore / 50) && newScore >= 50) {
           startBoss();
+        }
+      }
+
+      /* ---- 1) POWER-UP PER WORLD: a golden tempe grants the current
+         world's effect. Shields (antivirus / bubble / safety rope /
+         protective light / fog camouflage) save exactly ONE hit;
+         the rest are timed: higher hop, tempe magnet + afterburner
+         flames, slow-mo overclock, translucent-obstacle fog. ---- */
+      var POWERUPS = {
+        'ambalamuse': { name: 'ANTIVIRUS', kind: 'shield', dur: 12,
+                        color: '#2dd4bf', desc: 'selamat 1x nabrak' },
+        'iwak-tempe': { name: 'GELEMBUNG PERISAI', kind: 'shield', dur: 12,
+                        color: '#67e8f9', desc: 'selamat 1x nabrak' },
+        'ambacong':   { name: 'TALI LEPAS', kind: 'hop', dur: 8,
+                        color: '#9be15d', desc: 'loncat lebih tinggi' },
+        'king-fuad':  { name: 'AFTERBURNER', kind: 'magnet', dur: 8,
+                        color: '#ffb347', desc: 'magnet tempe + api gede' },
+        'ambalanak':  { name: 'KABUT PENYAMARAN', kind: 'fog', dur: 8,
+                        color: '#c792ea', desc: 'rintangan tembus pandang + selamat 1x' },
+        'ambatron':   { name: 'OVERCLOCK', kind: 'slow', dur: 5,
+                        color: '#38bdf8', desc: 'dunia melambat' },
+        'hambatuhan': { name: 'CAHAYA PELINDUNG', kind: 'shield', dur: 12,
+                        color: '#ffe9b8', desc: 'selamat 1x nabrak' },
+        'mas-amba':   { name: 'TALI PENGAMAN', kind: 'shield', dur: 12,
+                        color: '#8bc34a', desc: 'selamat 1x nabrak' }
+      };
+      function powerDef() { return POWERUPS[selectedChar.id] || POWERUPS.ambalamuse; }
+      var power = { kind: null, name: '', color: '#ffd166', t: 0, dur: 0,
+                    shield: false };
+      var invulnT = 0; /* brief grace after a shield save */
+      function clearPower() {
+        power.kind = null; power.name = ''; power.t = 0; power.dur = 0;
+        power.shield = false;
+      }
+      function activatePower() {
+        var def = powerDef();
+        power.kind = def.kind;
+        power.name = def.name;
+        power.color = def.color;
+        power.dur = def.dur;
+        power.t = def.dur;
+        power.shield = def.kind === 'shield' || def.kind === 'fog';
+        showHint('powerup', 'tempe emas = power-up khas dunia ini!');
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.05,
+                      text: def.name + '!', color: def.color,
+                      age: 0, maxLife: 1.25, size: 21 });
+        burst(bird.x, bird.y, 18, def.color, 150, 0.6);
+        tone(784, 1174, 0.14, 'triangle', 0.13);
+        tone(1174, 1567, 0.16, 'triangle', 0.12, 0.09);
+      }
+      /* one-hit save: returns true when the shield ate the crash */
+      function shieldSave(ob) {
+        if (!power.shield || invulnT > 0) return false;
+        var name = power.name;
+        clearPower();
+        invulnT = 1.25;
+        combo = 0; /* the save breaks the tempe combo too */
+        if (ob) {
+          var gapC = (ob.gapTop + ob.gapBottom) / 2;
+          bird.y = lerp(bird.y, gapC, 0.65);
+        }
+        bird.y = clamp(bird.y, hitR + 4, playH - hitR - 4);
+        bird.vy = flapV * 0.55;
+        shakeT = Math.max(shakeT, 0.28);
+        flashT = Math.max(flashT, 0.3);
+        setExpression('surprised', 0.9);
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
+                      text: name + ' MENYELAMATKAN!', color: '#ffd166',
+                      age: 0, maxLife: 1.2, size: 18 });
+        burst(bird.x, bird.y, 22, '#ffd166', 170, 0.6);
+        tone(523, 784, 0.16, 'triangle', 0.14);
+        tone(784, 1046, 0.18, 'triangle', 0.12, 0.1);
+        return true;
+      }
+
+      /* ---- 2) COMBO TEMPE: consecutive pickups build the combo;
+         every 5th pays double. Missing a tempe (it drifts past
+         uncollected) or a shield save breaks it. ---- */
+      var combo = 0, comboBest = 0;
+      function breakCombo(why) {
+        if (combo >= 3 && state === 'playing') {
+          popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.95,
+                        text: 'COMBO PUTUS', color: '#ff9d8a',
+                        age: 0, maxLife: 0.9, size: 16 });
+        }
+        combo = 0;
+      }
+
+      /* ---- 4) ADAPTIVE MUSIC: layers over each world's own theme —
+         0 base, 1 percussion from score 10, 2 melody from 25,
+         3 boss intensity. SUARA toggle still rules everything. ---- */
+      function bgmLayers() {
+        if (state !== 'playing' && state !== 'paused') return 0;
+        if (bossActive) return 3;
+        if (score >= 25) return 2;
+        if (score >= 10) return 1;
+        return 0;
+      }
+
+      /* ---- 5) MODE CERITA RONGAWI: a 3-stage chapter per character,
+         score targets + lore between stages, progress persisted,
+         tempe reward on chapter completion (once). Locked
+         characters show their silhouette + unlock requirement. ---- */
+      var STORY_KEY = 'ambalamuse-story-v1';
+      var storyProgress = loadJSON(STORY_KEY, {});
+      if (!storyProgress || typeof storyProgress !== 'object') storyProgress = {};
+      var STORY = {
+        'ambalamuse': { title: 'PROMPT TERAKHIR', reward: 30, stages: [
+          { target: 8,  lore: 'VM Rongawi retak di tengah malam. Ambalamuse bangun, muka ngakak, prompt terakhir belum terkirim.' },
+          { target: 15, lore: 'Jendela error bermunculan kayak jamur. "Klo ngeprompt yang bener!" — ia ngepak lebih keras.' },
+          { target: 25, lore: 'Di ujung desktop, kernel menunggu. Satu prompt bersih lagi, dan Rongawi menyala kembali.' } ] },
+        'iwak-tempe': { title: 'LEGENDA DANAU', reward: 30, stages: [
+          { target: 8,  lore: 'Danau Rongawi tenang, tapi tempe goreng di dasar danau mulai berkurang. Iwak Tempe menyelam mencari sebabnya.' },
+          { target: 15, lore: 'Jaring nelayan turun-naik tanpa henti. Legenda tidak takut jaring; legenda berenang melewatinya.' },
+          { target: 25, lore: 'Ikan-ikan kecil mengikuti bayangannya. Malam ini danau punya penjaga baru: legenda itu sendiri.' } ] },
+        'ambacong': { title: 'DENDAM POCONG', reward: 40, stages: [
+          { target: 10, lore: 'Kuburan bambu Rongawi. Ambacong loncat dari buntelan ke buntelan, dendamnya belum lunas.' },
+          { target: 18, lore: 'Kabut menebal, kunang-kunang kabur. Di kejauhan, pocong merah mengintai dari balik bambu.' },
+          { target: 28, lore: 'Tali kafan dikencangkan. Malam Jumat Kliwon ini, dendam pocong harus selesai.' } ] },
+        'king-fuad': { title: 'SIAP, GERAK!', reward: 40, stages: [
+          { target: 10, lore: 'Lapangan upacara, jetpack menyala. King Fuad noleh ke pasukan: "siap, gerak~!"' },
+          { target: 18, lore: 'Bendera berkibar kena angin jetpack. Inspeksi mendadak dikabarkan datang lebih awal.' },
+          { target: 28, lore: 'Pasukan hormat di bawah. Komandan terbang lurus, laporan harus sempurna.' } ] },
+        'ambalanak': { title: 'TAWA DI KUBURAN TUA', reward: 50, stages: [
+          { target: 12, lore: 'Pohon kamboja tua, rambut panjang menjuntai. Ambalanak meluncur sambil tertawa: hi hi hi...' },
+          { target: 20, lore: 'Dahan kamboja menjulur masuk-keluar. Kunti Ratu tidak suka ada tawa lain di kuburannya.' },
+          { target: 30, lore: 'Kabut jadi selimutnya. Malam ini kuburan tua mendengar tawa terakhir yang paling keras.' } ] },
+        'ambatron': { title: 'SISTEM ONLINE', reward: 50, stages: [
+          { target: 12, lore: 'Ruang server Rongawi berdengung. Ambatron menyala: sistem online, core stabil.' },
+          { target: 20, lore: 'Packet loss menyerang, layar berkedip. Firewall mulai menutup jalur satu per satu.' },
+          { target: 30, lore: 'Overclock terakhir. Kalau core ini padam, seluruh Rongawi ikut gelap.' } ] },
+        'hambatuhan': { title: 'KITAB RONGAWI', reward: 60, stages: [
+          { target: 12, lore: 'Aula batu tua, kaca patri geometris. HambaTuhan membuka Kitab Rongawi halaman pertama.' },
+          { target: 20, lore: 'Lilin bergetar kena angin terbangnya, debu emas beterbangan di cahaya sore.' },
+          { target: 30, lore: 'Halaman terakhir hampir terbaca. Cahaya khidmat menguji ketenangannya sekali lagi.' } ] },
+        'mas-amba': { title: 'APEL HIJAU DI PUNCAK', reward: 60, stages: [
+          { target: 12, lore: 'Gunung Rongawi, ransel gede, apel hijau di tangan. Mas Amba Pendaki mulai manjat sambil ngakak.' },
+          { target: 20, lore: 'Burung-burung kaget beterbangan, awan ditembus begitu saja. Badai dikabarkan naik.' },
+          { target: 30, lore: 'Puncak tinggal selangkah. Anggur dan apel hijau menunggu di atas sana.' } ] }
+      };
+      function storyDef(c) { return STORY[c.id] || STORY.ambalamuse; }
+      function storyDoneCount(c) {
+        var v = storyProgress[c.id];
+        return clamp(typeof v === 'number' ? v : 0, 0, 3);
+      }
+      function storyChapterDone(c) { return storyDoneCount(c) >= 3; }
+      var storyRun = null; /* {charId, stage, target} while a stage runs */
+      var storyLore = null; /* {charId, stage, done, reward} lore page */
+      function openStory() {
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        state = 'story';
+      }
+      function startStoryStage(c, stage) {
+        if (!isUnlocked(c)) return false;
+        if (stage > storyDoneCount(c) || stage > 2) return false;
+        selectCharacter(c.id);
+        storyRun = { charId: c.id, stage: stage,
+                     target: storyDef(c).stages[stage].target };
+        storyLore = { charId: c.id, stage: stage, done: false, reward: 0,
+                      intro: true };
+        state = 'storylore';
+        return true;
+      }
+      function storyStageCleared() {
+        if (!storyRun) return;
+        var c = null;
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          if (CHARACTERS[i].id === storyRun.charId) c = CHARACTERS[i];
+        }
+        if (!c) { storyRun = null; return; }
+        var stage = storyRun.stage;
+        var reward = 0;
+        if (stage === storyDoneCount(c)) {
+          storyProgress[c.id] = stage + 1;
+          saveJSON(STORY_KEY, storyProgress);
+          if (stage === 2) {
+            reward = storyDef(c).reward;
+            earnTempe(reward); /* chapter reward, paid once */
+          }
+        }
+        storyRun = null;
+        storyLore = { charId: c.id, stage: stage, done: true,
+                      reward: reward, intro: false };
+        showBanner('STAGE ' + (stage + 1) + ' SELESAI!',
+                   reward ? 'chapter tamat · +' + reward + ' tempe'
+                          : 'cerita berlanjut...', '#ffd166');
+        sfxBossWin();
+      }
+
+      /* ---- 6) REPLAY HIGHLIGHT: the last ~5 seconds of the run,
+         recorded as obstacle/bird snapshots at 15Hz, replayed on
+         the death panel. The shareable card stays the static
+         highlight card (BAGIKAN) — no fake animation export. ---- */
+      var replayFrames = [], replayTimer = 0;
+      var replay = { playing: false, t: 0, dur: 0, frame: null };
+      function recordReplayFrame() {
+        replayFrames.push({
+          t: recT, y: bird.y / Math.max(1, playH), angle: bird.angle,
+          score: score,
+          obs: obstacles.map(function (o) {
+            return [o.x / Math.max(1, W), o.gapTop / Math.max(1, playH),
+                    o.gapBottom / Math.max(1, playH), o.boss ? 1 : 0];
+          }),
+          cols: collectibles.map(function (c) {
+            return [c.x / Math.max(1, W), c.y / Math.max(1, playH),
+                    c.golden ? 1 : 0];
+          })
+        });
+        while (replayFrames.length > 90) replayFrames.shift(); /* ~6s */
+      }
+      function startReplay() {
+        if (replayFrames.length < 8) return false;
+        replay.playing = true;
+        replay.t = replayFrames[0].t;
+        replay.dur = replayFrames[replayFrames.length - 1].t;
+        replay.frame = replayFrames[0];
+        return true;
+      }
+      function stopReplay() { replay.playing = false; replay.frame = null; }
+      function updateReplay(dt) {
+        if (!replay.playing) return;
+        replay.t += dt;
+        if (replay.t >= replay.dur) { stopReplay(); return; }
+        for (var i = 0; i < replayFrames.length; i++) {
+          if (replayFrames[i].t <= replay.t) replay.frame = replayFrames[i];
+          else break;
         }
       }
 
@@ -1463,7 +1737,7 @@
           desc: 'Unlock semua 8 karakter',
           progress: function () { return CHARACTERS.filter(isUnlocked).length; } },
         { id: 'boss-1', name: 'ANTIVIRUS', target: 1,
-          desc: 'Kalahkan boss VIRUS 1x',
+          desc: 'Kalahkan boss dunia 1x',
           progress: function () { return stats.bossWins; } },
         { id: 'harian-3', name: 'RAJIN HARIAN', target: 3,
           desc: 'Tantangan harian 3 hari',
@@ -1767,8 +2041,8 @@
           g.previewScale = 0.95 / PLAY_CHAR_SCALE;
           var areaW = Math.min(452, W * 0.585);
           var gx = W - areaW - 16;
-          var rh = clamp(playH * 0.115, 33, 42), rgap = 7;
-          var totalH = rh * 5 + rgap * 4;
+          var rh = clamp(playH * 0.098, 30, 38), rgap = 6;
+          var totalH = rh * 6 + rgap * 5;
           var topY = Math.max(g.titleY + titleSize * 0.92, playH - totalH - 8);
           var halfW = (areaW - rgap) / 2;
           g.buttons = [
@@ -1779,8 +2053,9 @@
             mk('suara', gx + halfW + rgap, topY + (rh + rgap) * 2, halfW, rh),
             mk('pencapaian', gx, topY + (rh + rgap) * 3, halfW, rh),
             mk('ghost', gx + halfW + rgap, topY + (rh + rgap) * 3, halfW, rh),
-            mk('cara', gx, topY + (rh + rgap) * 4, halfW, rh),
-            mk('baru', gx + halfW + rgap, topY + (rh + rgap) * 4, halfW, rh)
+            mk('cerita', gx, topY + (rh + rgap) * 4, areaW, rh),
+            mk('cara', gx, topY + (rh + rgap) * 5, halfW, rh),
+            mk('baru', gx + halfW + rgap, topY + (rh + rgap) * 5, halfW, rh)
           ];
           g.bestX = g.previewX;
           g.bestY = playH - 16;
@@ -1791,18 +2066,19 @@
           g.previewX = W / 2;
           g.previewY = playH * 0.215;
           g.previewScale = 0.98 / PLAY_CHAR_SCALE;
-          var pw = Math.min(320, W - 40), ph = clamp(playH * 0.058, 40, 48), pgap = 8;
-          var pTop = playH * 0.355;
+          var pw = Math.min(320, W - 40), ph = clamp(playH * 0.052, 36, 44), pgap = 7;
+          var pTop = playH * 0.345;
           var halfPw = (pw - pgap) / 2;
           var pairs = [['karakter', 'papan'], ['tantangan', 'suara'],
                        ['pencapaian', 'ghost'], ['cara', 'baru']];
-          g.buttons = [mk('main', W / 2 - pw / 2, pTop, pw, ph)];
+          g.buttons = [mk('main', W / 2 - pw / 2, pTop, pw, ph),
+                       mk('cerita', W / 2 - pw / 2, pTop + ph + pgap, pw, ph)];
           for (var pi = 0; pi < pairs.length; pi++) {
-            var ry2 = pTop + (ph + pgap) * (pi + 1);
+            var ry2 = pTop + (ph + pgap) * (pi + 2);
             g.buttons.push(mk(pairs[pi][0], W / 2 - pw / 2, ry2, halfPw, ph));
             g.buttons.push(mk(pairs[pi][1], W / 2 - pw / 2 + halfPw + pgap, ry2, halfPw, ph));
           }
-          var lastRowY = pTop + (ph + pgap) * 4;
+          var lastRowY = pTop + (ph + pgap) * 5;
           g.bestX = W / 2;
           g.bestY = lastRowY + ph + 24;
           g.rankY = g.bestY + 21;
@@ -2067,6 +2343,58 @@
         return g;
       }
 
+      /* Mode Cerita page: 8 chapter cards (4x2 landscape, 2x4
+         portrait) + KEMBALI. Tapping an unlocked card plays its
+         next unfinished stage (or replays stage 3 when tamat). */
+      function storyLayout() {
+        var landscape = W > playH * 1.15;
+        var backW = landscape ? 168 : Math.min(220, W - 96);
+        var backH = landscape ? 38 : 44;
+        var backY = playH - backH - (landscape ? 8 : 14);
+        var titleY = landscape ? 26 : playH * 0.055;
+        var listTop = titleY + (landscape ? 30 : 44);
+        var cols = landscape ? 4 : 2, rows = landscape ? 2 : 4;
+        var gap = 10;
+        var availW = Math.min(landscape ? 760 : 440, W - 28);
+        var cw = (availW - gap * (cols - 1)) / cols;
+        var ch = clamp((backY - 12 - listTop - gap * (rows - 1)) / rows, 56, 150);
+        var totalH = ch * rows + gap * (rows - 1);
+        var startY = listTop + Math.max(0, (backY - 12 - listTop - totalH) / 2);
+        var cards = [];
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          var col = i % cols, row = Math.floor(i / cols);
+          cards.push({ id: CHARACTERS[i].id, charIndex: i,
+                       x: (W - availW) / 2 + col * (cw + gap),
+                       y: startY + row * (ch + gap), w: cw, h: ch,
+                       centerX: (W - availW) / 2 + col * (cw + gap) + cw / 2,
+                       centerY: startY + row * (ch + gap) + ch / 2 });
+        }
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.11, 22, 30)
+                                      : clamp(W * 0.082, 24, 36),
+                 cards: cards,
+                 back: { id: 'back', x: (W - backW) / 2, y: backY,
+                         w: backW, h: backH, centerX: W / 2,
+                         centerY: backY + backH / 2 } };
+      }
+      /* lore page between stages: panel + MULAI / LANJUT + KEMBALI */
+      function storyLoreLayout() {
+        var landscape = W > playH * 1.15;
+        var pw = landscape ? Math.min(560, W - 32) : Math.min(420, W - 32);
+        var ph = Math.min(playH - 20, landscape ? 280 : 460);
+        var px = (W - pw) / 2, py = (playH - ph) / 2;
+        var btnW = Math.min(210, (pw - 64) / 2), btnH = landscape ? 42 : 48;
+        var btnY = py + ph - btnH - 16;
+        return { landscape: landscape,
+                 panel: { x: px, y: py, w: pw, h: ph },
+                 main: { id: 'main', x: W / 2 - btnW - 6, y: btnY, w: btnW,
+                         h: btnH, centerX: W / 2 - btnW / 2 - 6,
+                         centerY: btnY + btnH / 2 },
+                 back: { id: 'back', x: W / 2 + 6, y: btnY, w: btnW,
+                         h: btnH, centerX: W / 2 + btnW / 2 + 6,
+                         centerY: btnY + btnH / 2 } };
+      }
+
       /* game-over panel geometry (final resting place; the draw adds the
          slide-in offset). Buttons: KIRIM SKOR beside the name field, then
          BAGIKAN / COBA LAGI / MENU. Death art matches
@@ -2129,10 +2457,10 @@
           scoreY = kernelY + 34 * sc;
           collectedY = scoreY + 28 * sc;
           statusY = collectedY + 26 * sc;
-          var nameH = Math.max(38, 44 * sc), btnH = Math.max(40, 46 * sc);
-          var nameY = statusY + 16 * sc;
+          var nameH = Math.max(34, 40 * sc), btnH = Math.max(36, 42 * sc);
+          var nameY = statusY + 10 * sc;
           nameField = { x: colX, y: nameY, w: colW - 126, h: nameH };
-          var btnY = nameY + nameH + 12 * sc;
+          var btnY = nameY + nameH + 8 + (btnH - 6) + 8; /* REPLAY row sits above */
           var bw3 = (colW - 16) / 3;
           buttons = [
             { id: 'kirim', x: colX + colW - 116, y: nameY, w: 116, h: nameH,
@@ -2142,7 +2470,9 @@
             { id: 'retry', x: colX + bw3 + 8, y: btnY, w: bw3, h: btnH,
               centerX: colX + bw3 + 8 + bw3 / 2, centerY: btnY + btnH / 2 },
             { id: 'menu', x: colX + (bw3 + 8) * 2, y: btnY, w: bw3, h: btnH,
-              centerX: colX + (bw3 + 8) * 2 + bw3 / 2, centerY: btnY + btnH / 2 }
+              centerX: colX + (bw3 + 8) * 2 + bw3 / 2, centerY: btnY + btnH / 2 },
+            { id: 'replay', x: colX, y: btnY - btnH - 2, w: colW, h: btnH - 6,
+              centerX: colCx, centerY: btnY - btnH - 2 + (btnH - 6) / 2 }
           ];
         } else {
           /* bottom-up: buttons, name row, status, collected, score,
@@ -2150,7 +2480,7 @@
           var pBtnH = 48, pNameH = 44;
           var pBtnY = py + ph - 16 - pBtnH;
           var pNameY = pBtnY - 10 - pNameH;
-          statusY = pNameY - 14;
+          statusY = pNameY - 66;
           collectedY = statusY - 22;
           scoreY = collectedY - 22;
           kernelY = scoreY - 24;
@@ -2165,7 +2495,9 @@
             { id: 'retry', x: px + 18 + pBw + 8, y: pBtnY, w: pBw, h: pBtnH,
               centerX: px + 18 + pBw + 8 + pBw / 2, centerY: pBtnY + pBtnH / 2 },
             { id: 'menu', x: px + 18 + (pBw + 8) * 2, y: pBtnY, w: pBw, h: pBtnH,
-              centerX: px + 18 + (pBw + 8) * 2 + pBw / 2, centerY: pBtnY + pBtnH / 2 }
+              centerX: px + 18 + (pBw + 8) * 2 + pBw / 2, centerY: pBtnY + pBtnH / 2 },
+            { id: 'replay', x: px + 18, y: pNameY - 52, w: colW, h: 42,
+              centerX: W / 2, centerY: pNameY - 31 }
           ];
           var artH = (kernelY - 14) - (py + headH + 8);
           if (iwak) {
@@ -2613,6 +2945,39 @@
         var dur = bgmBarDur(theme);
         var step = dur / 8;
         var i, s;
+        /* ADAPTIVE MUSIC: extra layers over the world's own theme —
+           percussion from score 10, a melody line from 25, full
+           intensity during the boss. Themes stay themselves. */
+        var layers = bgmLayers();
+        if (layers >= 1) {
+          var soft = (theme === 'bamboo' || theme === 'graveyard' ||
+                      theme === 'hall' || theme === 'lake');
+          for (s = 0; s < 8; s += 2) {
+            if (soft) bgmNoise(t + step * s, 0.05, 'highpass', 8000,
+                               layers >= 3 ? 0.020 : 0.012);
+            else drumKick(t + step * s, layers >= 3 ? 0.10 : 0.07);
+          }
+          if (layers >= 3) {
+            for (s = 1; s < 8; s += 2) {
+              bgmNoise(t + step * s, 0.04, 'highpass', 7000, 0.016);
+            }
+            bgmOsc(chord.bass / 2, t, dur * 0.9, 'sine', 0.045, 0.03);
+          }
+        }
+        if (layers >= 2) {
+          var mel = [0, 2, 1, 2, 0, 1, 2, 1];
+          for (s = 0; s < 8; s++) {
+            if (s % 2 === 1 && bar % 2 === 0) continue;
+            var mnote = chord.pad[mel[s] % chord.pad.length] * 2;
+            if (theme === 'bamboo' || theme === 'graveyard') {
+              gamelanPluck(mnote, t + step * s, 0.030);
+            } else {
+              bgmOsc(mnote, t + step * s, step * 1.6, 'triangle',
+                     layers >= 3 ? 0.034 : 0.026, 0.008,
+                     theme === 'hall');
+            }
+          }
+        }
         if (theme === 'vm') {
           /* mellow synth pad + soft bass + gentle arpeggio */
           for (i = 0; i < chord.pad.length; i++) {
@@ -2879,7 +3244,9 @@
           : theme === 'hall' ? 0.52
           : theme === 'mountain' ? 0.50
           : theme === 'cyber' ? 0.50 : 0.55;
-        if (bossActive && state === 'playing') full *= 1.38; /* VIRUS pushes */
+        if (bossActive && state === 'playing') full *= 1.38; /* boss pushes */
+        else if (state === 'playing' && score >= 25) full *= 1.12;
+        else if (state === 'playing' && score >= 10) full *= 1.06;
         bgm.target = state === 'paused' ? full * 0.32 : full;
         bgm.busGain.gain.setTargetAtTime(bgm.target, audioCtx.currentTime, 0.35);
         bgmTick();
@@ -3040,9 +3407,9 @@
           gapsToCollectible = weatherTempeGap();
           var dir = Math.random() < 0.5 ? -1 : 1;
           var off = (gap / 2 - 36) * (0.55 + Math.random() * 0.35);
-          /* endgame: once every character is unlocked, a rare golden
-             tempe (worth 5) can appear instead of a normal one */
-          var golden = allUnlocked() && Math.random() < 0.12;
+          /* golden tempe (worth 5 + this world's power-up) appears
+             occasionally in every world */
+          var golden = Math.random() < 0.16;
           collectibles.push({
             x: x + bubbleW / 2,
             y: clamp(center + dir * off, 30, playH - 30),
@@ -3060,6 +3427,9 @@
         collectibles = []; popups = [];
         runCollected = 0; nyarisCount = 0; gapsToCollectible = 2;
         skinBonusCount = 0;
+        combo = 0; comboBest = 0;
+        clearPower(); invulnT = 0;
+        replayFrames = []; replayTimer = 0; stopReplay();
         bossActive = false; bossGapsLeft = 0; banner = null;
         lastGapCenter = -1; deadT = 0; panelT = 0; shakeT = 0; flashT = 0; popT = 0;
         bird.vy = 0; bird.angle = 0; bird.spin = 0; bird.landed = false;
@@ -3078,6 +3448,7 @@
       var hopT = 9, hopScale = 1; /* Ambacong heavy-hop animation clock */
       function startPlaying() {
         stopCharacterAudio(); /* retry silences the death backsound */
+        if (state !== 'storylore') storyRun = null; /* plain MAIN = free run */
         reset(false);
         resetGhostRun();
         lbResetRun(); /* fresh submit state + run token for the board */
@@ -3089,11 +3460,16 @@
           showBanner('JUMAT KLIWON', 'tempe dobel · bulan merah', '#ff6b5e');
         }
         showHint('dunia-hidup', 'dunia hidup: rintangan bergerak pelan, celah tetap adil');
+        if (storyRun) {
+          showBanner('CERITA: STAGE ' + (storyRun.stage + 1),
+                     'target skor ' + storyRun.target, '#ffd166');
+        }
         doFlap();
       }
 
       function goTitle() {
         stopCharacterAudio(); /* menu silences the death backsound */
+        storyRun = null; storyLore = null;
         reset(true);
         bgmUpdate();
       }
@@ -3130,7 +3506,8 @@
       }
 
       function doFlap() {
-        bird.vy = flapV;
+        /* Ambacong TALI LEPAS: higher hop while the power lasts */
+        bird.vy = flapV * (power.kind === 'hop' && power.t > 0 ? 1.28 : 1);
         hopT = 0;
         cpuHeat = Math.min(1, cpuHeat + 0.20); /* VM CPU meter rises per tap */
         windGust = 1; /* flight wind: flags + candle flames answer */
@@ -3177,6 +3554,12 @@
               selectedChar.theme === 'ceremony' ? '#ffd166' : CREAM, 150, 0.6);
         sfxCrash();
         bossActive = false; /* dying during the boss is a normal death */
+        if (storyRun) {
+          /* stage failed: progress is kept, retry from CERITA */
+          showToast('STAGE BELUM LULUS',
+                    'target skor ' + storyRun.target + ' — coba lagi di CERITA');
+          storyRun = null;
+        }
         saveStats();
         if (score === 1) { stats.diedAt1 = 1; saveStats(); }
         finalizeGhost();
@@ -3471,7 +3854,12 @@
         var py = hasXY ? y - playTop : 0;
         var i, b;
 
-        if (state === 'title') {
+        if (state === 'intro') {
+          finishIntro(); /* tap anywhere skips the opening */
+          if (hasXY) spawnRipple(x, y);
+          return;
+        }
+        else if (state === 'title') {
           if (!hasXY) { startPlaying(); } /* keyboard: MAIN */
           else {
             var menu = menuLayout();
@@ -3484,6 +3872,7 @@
               else if (b.id === 'tantangan') { sfxSelect(); openDaily(); }
               else if (b.id === 'pencapaian') { sfxSelect(); openAchievements(); }
               else if (b.id === 'ghost') { sfxSelect(); openGhostShare(); }
+              else if (b.id === 'cerita') { sfxSelect(); openStory(); }
               else if (b.id === 'cara') { sfxSelect(); openTutorial(); }
               else if (b.id === 'baru') { sfxSelect(); openChangelog(); }
               else if (b.id === 'suara') toggleMute();
@@ -3597,6 +3986,62 @@
             return;
           }
         }
+        else if (state === 'story') {
+          if (!hasXY) { goTitle(); }
+          else {
+            var spage = storyLayout();
+            if (inRect(x, py, spage.back)) {
+              sfxSelect(); goTitle(); spawnRipple(x, y); return;
+            }
+            for (i = 0; i < spage.cards.length; i++) {
+              var scard = spage.cards[i];
+              if (!inRect(x, py, scard, 3)) continue;
+              var schar = CHARACTERS[scard.charIndex];
+              if (!isUnlocked(schar)) {
+                wiggleIdx = scard.charIndex - 2;
+                wiggleStart = uiTime;
+                tone(170, 115, 0.10, 'triangle', 0.08);
+                showToast('MASIH TERKUNCI',
+                          schar.name + ' butuh ' + schar.unlock + ' tempe');
+              } else {
+                sfxSelect();
+                var nextStage = Math.min(storyDoneCount(schar), 2);
+                startStoryStage(schar, nextStage);
+              }
+              spawnRipple(x, y);
+              return;
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
+        else if (state === 'storylore') {
+          if (!hasXY) { openStory(); }
+          else {
+            var lpage = storyLoreLayout();
+            if (inRect(x, py, lpage.main)) {
+              sfxSelect();
+              if (storyLore && storyLore.done) {
+                /* after a clear: next stage lore, or back to chapters */
+                var lc = null;
+                for (i = 0; i < CHARACTERS.length; i++) {
+                  if (CHARACTERS[i].id === storyLore.charId) lc = CHARACTERS[i];
+                }
+                if (lc && storyLore.stage < 2) {
+                  startStoryStage(lc, storyLore.stage + 1);
+                } else openStory();
+              } else {
+                startPlaying(); /* storyRun rides along from the lore */
+              }
+            } else if (inRect(x, py, lpage.back)) {
+              sfxSelect();
+              storyRun = null;
+              openStory();
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
         else if (state === 'tutorial') {
           var tpage = panelLayout();
           if (hasXY && inRect(x, py, tpage.skip)) {
@@ -3672,6 +4117,11 @@
               if (!inRect(x, py, b)) continue;
               if (b.id === 'retry') startPlaying();
               else if (b.id === 'menu') goTitle();
+              else if (b.id === 'replay') {
+                if (replay.playing) stopReplay();
+                else if (!startReplay()) tone(170, 115, 0.10, 'triangle', 0.08);
+                else sfxSelect();
+              }
               else if (b.id === 'bagikan') shareScoreCard();
               else if (b.id === 'kirim') lbSubmitScore();
               spawnRipple(x, y);
@@ -3711,10 +4161,11 @@
           if (banner.age >= banner.maxLife) banner = null;
         }
         if (glitchT > 0) glitchT -= dt;
-        if (bossActive && state === 'playing') {
+        if (bossActive && state === 'playing' && bossDef().glitch) {
           glitchPulseT -= dt;
           if (glitchPulseT <= 0) { glitchPulseT = 1.5 + Math.random(); glitchT = Math.max(glitchT, 0.22); }
         }
+        if (state === 'dead') updateReplay(dt);
         if (state === 'paused') {
           /* physics, obstacles, particles and timers all freeze;
              only tap ripples (pure UI feedback) keep fading */
@@ -3812,6 +4263,11 @@
         updateHint(dt);
         updateReactive(dt, speed);
 
+        if (state === 'intro') {
+          introT += dt;
+          if (introT >= INTRO_DUR) finishIntro();
+          return;
+        }
         if (state === 'title') {
           var menu = menuLayout();
           bird.x = lerp(bird.x, menu.previewX, Math.min(1, dt * 5));
@@ -3853,7 +4309,8 @@
 
         if (state === 'characters' || state === 'leaderboard' ||
             state === 'daily' || state === 'tutorial' || state === 'changelog' ||
-            state === 'achievements' || state === 'ghostshare') {
+            state === 'achievements' || state === 'ghostshare' ||
+            state === 'story' || state === 'storylore') {
           /* cards/rows carry the show; background keeps drifting */
           bird.angle = 0;
           return;
@@ -3861,6 +4318,13 @@
 
         if (state === 'playing') {
           hopT += dt;
+          if (power.t > 0) {
+            power.t -= dt;
+            if (power.t <= 0) clearPower();
+          }
+          if (invulnT > 0) invulnT -= dt;
+          replayTimer -= dt;
+          if (replayTimer <= 0) { replayTimer = 1 / 15; recordReplayFrame(); }
           updateGhost(dt);
           bird.x = lerp(bird.x, birdTargetX, Math.min(1, dt * 4.5));
           var prevVy = bird.vy;
@@ -3975,13 +4439,20 @@
                               color: '#ffd166', age: 0, maxLife: 1.1, size: 20 });
               }
               checkBossTrigger(prevScore, score);
+              if (storyRun && score >= storyRun.target) {
+                /* stage target reached: bank progress, lore page
+                   between stages takes over (classic story flow) */
+                storyStageCleared();
+                state = 'storylore';
+                bgmUpdate();
+              }
               if (wasBoss && bossActive) {
                 bossGapsLeft -= 1;
                 if (bossGapsLeft <= 0) winBoss();
                 else {
                   popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.95,
-                                text: 'VIRUS: ' + bossGapsLeft + ' celah lagi',
-                                color: '#ff9d8a', age: 0, maxLife: 0.9, size: 16 });
+                                text: bossDef().name + ': ' + bossGapsLeft + ' celah lagi',
+                                color: bossDef().color, age: 0, maxLife: 0.9, size: 16 });
                 }
               }
               checkAchievements();
@@ -3994,11 +4465,14 @@
           for (i = collectibles.length - 1; i >= 0; i--) {
             var col = collectibles[i];
             col.x -= speed * dt;
-            if (selectedChar.id === 'iwak-tempe' && skinEquipped(selectedChar) && !col.taken) {
-              /* Iwak Tempe Emas utility: small magnet radius */
+            var magnetOn = (selectedChar.id === 'iwak-tempe' &&
+                            skinEquipped(selectedChar)) ||
+                           (power.kind === 'magnet' && power.t > 0);
+            if (magnetOn && !col.taken) {
+              /* Iwak Emas utility / Fuad AFTERBURNER: tempe magnet */
               var mdx = bird.x - col.x, mdy = bird.y - col.y;
               var mDist = Math.sqrt(mdx * mdx + mdy * mdy);
-              var magnetR = hitR * 3.4;
+              var magnetR = hitR * (power.kind === 'magnet' ? 5.2 : 3.4);
               if (mDist > 1 && mDist < magnetR) {
                 var pull = (1 - mDist / magnetR) * 340 * dt;
                 col.x += mdx / mDist * pull;
@@ -4015,6 +4489,15 @@
               var colValue = col.value || 1;
               var kliwonDouble = kliwonWorld();
               if (kliwonDouble) colValue *= 2; /* Jumat Kliwon: dobel */
+              /* COMBO TEMPE: consecutive pickups; every 5th pays double */
+              combo += 1;
+              if (combo > comboBest) comboBest = combo;
+              var comboDouble = combo % 5 === 0;
+              if (comboDouble) colValue *= 2;
+              if (combo === 2) {
+                showHint('combo', 'combo tempe: ambil beruntun, ke-5 bayar dobel!');
+              }
+              if (col.golden) activatePower();
               runCollected += 1;
               dailyProgress('tempe', 1, 'add');
               earnTempe(colValue); /* wallet + lifetime; unlocks key off lifetime */
@@ -4034,31 +4517,44 @@
               burst(col.x, col.y, 14, col.golden ? '#ffd166' : selectedChar.accent, 130, 0.55);
               burst(col.x, col.y, 6, '#ffffff', 80, 0.4);
               popups.push({ x: col.x, y: col.y - col.r - 8,
-                            text: kliwonDouble
+                            text: comboDouble
+                              ? 'COMBO x' + combo + ' DOBEL +' + colValue + '!'
+                              : kliwonDouble
                               ? '+' + colValue + ' TEMPE KLIWON!'
-                              : (col.golden ? '+5 TEMPE EMAS!' : '+1'),
-                            color: kliwonDouble ? '#ff9d8a'
+                              : (col.golden ? '+' + colValue + ' TEMPE EMAS!'
+                                            : '+' + colValue),
+                            color: comboDouble ? '#ffd166'
+                              : kliwonDouble ? '#ff9d8a'
                               : (col.golden ? '#ffd166' : selectedChar.accent),
-                            age: 0, maxLife: col.golden || kliwonDouble ? 1.1 : 0.8,
-                            size: col.golden || kliwonDouble ? 20 : 17 });
+                            age: 0, maxLife: col.golden || kliwonDouble || comboDouble ? 1.1 : 0.8,
+                            size: col.golden || kliwonDouble || comboDouble ? 20 : 17 });
               collectibles.splice(i, 1);
               continue;
             }
-            if (col.x < -60) collectibles.splice(i, 1);
+            if (col.x < -60) {
+              if (!col.taken) breakCombo('miss'); /* tempe lewat = combo putus */
+              collectibles.splice(i, 1);
+            }
           }
           var last = obstacles[obstacles.length - 1];
           if (!last || last.x < W - spacing) {
             spawnObstacle(last ? last.x + spacing : W + 170);
           }
 
-          /* collisions */
-          if (bird.y - hitR <= 0 || bird.y + hitR >= playH) { die(); return; }
-          for (i = 0; i < obstacles.length; i++) {
-            var o = obstacles[i];
-            var inset = 5;
-            if (circleRect(bird.x, bird.y, hitR, o.x + inset, -40, o.w - inset * 2, o.gapTop + 40 - inset) ||
-                circleRect(bird.x, bird.y, hitR, o.x + inset, o.gapBottom + inset, o.w - inset * 2, playH - o.gapBottom + 40)) {
-              die(); return;
+          /* collisions (a shield power-up eats exactly one hit) */
+          if (invulnT <= 0 &&
+              (bird.y - hitR <= 0 || bird.y + hitR >= playH)) {
+            if (!shieldSave(null)) { die(); return; }
+          }
+          if (invulnT <= 0) {
+            for (i = 0; i < obstacles.length; i++) {
+              var o = obstacles[i];
+              var inset = 5;
+              if (circleRect(bird.x, bird.y, hitR, o.x + inset, -40, o.w - inset * 2, o.gapTop + 40 - inset) ||
+                  circleRect(bird.x, bird.y, hitR, o.x + inset, o.gapBottom + inset, o.w - inset * 2, playH - o.gapBottom + 40)) {
+                if (!shieldSave(o)) { die(); return; }
+                break;
+              }
             }
           }
           return;
@@ -6884,6 +7380,9 @@
           sx *= puff; sy *= puff;
         }
 
+        /* invulnerability blink after a shield save */
+        if (state === 'playing' && invulnT > 0 &&
+            Math.floor(time * 14) % 2 === 0) ctx.globalAlpha = 0.45;
         /* soft glow so the character pops on the dark desktop */
         var glowR = Math.max(dw, dh) * 0.95 * birdScale;
         var glow = ctx.createRadialGradient(bird.x, bird.y, 4, bird.x, bird.y, glowR);
@@ -6954,6 +7453,7 @@
               : 0.22;
           var flare = 0.82 + tapBoost * 0.85 +
                       clamp(-bird.vy / Math.max(1, -flapV), 0, 1) * 0.30;
+          if (power.kind === 'magnet' && power.t > 0) flare *= 1.55;
           for (var fi = -1; fi <= 1; fi += 2) {
             var fx = bird.x - dw * birdScale * 0.43;
             var fy = bird.y + dh * birdScale * (0.10 + fi * 0.065);
@@ -7005,6 +7505,46 @@
           ctx.fillStyle = coreG;
           ctx.beginPath(); ctx.arc(coreX, coreY, coreR, 0, Math.PI * 2); ctx.fill();
         }
+      }
+
+      /* power-up aura: shield ring / fog veil / overclock ticks */
+      function drawPowerAura() {
+        if (state !== 'playing' || !power.kind || power.t <= 0) return;
+        var r = Math.max(charDrawW(), charDrawH()) * birdScale * 0.72;
+        ctx.save();
+        ctx.translate(bird.x, bird.y);
+        if (power.shield) {
+          ctx.strokeStyle = power.color;
+          ctx.globalAlpha = 0.55 + 0.3 * Math.sin(time * 5);
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([10, 7]);
+          ctx.lineDashOffset = -time * 36;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 0.10;
+          ctx.fillStyle = power.color;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        } else if (power.kind === 'slow') {
+          ctx.strokeStyle = power.color;
+          ctx.globalAlpha = 0.7;
+          ctx.lineWidth = 2.2;
+          for (var ti = 0; ti < 8; ti++) {
+            var a = time * 1.6 + ti * Math.PI / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92);
+            ctx.lineTo(Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08);
+            ctx.stroke();
+          }
+        } else if (power.kind === 'hop') {
+          ctx.strokeStyle = power.color;
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, r * 0.55, r * 0.8, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
       }
 
       function drawFxTrail() {
@@ -8760,6 +9300,73 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(243,227,194,0.95)';
         ctx.fillText(String(wallet), 41, 26);
+
+        /* COMBO TEMPE pill, under the wallet: xN + pips to the double */
+        if (state === 'playing' && combo >= 2) {
+          var cText = 'COMBO x' + combo;
+          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          var cW = ctx.measureText(cText).width + 30;
+          ctx.fillStyle = 'rgba(20,16,6,0.72)';
+          rr(8, 48, cW, 28, 14); ctx.fill();
+          ctx.strokeStyle = combo % 5 === 4 ? '#ffd166'
+            : 'rgba(255,209,102,0.55)';
+          ctx.lineWidth = 1.4;
+          rr(8, 48, cW, 28, 14); ctx.stroke();
+          ctx.fillStyle = '#ffd166';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(cText, 18, 63);
+          for (var cp = 0; cp < 5; cp++) {
+            ctx.fillStyle = cp < combo % 5 || combo % 5 === 0 && cp < 5
+              ? '#ffd166' : 'rgba(255,209,102,0.25)';
+            ctx.beginPath();
+            ctx.arc(18 + cp * 9, 71, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        /* POWER-UP pill, top-left under combo slot: name + seconds + bar */
+        if (state === 'playing' && power.kind && power.t > 0) {
+          var pY = combo >= 2 ? 82 : 48;
+          var pText = power.name + ' ' + Math.ceil(power.t) + 's';
+          ctx.font = '700 12px "IBM Plex Mono", monospace';
+          var pW = Math.max(118, ctx.measureText(pText).width + 34);
+          ctx.fillStyle = 'rgba(8,18,36,0.74)';
+          rr(8, pY, pW, 30, 15); ctx.fill();
+          ctx.strokeStyle = power.color;
+          ctx.lineWidth = 1.5;
+          rr(8, pY, pW, 30, 15); ctx.stroke();
+          /* shield dot / kind glyph */
+          ctx.fillStyle = power.color;
+          ctx.beginPath();
+          ctx.arc(22, pY + 13, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(8,18,36,0.9)';
+          ctx.beginPath();
+          ctx.arc(22, pY + 13, 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(pText, 33, pY + 12);
+          ctx.fillStyle = 'rgba(255,255,255,0.18)';
+          rr(14, pY + 23, pW - 28, 3.5, 2); ctx.fill();
+          ctx.fillStyle = power.color;
+          rr(14, pY + 23, (pW - 28) * clamp(power.t / power.dur, 0, 1),
+             3.5, 2); ctx.fill();
+        }
+        /* story target chip, under the score widget */
+        if (state === 'playing' && storyRun) {
+          var sText = 'CERITA STAGE ' + (storyRun.stage + 1) + ' · target ' +
+                      storyRun.target;
+          ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+          var sW = ctx.measureText(sText).width + 28;
+          var sX = (W - sW) / 2, sY = wy + wh + 8;
+          if (ghostOn && ghostData) sY += 34; /* clear of the ghost HUD */
+          ctx.fillStyle = 'rgba(20,16,6,0.72)';
+          rr(sX, sY, sW, 24, 12); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,209,102,0.7)';
+          ctx.lineWidth = 1.3;
+          rr(sX, sY, sW, 24, 12); ctx.stroke();
+          ctx.fillStyle = '#ffe9b8';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(sText, W / 2, sY + 13);
+        }
       }
 
       /* shared menu button: primary = selected character's accent */
@@ -8805,17 +9412,470 @@
         ctx.restore();
       }
 
+      /* LOGO (Kathleen direction, no AI logo): pixel wordmark drawn
+         on canvas — AMBALAMUSE in hand-drawn pixel glyphs, first A
+         replaced by a tempe goreng glyph — plus the laughing face
+         in a teal rounded box as the small logo / splash icon.
+         Vector-crisp at every size. */
+      function drawTempeGlyph(cx, cy, size) {
+        var w = size * 0.94, h = size * 0.80;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = '#8a5a14';
+        rr(-w / 2, -h / 2 + 3, w, h, size * 0.16); ctx.fill();
+        ctx.fillStyle = '#e8b45a';
+        rr(-w / 2, -h / 2, w, h, size * 0.16); ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        rr(-w / 2, -h / 2, w, h * 0.42, size * 0.16); ctx.fill();
+        ctx.strokeStyle = 'rgba(90,52,10,0.9)';
+        ctx.lineWidth = Math.max(2, size * 0.07);
+        rr(-w / 2, -h / 2, w, h, size * 0.16); ctx.stroke();
+        ctx.fillStyle = 'rgba(120,72,20,0.95)';
+        var dots = [[-0.28, -0.12], [0.02, 0.16], [0.30, -0.16],
+                    [-0.05, -0.28], [0.24, 0.22], [-0.32, 0.24]];
+        for (var i = 0; i < dots.length; i++) {
+          ctx.beginPath();
+          ctx.arc(dots[i][0] * size, dots[i][1] * size,
+                  size * 0.075, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      /* hand-drawn 5x7 pixel glyphs: sharp at any size, no font
+         dependency. First A is the tempe glyph, not a letter. */
+      var PIXEL_GLYPHS = {
+        A: ['01110','10001','10001','11111','10001','10001','10001'],
+        M: ['10001','11011','10101','10101','10001','10001','10001'],
+        B: ['11110','10001','10001','11110','10001','10001','11110'],
+        L: ['10000','10000','10000','10000','10000','10000','11111'],
+        U: ['10001','10001','10001','10001','10001','10001','01110'],
+        S: ['01111','10000','10000','01110','00001','00001','11110'],
+        E: ['11111','10000','10000','11110','10000','10000','11111']
+      };
+      function drawWordmark(cx, cy, size) {
+        var word = 'AMBALAMUSE';
+        /* 10 glyphs x (5px + 1px gap) - 1 = 59 units wide, 7 tall */
+        var unit = Math.min(size / 7, (W - 20) / 59);
+        var totalW = unit * 59, totalH = unit * 7;
+        var x0 = cx - totalW / 2, y0 = cy - totalH / 2;
+        function drawLetters(dx, dy, color) {
+          ctx.fillStyle = color;
+          for (var li = 1; li < word.length; li++) {
+            var glyph = PIXEL_GLYPHS[word[li]];
+            var gx = x0 + li * unit * 6 + dx;
+            for (var r = 0; r < 7; r++) {
+              for (var c = 0; c < 5; c++) {
+                if (glyph[r][c] === '1') {
+                  ctx.fillRect(gx + c * unit, y0 + r * unit + dy,
+                               unit + 0.5, unit + 0.5);
+                }
+              }
+            }
+          }
+        }
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        drawLetters(unit * 0.45, unit * 0.45, TEAL);
+        ctx.globalAlpha = 1;
+        drawLetters(0, 0, CREAM);
+        ctx.restore();
+        drawTempeGlyph(x0 + unit * 2.5, cy, totalH * 1.02);
+        return totalH;
+      }
+      function drawFaceLogo(x, y, size) {
+        ctx.save();
+        var grad = ctx.createLinearGradient(x, y, x + size, y + size);
+        grad.addColorStop(0, '#14b8a6');
+        grad.addColorStop(1, '#0f766e');
+        ctx.fillStyle = grad;
+        rr(x, y, size, size, size * 0.24); ctx.fill();
+        ctx.save();
+        rr(x, y, size, size, size * 0.24); ctx.clip();
+        var img = CHARACTERS[0].img;
+        if (CHARACTERS[0].ready && img.naturalWidth) {
+          /* crop straight to the laughing face + hood */
+          var nw = img.naturalWidth, nh = img.naturalHeight;
+          ctx.drawImage(img, nw * 0.295, nh * 0.015, nw * 0.52, nw * 0.52,
+                        x + size * 0.04, y + size * 0.03,
+                        size * 0.92, size * 0.92);
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(243,227,194,0.85)';
+        ctx.lineWidth = Math.max(1.6, size * 0.045);
+        rr(x, y, size, size, size * 0.24); ctx.stroke();
+        ctx.restore();
+      }
+      /* menu lockup: face icon + pixel wordmark, centered as one */
+      function drawLogoLockup(cx, cy, size) {
+        var iconS = size * 0.98;
+        /* wordmark is 59/7 x its height wide */
+        var wordH = Math.min(size, (W - 36 - iconS - 10) * 7 / 59);
+        var wordW = wordH * 59 / 7;
+        var totalW = iconS + 10 + wordW;
+        var x0 = cx - totalW / 2;
+        drawFaceLogo(x0, cy - iconS / 2, iconS);
+        drawWordmark(x0 + iconS + 10 + wordW / 2, cy, wordH);
+      }
+
+      /* OPENING animation (Kathleen): 6s short story, real sprites.
+         1) dark VM desktop, cursor clicks AMBALAMUSE.exe
+         2) window opens, Ambalamuse jumps out, belt snagged
+         3) he falls, tempe flies, Ambacong/Iwak/Fuad peek in
+         4) logo drops, all eight pose, the quote lands
+         5) fade to menu. Tap anywhere skips (see press()). */
+      function drawIntro() {
+        var t = introT;
+        var landscape = W > playH * 1.15;
+        var cx = W / 2, cy = playH * 0.47;
+        function cl01(v) { return clamp(v, 0, 1); }
+        function easeOut(v) { v = cl01(v); return 1 - Math.pow(1 - v, 3); }
+        function easeIn(v) { v = cl01(v); return v * v; }
+        function bounceOut(v) {
+          v = cl01(v);
+          if (v < 1 / 2.75) return 7.5625 * v * v;
+          if (v < 2 / 2.75) { v -= 1.5 / 2.75; return 7.5625 * v * v + 0.75; }
+          if (v < 2.5 / 2.75) { v -= 2.25 / 2.75; return 7.5625 * v * v + 0.9375; }
+          v -= 2.625 / 2.75; return 7.5625 * v * v + 0.984375;
+        }
+        function spr(c, x, y, h, rot, alpha) {
+          if (!c || !c.ready) return;
+          var w = h * c.aspect;
+          ctx.save();
+          ctx.globalAlpha = alpha == null ? 1 : alpha;
+          ctx.translate(x, y);
+          if (rot) ctx.rotate(rot);
+          if (c.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(c.img, -w / 2, -h / 2, w, h);
+          ctx.imageSmoothingEnabled = true;
+          ctx.restore();
+        }
+        function charById(id) {
+          for (var i = 0; i < CHARACTERS.length; i++) {
+            if (CHARACTERS[i].id === id) return CHARACTERS[i];
+          }
+          return CHARACTERS[0];
+        }
+
+        /* --- dark VM desktop --- */
+        var bg = ctx.createLinearGradient(0, 0, W * 0.4, playH);
+        bg.addColorStop(0, '#060d1f');
+        bg.addColorStop(0.6, '#0a1a38');
+        bg.addColorStop(1, '#07272e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, playH);
+        ctx.fillStyle = 'rgba(148,197,255,0.05)';
+        for (var gx = 18; gx < W; gx += 34) {
+          for (var gy = 16; gy < playH; gy += 34) {
+            ctx.fillRect(gx, gy, 2, 2);
+          }
+        }
+        /* side desktop icons */
+        var sideIcons = ['tempe/', 'rongawi.vm', 'prompt.txt'];
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (var si = 0; si < sideIcons.length; si++) {
+          var six = 40, siy = 52 + si * 82;
+          ctx.fillStyle = 'rgba(18,38,70,0.85)';
+          rr(six - 21, siy - 21, 42, 42, 9); ctx.fill();
+          ctx.strokeStyle = 'rgba(148,197,255,0.35)';
+          ctx.lineWidth = 1.2;
+          rr(six - 21, siy - 21, 42, 42, 9); ctx.stroke();
+          ctx.fillStyle = si === 0 ? '#f5c86b' : '#8ab4ff';
+          ctx.beginPath();
+          ctx.arc(six, siy - 2, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(219,230,255,0.75)';
+          ctx.fillText(sideIcons[si], six, siy + 32);
+        }
+
+        /* --- beat 1: the AMBALAMUSE.exe icon + cursor click --- */
+        var iconS = clamp(Math.min(W, playH) * 0.25, 78, 126);
+        var iconCx = landscape ? cx - W * 0.21 : cx;
+        var iconCy = cy - 8;
+        var clicked = t >= 1.0;
+        var pressScale = (t >= 1.0 && t < 1.18) ? 0.93 : 1;
+        iconS = iconS * pressScale;
+        if (t < 1.5) {
+          ctx.save();
+          ctx.translate(iconCx, iconCy);
+          ctx.scale(pressScale, pressScale);
+          if (clicked) {
+            ctx.fillStyle = 'rgba(45,212,191,0.20)';
+            rr(-iconS * 0.62, -iconS * 0.62, iconS * 1.24, iconS * 1.24, 16);
+            ctx.fill();
+          }
+          ctx.restore();
+          /* splash icon: laughing face in the teal rounded box */
+          drawFaceLogo(iconCx - iconS / 2, iconCy - iconS / 2, iconS);
+          if (clicked) {
+            ctx.strokeStyle = TEAL;
+            ctx.lineWidth = 2.5;
+            rr(iconCx - iconS / 2, iconCy - iconS / 2, iconS, iconS, 16);
+            ctx.stroke();
+          }
+          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('AMBALAMUSE.exe', iconCx, iconCy + iconS / 2 + 20);
+          if (clicked && t < 1.45) {
+            var ringP = cl01((t - 1.0) / 0.45);
+            ctx.strokeStyle = 'rgba(103,232,249,' + (0.9 * (1 - ringP)) + ')';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(iconCx + iconS * 0.16, iconCy + iconS * 0.20,
+                    8 + ringP * 34, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          /* cursor glides in and clicks */
+          var curP = easeOut((t - 0.12) / 0.83);
+          var curX = lerp(iconCx + W * 0.30, iconCx + iconS * 0.16, curP);
+          var curY = lerp(iconCy + playH * 0.27, iconCy + iconS * 0.20, curP);
+          ctx.save();
+          ctx.translate(curX, curY);
+          if (t >= 1.0 && t < 1.18) ctx.scale(0.85, 0.85);
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(0, 26); ctx.lineTo(7, 20);
+          ctx.lineTo(11, 30); ctx.lineTo(15, 28); ctx.lineTo(11, 18);
+          ctx.lineTo(19, 18); ctx.closePath();
+          ctx.fillStyle = '#ffffff'; ctx.fill();
+          ctx.strokeStyle = 'rgba(6,9,20,0.9)';
+          ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
+          ctx.restore();
+        }
+
+        /* --- beat 2: window opens, he jumps out, belt snagged --- */
+        var winP = easeOut((t - 1.15) / 0.38);
+        var winW = lerp(iconS, Math.min(W * 0.76, 540), winP);
+        var winH = lerp(iconS, Math.min(playH * 0.60, 380), winP);
+        var winCx = lerp(iconCx, cx, winP);
+        var winCy = lerp(iconCy, cy, winP);
+        if (t >= 1.15 && t < 4.4) {
+          ctx.save();
+          ctx.globalAlpha = t > 3.8 ? clamp(1 - (t - 3.8) / 0.6, 0, 1) : 1;
+          ctx.shadowColor = 'rgba(0,0,0,0.6)';
+          ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+          ctx.fillStyle = '#0d1a33';
+          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.save();
+          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.clip();
+          ctx.fillStyle = '#1a2c50';
+          ctx.fillRect(winCx - winW / 2, winCy - winH / 2, winW, 30);
+          var bodyGrad = ctx.createLinearGradient(0, winCy - winH / 2,
+                                                  0, winCy + winH / 2);
+          bodyGrad.addColorStop(0, '#0b2748');
+          bodyGrad.addColorStop(1, '#06333a');
+          ctx.fillStyle = bodyGrad;
+          ctx.fillRect(winCx - winW / 2, winCy - winH / 2 + 30,
+                       winW, winH - 30);
+          ctx.font = '600 12px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = 'rgba(103,232,249,0.55)';
+          var codeLines = ['> boot ambalamuse.exe', '> prompt: yang bener!',
+                           '> tempe: beterbangan', '> gas...'];
+          for (var li = 0; li < codeLines.length; li++) {
+            ctx.fillText(codeLines[li], winCx - winW / 2 + 18,
+                         winCy - winH / 2 + 58 + li * 22);
+          }
+          ctx.restore();
+          var dotC = ['#ff6b5e', '#f5c86b', '#3ddc84'];
+          for (var d = 0; d < 3; d++) {
+            ctx.fillStyle = dotC[d];
+            ctx.beginPath();
+            ctx.arc(winCx - winW / 2 + 18 + d * 17, winCy - winH / 2 + 15,
+                    5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = 'rgba(232,242,255,0.95)';
+          ctx.fillText('AMBALAMUSE.exe', winCx - winW / 2 + 70,
+                       winCy - winH / 2 + 16);
+          ctx.strokeStyle = 'rgba(45,212,191,0.65)';
+          ctx.lineWidth = 2;
+          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.stroke();
+          ctx.restore();
+        }
+
+        /* Ambalamuse: jump out (2) then fall (3) */
+        var heroH = clamp(playH * 0.34, 94, 170);
+        var heroX = cx, heroY = cy, heroRot = 0;
+        var jumpP = cl01((t - 1.4) / 1.05);
+        if (t >= 1.4 && t < 2.45) {
+          heroX = lerp(cx - winW * 0.16, cx + winW * 0.30, easeOut(jumpP));
+          heroY = cy + 6 - Math.sin(jumpP * Math.PI) * playH * 0.20 +
+                  jumpP * playH * 0.08;
+          heroRot = -Math.sin(jumpP * Math.PI) * 0.20;
+        } else if (t >= 2.45 && t < 4.3) {
+          var fallP = cl01((t - 2.45) / 1.35);
+          heroX = lerp(cx + winW * 0.30, cx, easeOut(fallP));
+          heroY = lerp(cy + playH * 0.08, playH - heroH * 0.58,
+                       easeIn(fallP));
+          if (fallP > 0.8) {
+            heroY -= Math.sin((fallP - 0.8) / 0.2 * Math.PI) * 20;
+          }
+          heroRot = Math.sin(fallP * Math.PI) * 0.14;
+        }
+        if (t >= 1.4 && t < 4.3) {
+          /* belt strap snagged on the window edge */
+          if (t < 3.1) {
+            ctx.save();
+            ctx.strokeStyle = '#8a5a2b';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(heroX - heroH * 0.18, heroY + heroH * 0.20);
+            ctx.quadraticCurveTo((heroX + cx + winW / 2) / 2,
+                                 heroY + heroH * 0.34,
+                                 cx + winW / 2 - 4, cy - winH * 0.10);
+            ctx.stroke();
+            ctx.restore();
+          }
+          spr(CHARACTERS[0], heroX, heroY, heroH, heroRot,
+              t > 3.9 ? clamp(1 - (t - 3.9) / 0.4, 0, 1) : 1);
+          /* the belt itself across his waist + gold buckle */
+          ctx.save();
+          ctx.translate(heroX, heroY);
+          ctx.rotate(heroRot);
+          ctx.globalAlpha = t > 3.9 ? clamp(1 - (t - 3.9) / 0.4, 0, 1) : 1;
+          ctx.fillStyle = '#6d4420';
+          ctx.fillRect(-heroH * 0.30, heroH * 0.15, heroH * 0.60, 11);
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(-9, heroH * 0.15 - 1, 18, 13);
+          ctx.fillStyle = '#6d4420';
+          ctx.fillRect(-5, heroH * 0.15 + 2, 10, 7);
+          ctx.restore();
+        }
+
+        /* --- beat 3: tempe flies, friends peek in --- */
+        if (t >= 2.45 && t < 4.4) {
+          var p3 = cl01((t - 2.45) / 1.35);
+          for (var ti2 = 0; ti2 < 14; ti2++) {
+            var ang = ti2 / 14 * Math.PI * 2 + hash1(ti2 * 7) * 0.5;
+            var dist = easeOut(p3) * (90 + hash1(ti2 * 13) * 190);
+            var tx2 = cx + Math.cos(ang) * dist;
+            var ty2 = cy + Math.sin(ang) * dist * 0.72 +
+                      easeIn(p3) * 60;
+            drawCollectibleIcon(ctx, tx2, ty2, 10 + hash1(ti2 * 3) * 7,
+                                ti2 * 1.3, ti2 % 4 === 0);
+          }
+          /* Ambacong hops in from the left */
+          var cong = charById('ambacong');
+          var congX = lerp(-34, 46, easeOut(p3 * 1.5));
+          var congY = playH - 86 - Math.abs(Math.sin(t * 5.2)) * 48;
+          spr(cong, congX, congY, clamp(playH * 0.30, 96, 160), 0, 1);
+          /* Iwak Tempe splashes at the right */
+          var iwak = charById('iwak-tempe');
+          var iwakX = lerp(W + 50, W - 62, easeOut(p3 * 1.5));
+          var iwakY = playH - 66 + Math.sin(t * 4.2) * 7;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(103,232,249,0.8)';
+          ctx.lineWidth = 2.4;
+          for (var sp2 = -2; sp2 <= 2; sp2++) {
+            ctx.beginPath();
+            ctx.arc(iwakX + sp2 * 18, playH - 26,
+                    12 + Math.abs(sp2) * 5, Math.PI * 1.08, Math.PI * 1.92);
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(165,243,252,0.9)';
+          for (var dr = 0; dr < 8; dr++) {
+            var da = hash1(dr * 17) * Math.PI;
+            ctx.beginPath();
+            ctx.arc(iwakX + Math.cos(da) * 44,
+                    playH - 30 - Math.sin(da) * (26 + hash1(dr * 5) * 30),
+                    2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          spr(iwak, iwakX, iwakY, clamp(playH * 0.16, 58, 86),
+              Math.sin(t * 3.4) * 0.10, 1);
+          /* King Fuad jetpacks across the top */
+          var fuad = charById('king-fuad');
+          var fuadX = lerp(-100, W + 100, easeIn(p3) * 0.4 + p3 * 0.6);
+          var fuadY = playH * 0.17 + Math.sin(t * 6) * 5;
+          ctx.save();
+          var flameLen = 54 + Math.sin(t * 34) * 12;
+          var fg = ctx.createLinearGradient(fuadX - 46, fuadY,
+                                            fuadX - 46 - flameLen, fuadY);
+          fg.addColorStop(0, 'rgba(255,244,214,0.95)');
+          fg.addColorStop(0.4, 'rgba(255,160,60,0.85)');
+          fg.addColorStop(1, 'rgba(255,80,40,0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.moveTo(fuadX - 44, fuadY - 9);
+          ctx.lineTo(fuadX - 46 - flameLen, fuadY);
+          ctx.lineTo(fuadX - 44, fuadY + 9);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+          spr(fuad, fuadX, fuadY, clamp(playH * 0.15, 52, 78), 0, 1);
+        }
+
+        /* --- beat 4: logo drops, everyone poses --- */
+        if (t >= 3.8) {
+          var p4 = cl01((t - 3.8) / 0.75);
+          ctx.fillStyle = 'rgba(4,8,18,' + (0.55 * easeOut(p4)) + ')';
+          ctx.fillRect(0, 0, W, playH);
+          var logoSize = clamp(W * 0.105, 34, 74);
+          var logoY = lerp(-60, playH * (landscape ? 0.25 : 0.22),
+                           bounceOut(p4));
+          logoSize = drawWordmark(cx, logoY, logoSize);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          var quoteA = cl01((t - 4.35) / 0.4);
+          if (quoteA > 0) {
+            ctx.globalAlpha = quoteA;
+            ctx.font = '600 ' + clamp(logoSize * 0.36, 14, 26) +
+                       'px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(219,230,255,0.95)';
+            ctx.fillText('"klo ngeprompt yang bener!"',
+                         cx, logoY + logoSize * 0.78);
+            ctx.globalAlpha = 1;
+          }
+          /* all eight pose: one row landscape, 4x2 portrait */
+          var poseA = cl01((t - 4.15) / 0.45);
+          if (poseA > 0) {
+            var cols = landscape ? 8 : 4;
+            var slot = W / cols;
+            for (var ci = 0; ci < CHARACTERS.length; ci++) {
+              var c = CHARACTERS[ci];
+              var col = ci % cols, row = Math.floor(ci / cols);
+              var baseY = landscape ? playH - 14
+                : playH * (row === 0 ? 0.66 : 0.97);
+              var ph = landscape ? clamp(playH * 0.36, 76, 110)
+                                 : clamp(playH * 0.20, 92, 132);
+              ph = Math.min(ph, slot * 1.18 / c.aspect);
+              var px2 = slot * col + slot / 2;
+              var py2 = baseY - ph / 2 + (1 - easeOut(poseA)) * 36 +
+                        Math.sin(t * 3 + ci * 1.4) * 3;
+              spr(c, px2, py2, ph, Math.sin(t * 2.2 + ci) * 0.03, poseA);
+            }
+          }
+        }
+
+        /* skip hint */
+        if (t > 0.35 && t < 5.3) {
+          ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+          var skipText = 'tap buat skip';
+          var skipW = ctx.measureText(skipText).width + 26;
+          ctx.fillStyle = 'rgba(8,18,36,0.72)';
+          rr(W - skipW - 12, 12, skipW, 27, 13); ctx.fill();
+          ctx.strokeStyle = 'rgba(148,197,255,0.5)';
+          ctx.lineWidth = 1.2;
+          rr(W - skipW - 12, 12, skipW, 27, 13); ctx.stroke();
+          ctx.fillStyle = 'rgba(219,230,255,0.92)';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(skipText, W - skipW / 2 - 12, 26);
+        }
+
+        /* --- beat 5: fade out to the menu --- */
+        if (t >= 5.3) {
+          ctx.fillStyle = 'rgba(5,7,15,' + cl01((t - 5.3) / 0.7) + ')';
+          ctx.fillRect(0, 0, W, playH);
+        }
+      }
+
       function drawTitle() {
         var geom = menuLayout();
         var cx = W / 2;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + geom.titleSize + 'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = selectedChar.accent;
-        ctx.globalAlpha = 0.9;
-        ctx.fillText('AMBALAMUSE', cx + 3, geom.titleY + 4);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = CREAM;
-        ctx.fillText('AMBALAMUSE', cx, geom.titleY);
+        drawLogoLockup(cx, geom.titleY, geom.titleSize);
 
         ctx.font = '600 ' + clamp(geom.titleSize * 0.34, 13, 24) + 'px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
@@ -8839,6 +9899,7 @@
                        tantangan: 'TANTANGAN' +
                          (claimable ? ' ●' + claimable : ' ' + dailyDoneCount() + '/3'),
                        pencapaian: 'PENCAPAIAN',
+                       cerita: 'CERITA RONGAWI',
                        ghost: ghostOn ? 'GHOST RACE' : 'GHOST: OFF ○',
                        cara: 'CARA MAIN', baru: 'APA YG BARU',
                        suara: muted ? 'SUARA: OFF ○' : 'SUARA: ON ●' };
@@ -9391,7 +10452,7 @@
           { head: 'LEWATI CELAHNYA',
             body: 'Terbang lewat celah di antara rintangan. Nabrak rintangan, langit-langit, atau lantai = kernel panic.' },
           { head: 'AMBIL TEMPE GORENG',
-            body: 'Tempe di celah itu mata uangnya: kumpulkan buat unlock Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, sampai Mas Amba Pendaki (600).' },
+            body: 'Tempe itu mata uangnya: kumpulkan buat unlock karakter sampai Mas Amba (600). Beruntun = combo, ke-5 dobel. Tempe emas = power-up dunia ini!' },
           { head: 'NYARIS! = BONUS',
             body: 'Lewat mepet banget di tepi celah tanpa nabrak ngasih +1 NYARIS. Berani mepet, skor naik lebih cepat.' }
         ];
@@ -9507,12 +10568,13 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
-          'DUNIA HIDUP: tiap world bereaksi — klik X error VM buat +1 tempe, CPU naik tiap tap, pop-up UPDATE',
-          'Iwak: riak air, ikan ngikutin bayangan, ikan lompat. Kuburan: kabut menebal, kunang-kunang kabur',
-          'Fuad: pasukan hormat + bendera kena angin jetpack. Ambatron: kabel berdenyut, packet loss',
-          'Mas Amba: burung kaget, tembus awan. HambaTuhan: lilin bergetar, debu emas beterbangan',
-          'Rintangan bergerak sesuai tema, celah tetap adil — jendela drag, jaring naik-turun, bambu melengkung',
-          'Ekspresi karakter: tegang, kaget NYARIS, senang ambil tempe, bangga tiap skor 10 + jatuh sesuai karakter'
+          'OPENING: animasi pembuka 6 detik — tap buat skip',
+          'POWER-UP: tempe emas = efek khas tiap dunia',
+          'COMBO TEMPE: ambil beruntun, ke-5 bayar dobel',
+          'BOSS PER WORLD tiap skor 50, hadiah +10 tempe',
+          'MUSIK ADAPTIF: drum skor 10, melodi 25, intens pas boss',
+          'CERITA RONGAWI: chapter 3 stage + lore + hadiah',
+          'REPLAY: putar ulang 5 detik terakhir di panel mati'
         ];
         var listTop = p.y + (page.landscape ? 66 : 84);
         var rowH = (page.next.y - 18 - listTop) / items.length;
@@ -9818,16 +10880,20 @@
           : lbSubmitState === 'sent' ? 'TERKIRIM ✓'
           : lbSubmitState === 'error' ? 'COBA LAGI' : 'KIRIM SKOR';
         var labels = { kirim: kirimLabel, bagikan: 'BAGIKAN',
-                       retry: 'COBA LAGI', menu: 'MENU' };
+                       retry: 'COBA LAGI', menu: 'MENU',
+                       replay: replay.playing ? 'STOP REPLAY'
+                                              : 'REPLAY 5 DETIK TERAKHIR' };
         for (var bi = 0; bi < geom.buttons.length; bi++) {
           var gb = geom.buttons[bi];
-          var dim = gb.id === 'kirim' &&
-            (score <= 0 || lbSubmitState === 'sending' || lbSubmitState === 'sent');
+          var dim = (gb.id === 'kirim' &&
+            (score <= 0 || lbSubmitState === 'sending' || lbSubmitState === 'sent')) ||
+            (gb.id === 'replay' && replayFrames.length < 8);
           if (dim) ctx.globalAlpha = ease * 0.5;
           drawMenuButton({ x: gb.x, y: gb.y + dy, w: gb.w, h: gb.h },
                          labels[gb.id], gb.id === 'retry');
           if (dim) ctx.globalAlpha = ease;
         }
+        drawReplayView(geom, dy);
         ctx.restore();
       }
 
@@ -9854,6 +10920,251 @@
         ctx.globalAlpha = 1;
       }
 
+
+      function drawStory() {
+        var page = storyLayout();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + page.titleSize + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = selectedChar.accent;
+        ctx.globalAlpha = 0.9;
+        ctx.fillText('CERITA RONGAWI', W / 2 + 2, page.titleY + 3);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = CREAM;
+        ctx.fillText('CERITA RONGAWI', W / 2, page.titleY);
+        for (var i = 0; i < page.cards.length; i++) {
+          var card = page.cards[i];
+          var c = CHARACTERS[card.charIndex];
+          var unlocked = isUnlocked(c);
+          var done = storyDoneCount(c);
+          var wiggle = 0;
+          if (!unlocked && card.charIndex - 2 === wiggleIdx) {
+            var wt = uiTime - wiggleStart;
+            if (wt < 0.45) wiggle = Math.sin(wt * 34) * 4 * (1 - wt / 0.45);
+          }
+          ctx.save();
+          ctx.translate(wiggle, 0);
+          ctx.fillStyle = unlocked ? 'rgba(13,26,50,0.92)'
+                                   : 'rgba(8,12,24,0.92)';
+          rr(card.x, card.y, card.w, card.h, 14); ctx.fill();
+          ctx.strokeStyle = unlocked ? hexA(c.accent, 0.75)
+                                     : 'rgba(120,140,180,0.35)';
+          ctx.lineWidth = 1.6;
+          rr(card.x, card.y, card.w, card.h, 14); ctx.stroke();
+          /* sprite or true silhouette, width-capped so wide
+             characters (Iwak, Fuad) never cover the text */
+          var sprH = Math.min(card.h - 52, 74, 54 / c.aspect);
+          var sprW = sprH * c.aspect;
+          var sprX = card.x + 8 + Math.max(0, (54 - sprW) / 2);
+          var sprY = card.y + 8 + Math.max(0, (card.h - 52 - sprH) / 2);
+          if (!unlocked && c.silhouette) {
+            ctx.drawImage(c.silhouette, sprX, sprY, sprW, sprH);
+          } else if (unlocked && c.ready) {
+            if (c.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(charSprite(c), sprX, sprY, sprW, sprH);
+            ctx.imageSmoothingEnabled = true;
+          } else {
+            drawSilhouette(Math.max(0, card.charIndex - 2) % 3,
+                           card.x + 36, card.centerY, 40);
+          }
+          var tx = card.x + 68;
+          var textW = card.w - 76;
+          function fitFont(text, base, weight, family) {
+            var size = base;
+            ctx.font = weight + ' ' + size + 'px ' + family;
+            var w = ctx.measureText(text).width;
+            if (w > textW) {
+              size = Math.max(7, size * textW / w);
+              ctx.font = weight + ' ' + size + 'px ' + family;
+            }
+          }
+          ctx.textAlign = 'left';
+          var nameText = unlocked ? c.name : '???';
+          fitFont(nameText, clamp(card.w * 0.085, 13, 17), '700',
+                  'Fredoka, system-ui, sans-serif');
+          ctx.fillStyle = unlocked ? '#ffffff' : 'rgba(190,205,255,0.65)';
+          ctx.fillText(nameText, tx, card.y + 20);
+          var titleText = unlocked ? storyDef(c).title
+                                   : 'terkunci · ' + c.unlock + ' tempe';
+          fitFont(titleText, 11, '600', '"IBM Plex Mono", monospace');
+          ctx.fillStyle = unlocked ? hexA(c.accent, 0.95)
+                                   : 'rgba(150,170,210,0.7)';
+          ctx.fillText(titleText, tx, card.y + 38);
+          if (unlocked) {
+            /* stage pips + next target / reward, full card width */
+            for (var pi = 0; pi < 3; pi++) {
+              ctx.fillStyle = pi < done ? '#ffd166'
+                : 'rgba(255,209,102,0.22)';
+              ctx.beginPath();
+              ctx.arc(card.x + 18 + pi * 20, card.y + card.h - 30, 6,
+                      0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = '700 9px "IBM Plex Mono", monospace';
+              ctx.fillStyle = pi < done ? '#2a1e04' : 'rgba(255,233,184,0.8)';
+              ctx.textAlign = 'center';
+              ctx.fillText(String(pi + 1), card.x + 18 + pi * 20,
+                           card.y + card.h - 29);
+              ctx.textAlign = 'left';
+            }
+            ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(219,230,255,0.9)';
+            ctx.fillText(done >= 3 ? 'TAMAT ✓ · stage 3 lagi'
+              : 'target ' + storyDef(c).stages[done].target +
+                ' · hadiah +' + storyDef(c).reward,
+              card.x + 12, card.y + card.h - 12);
+          } else {
+            ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(150,170,210,0.75)';
+            ctx.fillText('unlock dulu buat baca', card.x + 12,
+                         card.y + card.h - 28);
+            ctx.fillText('ceritanya', card.x + 12, card.y + card.h - 12);
+          }
+          ctx.restore();
+        }
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+
+      function drawStoryLore() {
+        var page = storyLoreLayout();
+        var p = page.panel;
+        ctx.fillStyle = 'rgba(4,8,18,0.62)';
+        ctx.fillRect(0, 0, W, playH);
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(13,26,50,0.97)';
+        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,209,102,0.55)';
+        ctx.lineWidth = 1.6;
+        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        if (!storyLore) return;
+        var c = null;
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          if (CHARACTERS[i].id === storyLore.charId) c = CHARACTERS[i];
+        }
+        if (!c) return;
+        var def = storyDef(c);
+        var stage = storyLore.stage;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + clamp(p.w * 0.055, 19, 26) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = CREAM;
+        ctx.fillText(def.title, W / 2, p.y + 32);
+        ctx.font = '600 12px "IBM Plex Mono", monospace';
+        ctx.fillStyle = hexA(c.accent, 0.95);
+        ctx.fillText(c.name + ' · STAGE ' + (stage + 1) + '/3' +
+                     (storyLore.done ? ' · LULUS ✓' : ''),
+                     W / 2, p.y + 56);
+        /* sprite */
+        var sprH = page.landscape ? 74 : 104;
+        var sprW = sprH * c.aspect;
+        if (c.ready) {
+          if (c.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(charSprite(c), W / 2 - sprW / 2,
+                        p.y + 68, sprW, sprH);
+          ctx.imageSmoothingEnabled = true;
+        }
+        var loreText = storyLore.done && stage >= 2
+          ? def.stages[2].lore + ' Chapter tamat — Rongawi berterima kasih.'
+          : def.stages[storyLore.done ? Math.min(stage + 1, 2) : stage].lore;
+        ctx.font = '500 ' + clamp(p.w * 0.036, 13.5, 16) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(232,242,255,0.95)';
+        var lines = wrapText(loreText, p.w - 56);
+        var ly = p.y + 78 + sprH + 16;
+        for (var li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], W / 2, ly + li * 21);
+        }
+        ctx.font = '700 13px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#ffd166';
+        var info = storyLore.done
+          ? (storyLore.reward ? 'hadiah chapter +' + storyLore.reward + ' tempe ✓'
+             : stage < 2 ? 'stage berikutnya target ' +
+                           def.stages[stage + 1].target
+                         : 'chapter tamat ✓')
+          : 'target skor ' + def.stages[stage].target;
+        ctx.fillText(info, W / 2, page.main.y - 20);
+        drawMenuButton(page.main,
+                       storyLore.done ? (stage < 2 ? 'STAGE BERIKUTNYA'
+                                                   : 'SELESAI')
+                                      : 'MULAI STAGE', true);
+        drawMenuButton(page.back, 'CERITA', false);
+      }
+
+      /* replay view: recorded last ~5s inside the death panel */
+      function drawReplayView(geom, dy) {
+        if (!replay.playing || !replay.frame) return;
+        var rb = null;
+        for (var i = 0; i < geom.buttons.length; i++) {
+          if (geom.buttons[i].id === 'replay') rb = geom.buttons[i];
+        }
+        var bx = geom.px + 14, by = geom.py + dy + geom.headH + 8;
+        var bw = geom.pw - 28;
+        var bh = (rb ? rb.y + dy : geom.py + dy + geom.ph - 60) - by - 8;
+        if (bh < 60) return;
+        var f = replay.frame;
+        ctx.save();
+        rr(bx, by, bw, bh, 14); ctx.clip();
+        var grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+        grad.addColorStop(0, '#0a1730');
+        grad.addColorStop(1, '#0d2b3a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(bx, by, bw, bh);
+        /* obstacles from the recording */
+        for (i = 0; i < f.obs.length; i++) {
+          var o = f.obs[i];
+          var ox = bx + o[0] * bw;
+          var ow = Math.max(10, bubbleW / Math.max(1, W) * bw);
+          ctx.fillStyle = 'rgba(13,26,50,0.92)';
+          ctx.fillRect(ox, by, ow, o[1] * bh);
+          ctx.fillRect(ox, by + o[2] * bh, ow, bh - o[2] * bh);
+          ctx.strokeStyle = o[3] ? bossDef().color
+                                 : hexA(selectedChar.accent, 0.85);
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ox + 1, by - 2, ow - 2, o[1] * bh + 2);
+          ctx.strokeRect(ox + 1, by + o[2] * bh, ow - 2,
+                         bh - o[2] * bh + 2);
+          ctx.fillStyle = o[3] ? bossDef().color : selectedChar.accent;
+          ctx.fillRect(ox, by + o[1] * bh - 4, ow, 4);
+          ctx.fillRect(ox, by + o[2] * bh, ow, 4);
+        }
+        for (i = 0; i < f.cols.length; i++) {
+          drawCollectibleIcon(ctx, bx + f.cols[i][0] * bw,
+                              by + f.cols[i][1] * bh, 8, i,
+                              !!f.cols[i][2]);
+        }
+        /* the bird, exactly where it was */
+        var scale = bh / Math.max(1, playH);
+        var dh = charDrawH() * scale, dw = charDrawW() * scale;
+        ctx.save();
+        ctx.translate(bx + (birdTargetX / Math.max(1, W)) * bw,
+                      by + f.y * bh);
+        ctx.rotate(f.angle || 0);
+        if (selectedChar.ready) {
+          if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(charSprite(selectedChar), -dw / 2, -dh / 2, dw, dh);
+          ctx.imageSmoothingEnabled = true;
+        }
+        ctx.restore();
+        /* label + progress */
+        ctx.fillStyle = 'rgba(4,8,18,0.72)';
+        rr(bx + 10, by + 10, 196, 28, 14); ctx.fill();
+        ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillText('REPLAY · SKOR ' + f.score, bx + 24, by + 25);
+        var t0 = replayFrames.length ? replayFrames[0].t : 0;
+        var frac = clamp((replay.t - t0) /
+                         Math.max(0.01, replay.dur - t0), 0, 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        rr(bx + 12, by + bh - 16, bw - 24, 5, 3); ctx.fill();
+        ctx.fillStyle = '#67e8f9';
+        rr(bx + 12, by + bh - 16, (bw - 24) * frac, 5, 3); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(103,232,249,0.6)';
+        ctx.lineWidth = 1.6;
+        rr(bx, by, bw, bh, 14); ctx.stroke();
+      }
 
       function drawGhost() {
         if (!ghostOn || !ghostData || state !== 'playing' && state !== 'paused') return;
@@ -10018,8 +11329,10 @@
       }
       function drawBossOverlay(ob) {
         if (!ob.boss) return;
+        var def = bossDef();
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,0,128,0.75)';
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = def.color;
         ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 5]);
         ctx.strokeRect(ob.x + 1, -6, ob.w - 2, ob.gapTop + 6);
@@ -10027,8 +11340,32 @@
         ctx.setLineDash([]);
         ctx.font = '700 10px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(255,120,190,0.95)';
-        if (ob.gapTop > 30) ctx.fillText('VIRUS', ob.x + ob.w / 2, ob.gapTop - 14);
+        ctx.fillStyle = def.color;
+        if (ob.gapTop > 30) ctx.fillText(def.tag, ob.x + ob.w / 2, ob.gapTop - 14);
+        ctx.restore();
+      }
+      /* boss presence: themed vignette + emblem while the boss runs */
+      function drawBossPresence() {
+        if (!bossActive || state !== 'playing') return;
+        var def = bossDef();
+        ctx.save();
+        var vg = ctx.createRadialGradient(W / 2, playH / 2, playH * 0.32,
+                                          W / 2, playH / 2, playH * 0.85);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, hexA(def.color, 0.20 + 0.06 * Math.sin(time * 4)));
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, W, playH);
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var text = def.name + ' · ' + bossGapsLeft + ' celah lagi';
+        var tw = ctx.measureText(text).width + 30;
+        ctx.fillStyle = 'rgba(10,8,18,0.78)';
+        rr((W - tw) / 2, playH - 40, tw, 27, 13); ctx.fill();
+        ctx.strokeStyle = def.color;
+        ctx.lineWidth = 1.5;
+        rr((W - tw) / 2, playH - 40, tw, 27, 13); ctx.stroke();
+        ctx.fillStyle = def.color;
+        ctx.fillText(text, W / 2, playH - 26);
         ctx.restore();
       }
 
@@ -10050,6 +11387,9 @@
         }
 
         var i;
+        /* Ambalanak KABUT PENYAMARAN: obstacles go translucent */
+        var fogOn = state === 'playing' && power.kind === 'fog' && power.t > 0;
+        if (fogOn) ctx.globalAlpha = 0.42;
         for (i = 0; i < obstacles.length; i++) {
           drawObstacle(obstacles[i], true);
           drawObstacle(obstacles[i], false);
@@ -10057,6 +11397,7 @@
           drawMovingDressing(obstacles[i], false);
           drawBossOverlay(obstacles[i]);
         }
+        if (fogOn) ctx.globalAlpha = 1;
         drawForegroundParallax();
         for (i = 0; i < collectibles.length; i++) {
           var col = collectibles[i];
@@ -10087,7 +11428,10 @@
         drawGhost();
         if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
-            state !== 'achievements' && state !== 'ghostshare') drawBird();
+            state !== 'achievements' && state !== 'ghostshare' &&
+            state !== 'story' && state !== 'storylore' &&
+            state !== 'intro') drawBird();
+        drawPowerAura();
         drawExpression();
         drawReactiveFront();
 
@@ -10116,7 +11460,8 @@
         ctx.globalAlpha = 1;
         ctx.restore();
 
-        if (state === 'title') drawTitle();
+        if (state === 'intro') drawIntro();
+        else if (state === 'title') drawTitle();
         else if (state === 'characters') drawCharacters();
         else if (state === 'leaderboard') drawLeaderboard();
         else if (state === 'daily') drawDaily();
@@ -10124,7 +11469,9 @@
         else if (state === 'changelog') drawChangelog();
         else if (state === 'achievements') drawAchievements();
         else if (state === 'ghostshare') drawGhostShare();
-        else if (state === 'playing') { drawScore(); drawGhostHud(); drawHintBanner(); }
+        else if (state === 'story') drawStory();
+        else if (state === 'storylore') drawStoryLore();
+        else if (state === 'playing') { drawBossPresence(); drawScore(); drawGhostHud(); drawHintBanner(); }
         else if (state === 'paused') { drawScore(); drawPause(); }
         else drawGameOver();
         if (state === 'playing') drawBanner();
@@ -10150,7 +11497,10 @@
         if (!lastTs) lastTs = ts;
         var dt = Math.min((ts - lastTs) / 1000, 0.1);
         lastTs = ts;
-        accumulator += dt;
+        /* Ambatron OVERCLOCK: the world slows, taps stay responsive */
+        var timeScale = (state === 'playing' && power.kind === 'slow' &&
+                         power.t > 0) ? 0.62 : 1;
+        accumulator += dt * timeScale;
         var guard = 0;
         while (accumulator >= STEP && guard < 16) {
           update(STEP);
@@ -10328,9 +11678,11 @@
       layout();
       reset(true);
       checkAchievements(!achStored); /* veteran progress seeds silently */
-      /* first run teaches, an update announces — once each */
-      if (!tutorialSeen) { tutorialStep = 0; state = 'tutorial'; }
-      else if (pendingChangelog) state = 'changelog';
+      /* opening first (every open, tap to skip); then first-run
+         tutorial / changelog-once / menu, via finishIntro() */
+      if (!tutorialSeen) tutorialStep = 0;
+      introT = 0;
+      state = 'intro';
       requestAnimationFrame(frame);
 
       /* small handle for automated play-testing */
@@ -10425,7 +11777,39 @@
                        m[id] = ghosts[id].score; return m;
                      }, {}) },
             boss: { active: bossActive, gapsLeft: bossGapsLeft,
-                    banner: banner ? banner.title : null },
+                    name: bossDef().name, tag: bossDef().tag,
+                    banner: banner ? banner.title : null,
+                    bannerSub: banner ? banner.sub : null },
+            power: { kind: power.kind, name: power.name, t: power.t,
+                     dur: power.dur, shield: power.shield,
+                     defName: powerDef().name, defKind: powerDef().kind,
+                     invulnT: invulnT },
+            combo: { n: combo, best: comboBest },
+            music: { layers: bgmLayers(), muted: muted },
+            story: { progress: storyProgress,
+                     run: storyRun ? { charId: storyRun.charId,
+                                       stage: storyRun.stage,
+                                       target: storyRun.target } : null,
+                     lore: storyLore ? { charId: storyLore.charId,
+                                         stage: storyLore.stage,
+                                         done: storyLore.done,
+                                         reward: storyLore.reward } : null,
+                     cards: storyLayout().cards.map(function (card) {
+                       var r = toScreen(card);
+                       r.charId = card.id;
+                       r.done = storyDoneCount(CHARACTERS[card.charIndex]);
+                       r.unlocked = isUnlocked(CHARACTERS[card.charIndex]);
+                       return r;
+                     }),
+                     back: toScreen(storyLayout().back),
+                     loreButtons: { main: toScreen(storyLoreLayout().main),
+                                    back: toScreen(storyLoreLayout().back) } },
+            intro: { t: introT, dur: INTRO_DUR,
+                     beat: introT < 1.2 ? 1 : introT < 2.45 ? 2
+                           : introT < 3.8 ? 3 : introT < 5.3 ? 4 : 5 },
+            replay: { frames: replayFrames.length, playing: replay.playing,
+                      t: replay.t, dur: replay.dur,
+                      frameScore: replay.frame ? replay.frame.score : null },
             skins: { owned: Object.keys(ownedSkins), equipped: equippedSkins,
                      selectedSkin: skinFor(selectedChar) ? skinFor(selectedChar).id : null,
                      selectedEquipped: skinEquipped(selectedChar),
@@ -10576,6 +11960,20 @@
         debugTriggerUpdate: function () { spawnUpdatePopup(); },
         debugTriggerPacket: function () { packetT = 0.6; reactiveSeen.packetLoss = true; },
         debugSetExpression: function (kind) { setExpression(kind, 1.2); },
+        debugSetIntro: function (t) { state = 'intro'; introT = t; },
+        debugFinishIntro: function () { finishIntro(); },
+        debugActivatePower: function () { activatePower(); return power.kind; },
+        debugSetCombo: function (n) { combo = n; },
+        debugStartBoss: function () { startBoss(); return bossDef().name; },
+        debugStoryStage: function (charId, stage) {
+          for (var i = 0; i < CHARACTERS.length; i++) {
+            if (CHARACTERS[i].id === charId) {
+              return startStoryStage(CHARACTERS[i], stage);
+            }
+          }
+          return false;
+        },
+        debugStartReplay: function () { return startReplay(); },
         debugShareCard: function () {
           var card = buildShareCard();
           return { w: card.width, h: card.height,
