@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi tombol MAIN, CERITA, 2 PEMAIN, KARAKTER, PAPAN SKOR, TANTANGAN, LIGA RONGAWI, PENCAPAIAN, GHOST, TRAIL SHOP, PROFIL, SUARA, CARA MAIN, dan APA YG BARU. Mode 2 pemain atas-bawah: pemain 1 ketuk bagian atas layar, pemain 2 ketuk bagian bawah layar; lane, rintangan, dan skor masing-masing, yang mati duluan kalah. Ambalanak meluncur menyamping seperti kuntilanak dengan gravitasi lebih ringan. Event Hujan Tempe langka menjatuhkan tempe untuk ditangkap. Liga Rongawi adalah papan mingguan lokal yang reset tiap Senin. Trail shop menjual jejak kosmetik dengan tempe. Halaman profil menampilkan statistik dan grafik skor 7 hari. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, dan Mas Amba Pendaki yang terbuka setelah mengumpulkan total 25, 75, 150, 300, 450, dan 600 tempe goreng. Jumat malam pukul 18.00-24.00 event Jumat Kliwon: tempe di dunia kuburan dobel. Menu GHOST bisa membagikan kode ghost dan melawan ghost teman. Skin lore bisa dibeli pakai tempe di halaman karakter. Tiap skor kelipatan 50 boss khas tiap dunia menyerang. Tempe emas memberi power-up khas dunia, tempe beruntun membangun combo, dan panel mati punya replay 5 detik terakhir. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai. Dunia tiap karakter bereaksi dan rintangannya bergerak pelan; di dunia Ambalamuse jendela error bisa diklik untuk bonus tempe.</p>
+    <p class="sr-only">Menu utama berisi tombol MAIN, CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, GHOST, TANTANGAN, LIGA, KALENDER, KARAKTER, PAPAN SKOR, PENCAPAIAN, TRAIL SHOP, GACHA, PROFIL, KARTU PEMAIN, SUARA, CARA MAIN, dan APA YG BARU. Tiap mode beda warna, aturan, dan reward: Normal tempe combo dan Hujan Tempe, Cerita 3 hati per stage, Boss Rush boss tiap 10 skor dan tempe cuma dari boss, duel rebutan tempe tengah, Turnamen best of 5, Ghost tempe dobel kalau di depan, Misi progres tempe dobel, Liga bonus skor 10 plus. Gacha 20 tempe per tarik, 33 item koleksi dengan pity. Kalender Rongawi berisi ultah karakter, Hari Tempe, dan Jumat Kliwon dengan bonus tempe dunia. Kartu Pemain bisa edit nama dan dibagikan sebagai gambar. </p>
 
     <script>
     (function () {
@@ -268,7 +268,7 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | versusselect | versus | playing | paused | dead
+      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | versusselect | versus | duelsetup | gacha | koleksi | kalender | kartu | playing | paused | dead
       /* 3-2-1-GO countdown before EVERY run (Kathleen: "kasih
          countdown sebelum main biar ga kaget, berlaku juga buat game
          normal atau mode lain"): normal, cerita, ghost, daily (all
@@ -971,7 +971,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-2p-pilih-karakter-countdown';
+      var BUILD_VERSION = '2026.12.11-bot-turnamen-bossrush-gacha-kalender-kartu';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -1492,14 +1492,28 @@
         bossGapsLeft = 0;
         if (bossDef().glitch) glitchT = Math.max(glitchT, 0.7);
         stats.bossWins += 1;
+        var reward = bossRush ? 15 : 10;
+        if (bossRush) {
+          bossRushWins += 1;
+          stats.bossRushWins += 1;
+        }
         saveStats();
-        showBanner(bossDef().name + ' KALAH!', '+10 tempe bonus', '#ffd166');
+        showBanner(bossDef().name + ' KALAH!',
+                   '+' + reward + ' tempe bonus' +
+                   (bossRush ? ' · boss ke-' + bossRushWins : ''),
+                   '#ffd166');
         sfxBossWin();
-        earnTempe(10);
+        earnTempe(reward);
         bgmUpdate();
       }
       function checkBossTrigger(prevScore, newScore) {
         if (bossActive) return;
+        if (bossRush) {
+          /* BOSS RUSH identity: a boss every 10 score */
+          if (Math.floor(newScore / 10) > Math.floor(prevScore / 10) &&
+              newScore >= 10) startBoss();
+          return;
+        }
         if (Math.floor(newScore / 50) > Math.floor(prevScore / 50) && newScore >= 50) {
           startBoss();
         }
@@ -1899,8 +1913,8 @@
       }
       function updateHujan(dt) {
         hujan.runT += dt;
-        if (hujan.t <= 0 && !hujan.fired && hujan.runT >= hujan.next &&
-            score >= 6) {
+        if (runMode === 'normal' && hujan.t <= 0 && !hujan.fired &&
+            hujan.runT >= hujan.next && score >= 6) {
           startHujan();
         }
         if (hujan.t > 0) {
@@ -1984,6 +1998,11 @@
         for (var i = 0; i < TRAILS.length; i++) {
           if (TRAILS[i].id === id) return TRAILS[i];
         }
+        if (typeof GACHA_ITEMS !== 'undefined') {
+          for (var j = 0; j < GACHA_ITEMS.length; j++) {
+            if (GACHA_ITEMS[j].id === id) return GACHA_ITEMS[j];
+          }
+        }
         return TRAILS[0];
       }
       function buyOrEquipTrail(id) {
@@ -2064,6 +2083,65 @@
             ctx.beginPath();
             ctx.ellipse(0, 0, p.r * 1.35, p.r * 0.55, 0, 0, Math.PI * 2);
             ctx.fill();
+          } else if (p.kind.indexOf('trail-') === 0) {
+            var gcol = trailDef(p.kind).color;
+            if (p.kind === 'trail-pelangi') {
+              gcol = ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84',
+                      '#38bdf8', '#c792ea'][Math.floor(p.phase * 2) % 6];
+            }
+            ctx.fillStyle = gcol;
+            if (p.kind === 'trail-petir') {
+              ctx.rotate(0.5);
+              ctx.beginPath();
+              ctx.moveTo(p.r * 0.5, -p.r * 1.5);
+              ctx.lineTo(-p.r * 0.7, p.r * 0.2);
+              ctx.lineTo(-p.r * 0.05, p.r * 0.2);
+              ctx.lineTo(-p.r * 0.5, p.r * 1.5);
+              ctx.lineTo(p.r * 0.7, -p.r * 0.2);
+              ctx.lineTo(p.r * 0.05, -p.r * 0.2);
+              ctx.closePath(); ctx.fill();
+            } else if (p.kind === 'trail-hati') {
+              var hs = p.r * 1.15;
+              ctx.beginPath();
+              ctx.moveTo(0, hs * 0.85);
+              ctx.bezierCurveTo(-hs * 1.25, hs * 0.05, -hs * 0.62,
+                                -hs * 0.95, 0, -hs * 0.38);
+              ctx.bezierCurveTo(hs * 0.62, -hs * 0.95, hs * 1.25,
+                                hs * 0.05, 0, hs * 0.85);
+              ctx.fill();
+            } else if (p.kind === 'trail-sakura') {
+              ctx.rotate(p.phase + p.age * 5);
+              for (var pk = 0; pk < 5; pk++) {
+                ctx.save();
+                ctx.rotate(pk * Math.PI * 2 / 5);
+                ctx.beginPath();
+                ctx.ellipse(0, -p.r * 0.75, p.r * 0.48, p.r * 0.78,
+                            0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            } else if (p.kind === 'trail-koin') {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * (0.35 + Math.abs(Math.sin(p.age * 9 + p.phase)) * 0.75),
+                          p.r, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#b57e3e'; ctx.lineWidth = 1.2;
+              ctx.stroke();
+            } else if (p.kind === 'trail-salju') {
+              ctx.strokeStyle = gcol; ctx.lineWidth = 1.7;
+              ctx.lineCap = 'round';
+              for (var sk = 0; sk < 3; sk++) {
+                var sa = sk * Math.PI / 3 + p.phase;
+                ctx.beginPath();
+                ctx.moveTo(-Math.cos(sa) * p.r, -Math.sin(sa) * p.r);
+                ctx.lineTo(Math.cos(sa) * p.r, Math.sin(sa) * p.r);
+                ctx.stroke();
+              }
+            } else {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.r * (1 - frac * 0.4), 0, Math.PI * 2);
+              ctx.fill();
+            }
           } else { /* biner emas */
             ctx.rotate(Math.sin(p.phase) * 0.4);
             ctx.font = '700 ' + (p.r * 3.4) + 'px "IBM Plex Mono", monospace';
@@ -2134,6 +2212,14 @@
             ctx.fillStyle = i % 2 ? '#a8c256' : '#5d8a3c';
             ctx.beginPath();
             ctx.ellipse(0, 0, 7 * scale, 3 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (def.id.indexOf('trail-') === 0) {
+            ctx.fillStyle = def.id === 'trail-pelangi'
+              ? ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84',
+                 '#38bdf8', '#c792ea'][i]
+              : def.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, (6 - i * 0.6) * scale, 0, Math.PI * 2);
             ctx.fill();
           } else if (def.id === 'biner') {
             ctx.font = '700 ' + 13 * scale + 'px "IBM Plex Mono", monospace';
@@ -2281,12 +2367,23 @@
                        w: 260, h: claimH, centerX: W / 2,
                        centerY: back.y - claimH / 2 - 10 }
                    : null,
-                 back: back };
+                 main: { id: 'main', x: W / 2 + 6, y: back.y,
+                         w: Math.min(200, (W - 44) / 2), h: back.h,
+                         centerX: W / 2 + 6 +
+                           Math.min(200, (W - 44) / 2) / 2,
+                         centerY: back.centerY },
+                 back: { id: 'back',
+                         x: W / 2 - 6 - Math.min(200, (W - 44) / 2),
+                         y: back.y, w: Math.min(200, (W - 44) / 2),
+                         h: back.h,
+                         centerX: W / 2 - 6 -
+                           Math.min(200, (W - 44) / 2) / 2,
+                         centerY: back.centerY } };
       }
       function drawLiga() {
         ligaRollover();
         var page = ligaLayout();
-        drawPageShell('LIGA RONGAWI',
+        drawPageShell('♜ LIGA RONGAWI',
                       'minggu ini · reset Senin · ' + ligaDaysLeft() +
                       ' hari lagi · hadiah s.d. 50 tempe',
                       page.titleY, page.titleSize);
@@ -2331,6 +2428,7 @@
                          'KLAIM HADIAH +' + liga.pendingPrize + ' TEMPE', true);
         }
         drawMenuButton(page.back, '← KEMBALI', false);
+        drawMenuButton(page.main, '♜ MAIN LIGA', true);
       }
 
       /* ---- EASTER EGGS: secret taps, reward once per day each ---- */
@@ -2553,7 +2651,12 @@
         versus = null;
         binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
         trailFx = []; popups = [];
-        versusPick = { turn: 1, p1: null, p2: null, lockUntil: 0 };
+        versusPick = { turn: 1, p1: null, p2: null, lockUntil: 0,
+                       kind: duelSetup.kind,
+                       tournament: duelSetup.tournament,
+                       difficulty: duelSetup.difficulty,
+                       botPick: duelSetup.botPick };
+        duelSeries = { p1: 0, p2: 0, round: 1, champion: 0 };
         state = 'versusselect';
         bgmUpdate();
       }
@@ -2570,6 +2673,11 @@
         sfxSelect();
         if (versusPick.turn === 1) {
           versusPick.p1 = c;
+          if (versusPick.kind === 'bot' && versusPick.botPick === 'acak') {
+            versusPick.p2 = randomUnlockedChar();
+            startVersus(versusPick.p1, versusPick.p2);
+            return;
+          }
           versusPick.turn = 2;
           /* brief lock so P1's tap can't double as P2's pick */
           versusPick.lockUntil = uiTime + 0.30;
@@ -2604,14 +2712,36 @@
                    squash: 0, squashV: 0, hopT: 9, hopScale: 1,
                    surgeT: 0, trailTimer: Math.random() * 0.05 };
         }
+        var vkind = (versusPick && versusPick.kind) || duelSetup.kind;
+        var vtourn = versusPick ? versusPick.tournament
+                                : duelSetup.tournament;
+        var vdiff = (versusPick && versusPick.difficulty) ||
+                    duelSetup.difficulty;
         versus = { p1: mkPlayer(c1, 0), p2: mkPlayer(c2, 1),
                    winner: 0, loser: null, endT: 0, t: 0,
-                   deathSoundPlayed: false };
+                   deathSoundPlayed: false,
+                   kind: vkind, tournament: !!vtourn,
+                   difficulty: vdiff,
+                   rebut: null, rebutT: 5.5,
+                   bot: { err: 0, reactT: 0, ob: null, coolT: 0 } };
         versusSpawn(versus.p1, true);
         versusSpawn(versus.p2, true);
         versusPick = null;
         state = 'versus';
         bgmUpdate(); /* P1's world theme */
+        if (versus.tournament) {
+          showBanner('♛ TURNAMEN BO5',
+                     'ronde ' + duelSeries.round + ' · ' +
+                     duelSeries.p1 + ' - ' + duelSeries.p2 +
+                     ' · duluan 3 juara', MODE_ID.turnamen.color);
+        } else if (versus.kind === 'bot') {
+          showBanner('◎ LAWAN BOT',
+                     'bot ' + BOT_LEVELS[versus.difficulty].name +
+                     ' · rebutan tempe tengah', MODE_ID.bot.color);
+        } else {
+          showBanner('VS 2 PEMAIN', 'rebutan tempe di tengah divider',
+                     MODE_ID.versus.color);
+        }
         startCountdown();
       }
       function versusSpawn(pl, first) {
@@ -2631,6 +2761,7 @@
         var keepHopScale = hopScale, keepHopT = hopT;
         var keepExpr = exprKind, keepInvuln = invulnT;
         selectedChar = pl.char;
+        inVersusDraw = true;
         bird = { x: pl.x, y: pl.y, vy: pl.vy, angle: pl.angle,
                  squash: pl.squash, squashV: pl.squashV,
                  spin: 0, landed: false };
@@ -2639,6 +2770,7 @@
         hopScale = pl.hopScale; hopT = pl.hopT;
         exprKind = 'calm'; invulnT = 0;
         fn();
+        inVersusDraw = false;
         selectedChar = keepChar; bird = keepBird;
         birdScale = keepScale; state = keepState;
         hopScale = keepHopScale; hopT = keepHopT;
@@ -2719,6 +2851,80 @@
             playDeathSound(deadChar);
           }
           return;
+        }
+        /* LAWAN BOT: AI flies the bottom lane. It aims at the next
+           gap centre with a per-gap aim error, a reaction delay and
+           a mistake rate — all three scale with difficulty. */
+        if (versus.kind === 'bot' && versus.p2.alive &&
+            !(countdown && !countdown.go)) {
+          var bp = versus.p2, lvl = BOT_LEVELS[versus.difficulty];
+          var laneH2 = versusLaneH(), laneTop2 = versusLaneTop(bp);
+          var nextOb = null;
+          for (var bo = 0; bo < bp.obstacles.length; bo++) {
+            if (bp.obstacles[bo].x + bp.obstacles[bo].w > bp.x - hitR) {
+              nextOb = bp.obstacles[bo]; break;
+            }
+          }
+          if (nextOb !== versus.bot.ob) {
+            versus.bot.ob = nextOb;
+            versus.bot.err = (Math.random() * 2 - 1) * lvl.err * laneH2;
+            versus.bot.reactT = lvl.react;
+          }
+          versus.bot.reactT -= dt;
+          versus.bot.coolT -= dt;
+          var targetY = nextOb
+            ? (nextOb.gapTop + nextOb.gapBottom) / 2 + versus.bot.err
+            : laneTop2 + laneH2 * 0.48;
+          var flapLine = targetY + laneH2 * 0.045;
+          var emergency = bp.y + hitR > laneTop2 + laneH2 - 14;
+          if (versus.bot.reactT <= 0 && versus.bot.coolT <= 0 &&
+              ((bp.y > flapLine && bp.vy > -flapV * 0.18) || emergency)) {
+            if (Math.random() < lvl.mistake && !emergency) {
+              versus.bot.reactT = 0.20 + Math.random() * 0.16;
+            } else {
+              versusFlap(bp, true);
+              versus.bot.coolT = 0.24;
+            }
+          } else if (versus.difficulty === 'pemula' &&
+                     bp.y < targetY - laneH2 * 0.20 &&
+                     Math.random() < dt * 0.55) {
+            versusFlap(bp, true); /* panik: flap ekstra */
+            versus.bot.coolT = 0.30;
+          }
+        }
+        /* tempe rebut: spawns on the divider, drifts left; whoever
+           flies close to the divider grabs +2 tempe for the wallet */
+        if (!(countdown && !countdown.go)) {
+          versus.rebutT -= dt;
+          if (!versus.rebut && versus.rebutT <= 0) {
+            versus.rebut = { x: W + 30, y: playH / 2, r: 15,
+                             phase: Math.random() * 6 };
+            versus.rebutT = 7 + Math.random() * 4;
+          }
+          if (versus.rebut) {
+            versus.rebut.x -= (baseSpeed * 0.82) * dt;
+            var grabbers = [versus.p1, versus.p2];
+            for (var gi = 0; gi < 2; gi++) {
+              var gp = grabbers[gi];
+              if (!gp.alive) continue;
+              var gdx = versus.rebut.x - gp.x;
+              var gdy = versus.rebut.y - gp.y;
+              if (gdx * gdx + gdy * gdy < 52 * 52) {
+                earnTempe(2);
+                popups.push({ x: versus.rebut.x, y: gp.y - 30,
+                              text: (versus.kind === 'bot' && gi === 1
+                                     ? 'BOT REBUT +2' : 'REBUT +2 TEMPE!'),
+                              color: '#ffd166', age: 0, maxLife: 1.0,
+                              size: 17 });
+                burst(versus.rebut.x, versus.rebut.y, 14, '#ffd166',
+                      130, 0.5);
+                sfxCollect();
+                versus.rebut = null;
+                break;
+              }
+            }
+            if (versus.rebut && versus.rebut.x < -40) versus.rebut = null;
+          }
         }
         var vsScore = Math.max(versus.p1.score, versus.p2.score);
         var bonus = vsScore <= 15 ? vsScore * 3.2
@@ -2847,6 +3053,18 @@
           versus.winner = died[0].lane === 0 ? 2 : 1;
           if (versus.winner === 1) stats.versus.p1 += 1;
           else stats.versus.p2 += 1;
+          if (versus.kind === 'bot') {
+            if (versus.winner === 1) stats.botWins += 1;
+            else stats.botLosses += 1;
+          }
+          if (versus.tournament) {
+            if (versus.winner === 1) duelSeries.p1 += 1;
+            else duelSeries.p2 += 1;
+            if (duelSeries.p1 >= 3) duelSeries.champion = 1;
+            else if (duelSeries.p2 >= 3) duelSeries.champion = 2;
+            else duelSeries.round += 1;
+            if (duelSeries.champion === 1) stats.tournamentWins += 1;
+          }
         }
         saveStats();
         banner = null;
@@ -2947,7 +3165,9 @@
         selectedChar = keepChar;
         playH = keepPlayH;
         /* lane HUD on a dark pill so it reads over bright worlds */
-        var label = 'P' + (pl.lane + 1) + ' · ' + pl.char.name;
+        var label = (versus && versus.kind === 'bot' && pl.lane === 1
+                     ? 'BOT · ' : 'P' + (pl.lane + 1) + ' · ') +
+                    pl.char.name;
         ctx.font = '700 13px "IBM Plex Mono", monospace';
         var labelW = ctx.measureText(label).width;
         var pillW = Math.max(labelW, 44) + 22;
@@ -3090,7 +3310,8 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 12px "IBM Plex Mono", monospace';
         ctx.fillStyle = versusLaneColor(pl.lane);
-        ctx.fillText('P' + (pl.lane + 1) + ' · ' + pl.char.name,
+        ctx.fillText((versus.kind === 'bot' && pl.lane === 1 ? 'BOT · '
+                      : 'P' + (pl.lane + 1) + ' · ') + pl.char.name,
                      tcx, nameY);
         var verdictSize = clamp(Math.min(tw * 0.24, bodyH * 0.30),
                                 20, 40);
@@ -3153,11 +3374,14 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 12px "IBM Plex Mono", monospace';
         ctx.fillStyle = versusLaneColor(pl.lane);
-        ctx.fillText('P' + (pl.lane + 1) + ' · ' + pl.char.name,
+        ctx.fillText((versus.kind === 'bot' && pl.lane === 1 ? 'BOT · '
+                      : 'P' + (pl.lane + 1) + ' · ') + pl.char.name,
                      tcx, nameY);
-        var title = 'MENANG!';
-        var titleSize = clamp(Math.min(tw * 0.26, bodyH * 0.32),
-                              22, 44);
+        var isChampion = versus.tournament &&
+          duelSeries.champion === pl.lane + 1;
+        var title = isChampion ? 'JUARA!' : 'MENANG!';
+        var titleSize = clamp(Math.min(tw * 0.20, bodyH * 0.32),
+                              20, 44);
         var titleY = compact ? bodyY + 37 : nameY + titleSize * 0.85;
         ctx.font = '700 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = '#ffd166';
@@ -3169,9 +3393,35 @@
                              : nameY + titleSize * 1.62);
         ctx.font = '500 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.85)';
-        ctx.fillText('rekor duel: P1 ' + stats.versus.p1 + ' · P2 ' +
-                     stats.versus.p2 + ' · seri ' + stats.versus.draws,
-                     tcx, bodyY + bodyH - (compact ? 12 : 16));
+        ctx.fillText(versus.tournament
+          ? 'seri BO5: ' + duelSeries.p1 + ' - ' + duelSeries.p2 +
+            (isChampion ? ' · trofi emas!' : ' · duluan 3 juara')
+          : versus.kind === 'bot'
+            ? 'lawan bot: menang ' + stats.botWins +
+              ' · kalah ' + stats.botLosses
+            : 'rekor duel: P1 ' + stats.versus.p1 + ' · P2 ' +
+              stats.versus.p2 + ' · seri ' + stats.versus.draws,
+          tcx, bodyY + bodyH - (compact ? 14 : 22));
+        if (isChampion) {
+          /* trofi tempe emas */
+          var trx = rect.x + rect.w - 42, tryY = bodyY + 34;
+          ctx.save();
+          ctx.translate(trx, tryY + Math.sin(time * 3) * 2);
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.moveTo(-15, -16); ctx.lineTo(15, -16);
+          ctx.lineTo(11, 4); ctx.quadraticCurveTo(0, 12, -11, 4);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.4;
+          ctx.beginPath();
+          ctx.arc(-17, -8, 7, Math.PI * 0.5, Math.PI * 1.6); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(17, -8, 7, -Math.PI * 0.6, Math.PI * 0.5); ctx.stroke();
+          ctx.fillRect(-3, 10, 6, 9);
+          ctx.fillRect(-11, 19, 22, 5);
+          drawCollectibleIcon(ctx, 0, -4, 8, 0.7, true);
+          ctx.restore();
+        }
         ctx.restore();
       }
       function drawVersus() {
@@ -3182,26 +3432,59 @@
         ctx.fillStyle = 'rgba(243,227,194,0.9)';
         ctx.fillRect(0, playH / 2 - 1.5, W, 3);
         var page = versusLayout();
+        if (versus.rebut && !versus.winner) {
+          drawCollectibleIcon(ctx, versus.rebut.x, versus.rebut.y,
+                              versus.rebut.r, versus.rebut.phase, true);
+          ctx.font = '700 10px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffd166';
+          ctx.fillText('REBUT +2', versus.rebut.x, versus.rebut.y - 26);
+        }
         if (!versus.winner) {
           if (!countdown) {
+            var vdef = versus.tournament ? MODE_ID.turnamen
+                     : versus.kind === 'bot' ? MODE_ID.bot
+                     : MODE_ID.versus;
+            var vlabel = versus.tournament
+              ? '♛ BO5 · RONDE ' + duelSeries.round
+              : versus.kind === 'bot'
+                ? '◎ BOT ' + BOT_LEVELS[versus.difficulty].name
+                : 'VS 2 PEMAIN';
+            ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+            var vw = ctx.measureText(vlabel).width + 34;
             ctx.fillStyle = 'rgba(8,18,36,0.92)';
-            ctx.beginPath();
-            ctx.arc(W / 2, playH / 2, 20, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(W / 2, playH / 2, 20, 0, Math.PI * 2); ctx.stroke();
-            ctx.font = '700 14px Fredoka, system-ui, sans-serif';
-            ctx.fillStyle = '#ffd166';
+            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 15); ctx.fill();
+            ctx.strokeStyle = vdef.color; ctx.lineWidth = 2;
+            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 15); ctx.stroke();
+            ctx.fillStyle = vdef.color;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('VS', W / 2, playH / 2 + 1);
+            ctx.fillText(vlabel, W / 2, playH / 2 + 1);
+            if (versus.tournament) {
+              for (var pip = 0; pip < 3; pip++) {
+                ctx.fillStyle = pip < duelSeries.p1 ? '#8ab4ff'
+                              : 'rgba(138,180,255,0.25)';
+                ctx.beginPath();
+                ctx.arc(W / 2 - vw / 2 - 18 - pip * 17, playH / 2,
+                        6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = pip < duelSeries.p2 ? '#ffd166'
+                              : 'rgba(255,209,102,0.25)';
+                ctx.beginPath();
+                ctx.arc(W / 2 + vw / 2 + 18 + pip * 17, playH / 2,
+                        6, 0, Math.PI * 2); ctx.fill();
+              }
+            }
           }
           drawMenuButton(page.menuBtn, '✕ MENU', false);
           if (!countdown && versus.t < 5.2) {
             ctx.font = '700 12.5px "IBM Plex Mono", monospace';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = 'rgba(255,233,184,0.95)';
-            ctx.fillText('P1 TAP ATAS', W / 2, playH / 2 - 22);
-            ctx.fillText('P2 TAP BAWAH', W / 2, playH / 2 + 22);
+            ctx.fillText(versus.kind === 'bot' ? 'TAP DI MANA SAJA'
+                                               : 'P1 TAP ATAS',
+                         W / 2, playH / 2 - 30);
+            if (versus.kind !== 'bot') {
+              ctx.fillText('P2 TAP BAWAH', W / 2, playH / 2 + 30);
+            }
           }
         } else {
           ctx.fillStyle = 'rgba(4,8,18,0.42)';
@@ -3217,7 +3500,10 @@
           var keepChar = selectedChar;
           selectedChar = versus.winner === 3 ? versus.p1.char
             : (versus.winner === 1 ? versus.p1.char : versus.p2.char);
-          drawMenuButton(page.buttons[0], 'ULANG', true);
+          drawMenuButton(page.buttons[0],
+            versus.tournament
+              ? (duelSeries.champion ? 'TURNAMEN LAGI' : 'RONDE BERIKUT')
+              : 'ULANG', true);
           drawMenuButton(page.buttons[1], 'GANTI KARAKTER', false);
           drawMenuButton(page.buttons[2], 'MENU', false);
           selectedChar = keepChar;
@@ -3279,13 +3565,22 @@
         var page = versusSelectLayout();
         var turn = versusPick ? versusPick.turn : 1;
         var cx = W / 2;
-        drawPageTitle('MODE 2 PEMAIN', page.titleY, page.titleSize);
+        var selDef = versusPick && versusPick.tournament
+          ? MODE_ID.turnamen
+          : versusPick && versusPick.kind === 'bot' ? MODE_ID.bot
+          : MODE_ID.versus;
+        drawPageTitle(selDef.icon + ' ' + selDef.name +
+                      (versusPick && versusPick.tournament ? ' BO5' : ''),
+                      page.titleY, page.titleSize);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var subY = page.titleY + (page.landscape ? 25 : 34);
         ctx.font = '700 ' + clamp(W * 0.05, 17, 24) +
                    'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = versusLaneColor(turn - 1);
-        ctx.fillText('P' + turn + ' PILIH KARAKTER', cx, subY);
+        ctx.fillText(turn === 1 ? 'P1 PILIH KARAKTER'
+                     : versusPick && versusPick.kind === 'bot'
+                       ? 'PILIH KARAKTER BOT' : 'P2 PILIH KARAKTER',
+                     cx, subY);
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i];
           var isChar = card.kind === 'character';
@@ -3452,7 +3747,9 @@
           var saved = localStorage.getItem(NAME_KEY);
           if (saved) name = sanitizeName(saved);
         } catch (e) { /* private */ }
-        drawPageShell('PROFIL', name + ' · ' + rank.title,
+        var gelar = equippedItem('title');
+        drawPageShell('PROFIL', name + ' · ' + rank.title +
+                      (gelar ? ' · ' + gelar.title : ''),
                       page.titleY, page.titleSize);
         var top = page.titleY + (page.landscape ? 48 : 60);
         var bot = page.back.y - 12;
@@ -3547,6 +3844,1368 @@
         state = stateName;
         bgmUpdate();
       }
+
+
+      /* ============================================================
+         GAS SEMUANYA #2 (Kathleen approved all six + mode identity
+         + big gacha collection):
+         1) LAWAN BOT  2) TURNAMEN BEST OF 5  3) BOSS RUSH
+         4) GACHA TEMPE + KOLEKSI 33 item  5) KALENDER RONGAWI
+         6) KARTU PEMAIN. Every mode has its own colour/icon
+         identity in the menu + HUD and one felt unique rule:
+         Normal = tempe+combo+Hujan; Cerita = 3 hearts/stage;
+         Boss Rush = boss every 10, tempe only from bosses, timer;
+         Versus/Bot = divider tempe rebut; Turnamen = BO5 trophy;
+         Ghost = tempe double while ahead; Misi = tempe progress
+         double; Liga = bonus tempe at score 10+; Gacha = luck.
+         Spending wallet tempe never touches lifetime/unlocks. */
+      var MODE_ID = {
+        normal:   { name: 'NORMAL',    icon: '●', color: '#2dd4bf',
+                    rule: 'tempe + combo · Hujan Tempe bisa muncul' },
+        cerita:   { name: 'CERITA',    icon: '♥', color: '#c792ea',
+                    rule: 'target stage + lore · 3 hati per stage' },
+        bossrush: { name: 'BOSS RUSH', icon: '☠', color: '#ff7a6b',
+                    rule: 'boss tiap 10 skor · tempe cuma dari boss' },
+        versus:   { name: '2 PEMAIN',  icon: 'VS', color: '#8ab4ff',
+                    rule: 'duel lane atas-bawah · rebutan tempe tengah' },
+        bot:      { name: 'LAWAN BOT', icon: '◎', color: '#ffb347',
+                    rule: 'duel lawan AI · rebutan tempe tengah' },
+        turnamen: { name: 'TURNAMEN',  icon: '♛', color: '#ffd166',
+                    rule: 'best of 5 · duluan 3 ronde juara' },
+        ghost:    { name: 'GHOST',     icon: '◐', color: '#67e8f9',
+                    rule: 'lawan bayangan · tempe dobel kalau di depan' },
+        daily:    { name: 'MISI',      icon: '☀', color: '#9be15d',
+                    rule: 'misi harian · progres tempe dobel' },
+        liga:     { name: 'LIGA',      icon: '♜', color: '#f5c86b',
+                    rule: 'papan mingguan · skor 10+ bonus tempe' },
+        gacha:    { name: 'GACHA',     icon: '★', color: '#ff8fb3',
+                    rule: 'untung-untungan · koleksi 33 item' },
+        kalender: { name: 'KALENDER',  icon: '▦', color: '#a8d8ea',
+                    rule: 'hari spesial · bonus tempe dunia' },
+        kartu:    { name: 'KARTU',     icon: '▣', color: '#e3b341',
+                    rule: 'identitas pemain · bisa dibagikan' }
+      };
+      function modeIdForButton(id) {
+        if (id === 'main') return MODE_ID.normal;
+        if (id === 'cerita') return MODE_ID.cerita;
+        if (id === 'versus') return MODE_ID.versus;
+        if (id === 'bot') return MODE_ID.bot;
+        if (id === 'turnamen') return MODE_ID.turnamen;
+        if (id === 'bossrush') return MODE_ID.bossrush;
+        if (id === 'ghost') return MODE_ID.ghost;
+        if (id === 'tantangan') return MODE_ID.daily;
+        if (id === 'liga') return MODE_ID.liga;
+        if (id === 'gacha') return MODE_ID.gacha;
+        if (id === 'kalender') return MODE_ID.kalender;
+        if (id === 'kartu') return MODE_ID.kartu;
+        return null;
+      }
+      var runMode = 'normal'; /* normal|cerita|bossrush|ghost|daily|liga */
+      var bossRush = false, bossRushT = 0, bossRushWins = 0;
+      var storyHearts = 3;
+      stats.botWins = stats.botWins || 0;
+      stats.botLosses = stats.botLosses || 0;
+      stats.tournamentWins = stats.tournamentWins || 0;
+      stats.bossRushBest = stats.bossRushBest || 0;
+      stats.bossRushWins = stats.bossRushWins || 0;
+
+      function modeChipText() {
+        if (runMode === 'cerita') {
+          var hearts = '';
+          for (var h = 0; h < 3; h++) hearts += h < storyHearts ? '♥' : '♡';
+          return hearts + ' CERITA' + (storyRun
+            ? ' ' + (storyRun.stage + 1) + ' · target ' + storyRun.target : '');
+        }
+        if (runMode === 'bossrush') {
+          var mm = Math.floor(bossRushT / 60), ss = Math.floor(bossRushT % 60);
+          return '☠ BOSS RUSH ' + mm + ':' + (ss < 10 ? '0' : '') + ss +
+                 ' · boss ' + bossRushWins;
+        }
+        if (runMode === 'ghost') {
+          return '◐ GHOST' + (ghostAlive && score > ghostScoreNow
+            ? ' · DI DEPAN: TEMPE DOBEL' : ' · kejar ghost!');
+        }
+        if (runMode === 'daily') return '☀ MISI ' + dailyDoneCount() + '/3 · tempe x2';
+        if (runMode === 'liga') {
+          return '♜ LIGA · best minggu ' + (ligaBest() || '—') + ' · 10+ bonus';
+        }
+        return '● NORMAL · combo + hujan';
+      }
+      function drawModeChip() {
+        if (state !== 'playing' && state !== 'paused') return;
+        var def = MODE_ID[runMode] || MODE_ID.normal;
+        var text = modeChipText();
+        ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+        var tw = ctx.measureText(text).width + 26;
+        var x = (W - tw) / 2, y = playH - 76;
+        ctx.fillStyle = 'rgba(8,18,36,0.72)';
+        rr(x, y, tw, 27, 13); ctx.fill();
+        ctx.strokeStyle = def.color; ctx.lineWidth = 1.5;
+        rr(x, y, tw, 27, 13); ctx.stroke();
+        ctx.fillStyle = def.color;
+        ctx.beginPath(); ctx.arc(x + 13, y + 13.5, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, x + 22, y + 14.5);
+      }
+      /* Cerita heart save: 3 hearts per stage, one per crash */
+      function storyHeartSave(ob) {
+        if (runMode !== 'cerita' || !storyRun || invulnT > 0) return false;
+        if (storyHearts <= 1) { storyHearts = 0; return false; }
+        storyHearts -= 1;
+        invulnT = 1.4;
+        combo = 0;
+        if (ob) bird.y = lerp(bird.y, (ob.gapTop + ob.gapBottom) / 2, 0.65);
+        bird.y = clamp(bird.y, hitR + 4, playH - hitR - 4);
+        bird.vy = flapV * 0.55;
+        shakeT = Math.max(shakeT, 0.28);
+        flashT = Math.max(flashT, 0.3);
+        setExpression('surprised', 0.9);
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
+                      text: 'HATI SISA ' + storyHearts + ' ♥',
+                      color: '#ff8fb3', age: 0, maxLife: 1.2, size: 19 });
+        burst(bird.x, bird.y, 22, '#ff8fb3', 170, 0.6);
+        tone(523, 784, 0.16, 'triangle', 0.14);
+        return true;
+      }
+      function startBossRush() {
+        sfxSelect();
+        startPlaying('bossrush');
+        showBanner('☠ BOSS RUSH', 'boss tiap 10 · tempe cuma dari boss',
+                   MODE_ID.bossrush.color);
+      }
+
+      /* ---------------- KALENDER RONGAWI ----------------
+         Honest local dates: character birthdays are Rongawi
+         calendar fiction (spread through the year), Hari Tempe
+         Rongawi 6 Juni, Jumat Kliwon the existing Friday
+         18.00-24.00 window. Bonus: tempe double in the birthday
+         character's world that day; Hari Tempe +1 everywhere. */
+      var DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis',
+        'Jumat', 'Sabtu'];
+      var CAL_EVENTS = [
+        { m: 2, d: 12, name: 'Ultah Ambalamuse', charId: 'ambalamuse',
+          desc: 'tempe dobel di dunia VM' },
+        { m: 3, d: 9, name: 'Ultah Iwak Tempe', charId: 'iwak-tempe',
+          desc: 'tempe dobel di danau' },
+        { m: 4, d: 18, name: 'Ultah Ambacong', charId: 'ambacong',
+          desc: 'tempe dobel di kuburan' },
+        { m: 6, d: 6, name: 'Hari Tempe Rongawi', charId: null,
+          desc: 'tempe +1 di semua dunia' },
+        { m: 7, d: 7, name: 'Ultah Mas Amba Pendaki', charId: 'mas-amba',
+          desc: 'tempe dobel di gunung' },
+        { m: 8, d: 17, name: 'Ultah King Fuad', charId: 'king-fuad',
+          desc: 'tempe dobel di lapangan' },
+        { m: 9, d: 21, name: 'Ultah HambaTuhan', charId: 'hambatuhan',
+          desc: 'tempe dobel di aula batu' },
+        { m: 10, d: 31, name: 'Ultah Ambalanak', charId: 'ambalanak',
+          desc: 'tempe dobel di kuburan tua' },
+        { m: 11, d: 11, name: 'Ultah Ambatron', charId: 'ambatron',
+          desc: 'tempe dobel di ruang server' }
+      ];
+      var calendarOverride = null; /* play-test forcing only */
+      function calendarToday(date) {
+        var d = calendarOverride ? new Date(calendarOverride)
+                                 : (date || new Date());
+        for (var i = 0; i < CAL_EVENTS.length; i++) {
+          if (CAL_EVENTS[i].m === d.getMonth() + 1 &&
+              CAL_EVENTS[i].d === d.getDate()) return CAL_EVENTS[i];
+        }
+        return null;
+      }
+      function calendarBonus() {
+        /* {mult, add, label} for the selected world today */
+        var ev = calendarToday();
+        if (!ev) return null;
+        if (!ev.charId) return { mult: 1, add: 1, label: 'HARI TEMPE +1' };
+        if (ev.charId === selectedChar.id) {
+          return { mult: 2, add: 0, label: 'TEMPE ULTAH DOBEL!' };
+        }
+        return null;
+      }
+      function nextJumatKliwon(from) {
+        var d = new Date(from || new Date());
+        var cand = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18, 0, 0);
+        while (cand.getDay() !== 5 || cand <= d) {
+          cand.setDate(cand.getDate() + 1);
+          cand.setHours(18, 0, 0, 0);
+        }
+        return cand;
+      }
+      function upcomingCalendar(count) {
+        var now = calendarOverride ? new Date(calendarOverride) : new Date();
+        var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var list = CAL_EVENTS.map(function (ev) {
+          var when = new Date(now.getFullYear(), ev.m - 1, ev.d);
+          if (when < today0) when = new Date(now.getFullYear() + 1, ev.m - 1, ev.d);
+          return { name: ev.name, desc: ev.desc, charId: ev.charId,
+                   when: when,
+                   days: Math.round((when - today0) / 86400000) };
+        });
+        var jk = nextJumatKliwon(now);
+        var jkDay = new Date(jk.getFullYear(), jk.getMonth(), jk.getDate());
+        list.push({ name: jumatKliwonActive() ? 'Jumat Kliwon (jalan!)' : 'Jumat Kliwon',
+                    desc: '18.00-24.00 · kuburan dobel',
+                    charId: 'ambalanak', when: jkDay,
+                    days: Math.round((jkDay - today0) / 86400000) });
+        list.sort(function (a, b) { return a.days - b.days; });
+        return list.slice(0, count || 8);
+      }
+      function calendarLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var top = titleY + (landscape ? 50 : 62);
+        var bot = back.y - 12;
+        var pw = Math.min(landscape ? 760 : 440, W - 28);
+        var cols = landscape ? 2 : 1, rows = landscape ? 4 : 8;
+        var cw = (pw - (cols - 1) * 10) / cols;
+        var ch = clamp((bot - top - (rows - 1) * 7) / rows, 34, 72);
+        var cards = [];
+        for (var i = 0; i < 8; i++) {
+          var col = i % cols, row = Math.floor(i / cols);
+          cards.push({ x: (W - pw) / 2 + col * (cw + 10),
+                       y: top + row * (ch + 7), w: cw, h: ch, index: i });
+        }
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 cards: cards, back: back };
+      }
+      function drawKalender() {
+        var page = calendarLayout();
+        var now = calendarOverride ? new Date(calendarOverride) : new Date();
+        drawPageShell('▦ KALENDER',
+          'hari ini ' + DAYS_ID[now.getDay()] + ', ' + now.getDate() + ' ' +
+          MONTHS_ID[now.getMonth()] + ' ' + now.getFullYear() +
+          ' · waktu lokal HP',
+          page.titleY, page.titleSize);
+        var events = upcomingCalendar(8);
+        for (var i = 0; i < page.cards.length; i++) {
+          var card = page.cards[i], ev = events[i];
+          if (!ev) continue;
+          var today = ev.days === 0;
+          ctx.fillStyle = today ? 'rgba(58,44,10,0.92)' : 'rgba(8,18,36,0.78)';
+          rr(card.x, card.y, card.w, card.h, 13); ctx.fill();
+          ctx.strokeStyle = today ? '#ffd166' : 'rgba(148,197,255,0.30)';
+          ctx.lineWidth = today ? 2.2 : 1.2;
+          rr(card.x, card.y, card.w, card.h, 13); ctx.stroke();
+          var ch = null;
+          CHARACTERS.forEach(function (c) { if (c.id === ev.charId) ch = c; });
+          if (ch && ch.ready) {
+            var ih = card.h - 14, iw = ih * ch.aspect;
+            if (iw > 52) { iw = 52; ih = iw / ch.aspect; }
+            if (ch.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(charSprite(ch), card.x + 12 + (52 - iw) / 2,
+                          card.y + (card.h - ih) / 2, iw, ih);
+            ctx.imageSmoothingEnabled = true;
+            if (ch.id === 'iwak-tempe') {
+              drawIwakHelmet(card.x + 38, card.y + card.h / 2,
+                             iw * HELMET_R, 0);
+            }
+          } else {
+            drawCollectibleIcon(ctx, card.x + 38, card.y + card.h / 2, 16, 0.7);
+          }
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          var evSize = clamp(card.h * 0.30, 13, 17);
+          ctx.font = '700 ' + evSize + 'px Fredoka, system-ui, sans-serif';
+          while (evSize > 10.5 &&
+                 ctx.measureText(ev.name).width > card.w - 190) {
+            evSize -= 0.5;
+            ctx.font = '700 ' + evSize +
+                       'px Fredoka, system-ui, sans-serif';
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(ev.name, card.x + 74, card.y + card.h * 0.32);
+          ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.88)';
+          var desc = ev.desc;
+          while (desc.length > 10 &&
+                 ctx.measureText(desc).width > card.w - 150) {
+            desc = desc.slice(0, -1);
+          }
+          ctx.fillText(desc, card.x + 74, card.y + card.h * 0.68);
+          ctx.textAlign = 'right';
+          ctx.font = '700 12px "IBM Plex Mono", monospace';
+          ctx.fillStyle = today ? '#ffd166' : '#a8d8ea';
+          ctx.fillText(today ? 'HARI INI!' : ev.days === 1 ? 'BESOK'
+                       : ev.days + ' hari lagi',
+                       card.x + card.w - 14, card.y + card.h * 0.32);
+          ctx.font = '500 11px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.75)';
+          ctx.fillText(ev.when.getDate() + ' ' +
+                       MONTHS_ID[ev.when.getMonth()].slice(0, 3),
+                       card.x + card.w - 14, card.y + card.h * 0.68);
+        }
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+
+      /* ---------------- GACHA TEMPE + KOLEKSI ----------------
+         20 tempe/pull. Rarity odds shown honestly on the page:
+         umum 55% · langka 30% · epik 12% · legendaris 3%.
+         Pity: epik+ guaranteed within 10 pulls. Duplicates turn
+         back into tempe by rarity. 33 collectibles, all visible
+         in gameplay/menu when equipped. */
+      var GACHA_COST = 20;
+      var RARITY = {
+        umum:       { label: 'UMUM',       color: '#9db8dd', odds: 0.55, dupe: 8 },
+        langka:     { label: 'LANGKA',     color: '#67e8f9', odds: 0.30, dupe: 15 },
+        epik:       { label: 'EPIK',       color: '#c792ea', odds: 0.12, dupe: 30 },
+        legendaris: { label: 'LEGENDARIS', color: '#ffd166', odds: 0.03, dupe: 60 }
+      };
+      var GACHA_ITEMS = [
+        { id: 'trail-pelangi', kind: 'trail', name: 'Jejak Pelangi', rarity: 'epik', color: '#ff8fb3' },
+        { id: 'trail-petir', kind: 'trail', name: 'Jejak Petir', rarity: 'langka', color: '#ffe14d' },
+        { id: 'trail-salju', kind: 'trail', name: 'Jejak Salju', rarity: 'umum', color: '#dff4ff' },
+        { id: 'trail-sakura', kind: 'trail', name: 'Jejak Sakura', rarity: 'langka', color: '#ffb7d5' },
+        { id: 'trail-koin', kind: 'trail', name: 'Jejak Koin', rarity: 'umum', color: '#f5c86b' },
+        { id: 'trail-hati', kind: 'trail', name: 'Jejak Hati', rarity: 'umum', color: '#ff8fb3' },
+        { id: 'var-ambalamuse', kind: 'variant', name: 'Ambalamuse Neon', rarity: 'langka', color: '#00e5ff', charId: 'ambalamuse' },
+        { id: 'var-iwak-tempe', kind: 'variant', name: 'Iwak Pink', rarity: 'langka', color: '#ff8fb3', charId: 'iwak-tempe' },
+        { id: 'var-ambacong', kind: 'variant', name: 'Ambacong Emas', rarity: 'epik', color: '#ffd166', charId: 'ambacong' },
+        { id: 'var-king-fuad', kind: 'variant', name: 'Fuad Ungu', rarity: 'langka', color: '#c792ea', charId: 'king-fuad' },
+        { id: 'var-ambalanak', kind: 'variant', name: 'Ambalanak Merah', rarity: 'epik', color: '#ff5e4d', charId: 'ambalanak' },
+        { id: 'var-ambatron', kind: 'variant', name: 'Ambatron Hijau', rarity: 'langka', color: '#3ddc84', charId: 'ambatron' },
+        { id: 'var-hambatuhan', kind: 'variant', name: 'HambaTuhan Biru', rarity: 'epik', color: '#8ab4ff', charId: 'hambatuhan' },
+        { id: 'var-mas-amba', kind: 'variant', name: 'Mas Amba Oranye', rarity: 'umum', color: '#ff9f43', charId: 'mas-amba' },
+        { id: 'acc-topi-tempe', kind: 'accessory', name: 'Topi Tempe', rarity: 'umum', color: '#d9a05b' },
+        { id: 'acc-mahkota', kind: 'accessory', name: 'Mahkota Rongawi', rarity: 'legendaris', color: '#ffd166' },
+        { id: 'acc-kacamata-emas', kind: 'accessory', name: 'Kacamata Emas', rarity: 'epik', color: '#f5c86b' },
+        { id: 'acc-pita', kind: 'accessory', name: 'Pita Sakura', rarity: 'umum', color: '#ffb7d5' },
+        { id: 'aura-emas', kind: 'aura', name: 'Aura Emas', rarity: 'epik', color: '#ffd166' },
+        { id: 'aura-ungu', kind: 'aura', name: 'Aura Ungu', rarity: 'langka', color: '#c792ea' },
+        { id: 'aura-api', kind: 'aura', name: 'Aura Api', rarity: 'langka', color: '#ff8c42' },
+        { id: 'aura-es', kind: 'aura', name: 'Aura Es', rarity: 'umum', color: '#a8d8ea' },
+        { id: 'frame-emas', kind: 'frame', name: 'Frame Emas', rarity: 'epik', color: '#ffd166' },
+        { id: 'frame-neon', kind: 'frame', name: 'Frame Neon', rarity: 'langka', color: '#00e5ff' },
+        { id: 'frame-sakura', kind: 'frame', name: 'Frame Sakura', rarity: 'umum', color: '#ffb7d5' },
+        { id: 'title-juragan', kind: 'title', name: 'Gelar Juragan Gacha', rarity: 'langka', color: '#f5c86b', title: 'JURAGAN GACHA' },
+        { id: 'title-sultan', kind: 'title', name: 'Gelar Sultan Tempe', rarity: 'epik', color: '#ffd166', title: 'SULTAN TEMPE' },
+        { id: 'title-mesin', kind: 'title', name: 'Gelar Legenda Mesin', rarity: 'legendaris', color: '#ff8fb3', title: 'LEGENDA MESIN' },
+        { id: 'pet-tempe', kind: 'pet', name: 'Pet Tempe', rarity: 'langka', color: '#d9a05b' },
+        { id: 'pet-kunang', kind: 'pet', name: 'Pet Kunang', rarity: 'umum', color: '#d8f79a' },
+        { id: 'pet-kucing', kind: 'pet', name: 'Pet Kucing', rarity: 'epik', color: '#ffb347' },
+        { id: 'nyaris-petir', kind: 'nyaris', name: 'NYARIS Petir', rarity: 'langka', color: '#ffe14d' },
+        { id: 'nyaris-bintang', kind: 'nyaris', name: 'NYARIS Bintang', rarity: 'umum', color: '#ff8fb3' }
+      ];
+      var GACHA_KEY = 'ambalamuse-gacha-v1';
+      var gachaState = loadJSON(GACHA_KEY, null) || {};
+      gachaState.owned = gachaState.owned || {};
+      gachaState.pity = gachaState.pity || 0;
+      gachaState.pulls = gachaState.pulls || 0;
+      gachaState.equip = gachaState.equip || {};
+      gachaState.equip.variantByChar = gachaState.equip.variantByChar || {};
+      function saveGacha() { saveJSON(GACHA_KEY, gachaState); }
+      function gachaItem(id) {
+        for (var i = 0; i < GACHA_ITEMS.length; i++) {
+          if (GACHA_ITEMS[i].id === id) return GACHA_ITEMS[i];
+        }
+        return null;
+      }
+      function gachaOwnedCount() {
+        return GACHA_ITEMS.filter(function (it) {
+          return gachaState.owned[it.id];
+        }).length;
+      }
+      function equippedItem(kind) {
+        var id = gachaState.equip[kind];
+        return id && gachaState.owned[id] ? gachaItem(id) : null;
+      }
+      function variantFor(c) {
+        var id = gachaState.equip.variantByChar[c.id];
+        return id && gachaState.owned[id] ? gachaItem(id) : null;
+      }
+      function equipGachaItem(item, silent) {
+        if (!item || !gachaState.owned[item.id]) return false;
+        if (item.kind === 'trail') {
+          equippedTrail = item.id;
+          ownedTrails[item.id] = true;
+          saveJSON(TRAIL_OWNED_KEY, ownedTrails);
+          try { localStorage.setItem(TRAIL_EQUIP_KEY, item.id); }
+          catch (e) { /* private */ }
+        } else if (item.kind === 'variant') {
+          if (gachaState.equip.variantByChar[item.charId] === item.id && !silent) {
+            delete gachaState.equip.variantByChar[item.charId];
+          } else {
+            gachaState.equip.variantByChar[item.charId] = item.id;
+          }
+        } else {
+          if (gachaState.equip[item.kind] === item.id && !silent) {
+            delete gachaState.equip[item.kind];
+          } else {
+            gachaState.equip[item.kind] = item.id;
+          }
+        }
+        saveGacha();
+        if (!silent) sfxSelect();
+        return true;
+      }
+      function isItemEquipped(item) {
+        if (item.kind === 'trail') return equippedTrail === item.id;
+        if (item.kind === 'variant') {
+          return gachaState.equip.variantByChar[item.charId] === item.id;
+        }
+        return gachaState.equip[item.kind] === item.id;
+      }
+      var gachaAnim = null; /* {start, dur, result} */
+      var gachaLast = null; /* {item, dupe, tempeBack, rarity} */
+      function rollRarity(force) {
+        if (force && RARITY[force]) return force;
+        if (gachaState.pity >= 9) {
+          return Math.random() < 0.85 ? 'epik' : 'legendaris';
+        }
+        var r = Math.random();
+        if (r < RARITY.legendaris.odds) return 'legendaris';
+        if (r < RARITY.legendaris.odds + RARITY.epik.odds) return 'epik';
+        if (r < RARITY.legendaris.odds + RARITY.epik.odds +
+                RARITY.langka.odds) return 'langka';
+        return 'umum';
+      }
+      function gachaPull(forceRarity) {
+        if (gachaAnim) return null;
+        if (wallet < GACHA_COST) {
+          tone(170, 115, 0.12, 'triangle', 0.09);
+          showToast('TEMPE KURANG',
+                    'gacha butuh ' + GACHA_COST + ' tempe · punya ' + wallet);
+          return null;
+        }
+        wallet -= GACHA_COST; /* spendable only; lifetime untouched */
+        saveWallet();
+        gachaState.pulls += 1;
+        var rarity = rollRarity(forceRarity);
+        if (rarity === 'epik' || rarity === 'legendaris') {
+          gachaState.pity = 0;
+        } else {
+          gachaState.pity += 1;
+        }
+        var pool = GACHA_ITEMS.filter(function (it) {
+          return it.rarity === rarity;
+        });
+        var item = pool[Math.floor(Math.random() * pool.length)];
+        var dupe = !!gachaState.owned[item.id];
+        var tempeBack = 0;
+        if (dupe) {
+          tempeBack = RARITY[rarity].dupe;
+        } else {
+          gachaState.owned[item.id] = true;
+          equipGachaItem(item, true); /* new item goes straight on */
+        }
+        saveGacha();
+        if (tempeBack > 0) earnTempe(tempeBack);
+        gachaLast = { item: item, dupe: dupe, tempeBack: tempeBack,
+                      rarity: rarity };
+        gachaAnim = { start: uiTime, dur: 1.15, result: gachaLast };
+        tone(740, 1180, 0.14, 'triangle', 0.10);
+        tone(990, 1480, 0.14, 'triangle', 0.09, 0.16);
+        tone(1240, 1860, 0.16, 'triangle', 0.09, 0.34);
+        return gachaLast;
+      }
+      function updateGachaAnim() {
+        if (!gachaAnim) return;
+        if (uiTime - gachaAnim.start >= gachaAnim.dur) {
+          var res = gachaAnim.result;
+          gachaAnim = null;
+          var rc = RARITY[res.rarity].color;
+          burst(W / 2, playH * 0.42, res.rarity === 'legendaris' ? 46 : 26,
+                rc, 210, 0.8);
+          burst(W / 2, playH * 0.42, 14, '#ffffff', 150, 0.6);
+          if (res.rarity === 'legendaris' || res.rarity === 'epik') {
+            sfxBossWin();
+          } else sfxCollect();
+        }
+      }
+      function gachaLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var pullW = Math.min(300, W - 64), pullH = landscape ? 46 : 54;
+        var pull, koleksi, machine;
+        if (landscape) {
+          machine = { x: W * 0.27, y: playH * 0.47, r: clamp(playH * 0.27, 66, 96) };
+          pull = { id: 'pull', x: W * 0.68 - pullW / 2, y: playH * 0.60,
+                   w: pullW, h: pullH, centerX: W * 0.68,
+                   centerY: playH * 0.60 + pullH / 2 };
+          koleksi = { id: 'koleksi', x: W * 0.68 - pullW / 2,
+                      y: playH * 0.60 + pullH + 10, w: pullW, h: 42,
+                      centerX: W * 0.68,
+                      centerY: playH * 0.60 + pullH + 31 };
+          back = { id: 'back', x: 14, y: playH - 52, w: 180, h: 42,
+                   centerX: 104, centerY: playH - 31 };
+        } else {
+          machine = { x: W / 2, y: playH * 0.36, r: clamp(W * 0.30, 92, 128) };
+          pull = { id: 'pull', x: W / 2 - pullW / 2, y: back.y - pullH - 58,
+                   w: pullW, h: pullH, centerX: W / 2,
+                   centerY: back.y - pullH - 58 + pullH / 2 };
+          koleksi = { id: 'koleksi', x: W / 2 - pullW / 2, y: back.y - 50,
+                      w: pullW, h: 42, centerX: W / 2,
+                      centerY: back.y - 29 };
+          /* back moves beside koleksi row is cramped: stack pull,
+             koleksi, back from bottom */
+          koleksi.y = back.y - 52; koleksi.centerY = koleksi.y + 21;
+          pull.y = koleksi.y - pullH - 10;
+          pull.centerY = pull.y + pullH / 2;
+        }
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 machine: machine, pull: pull, koleksi: koleksi, back: back };
+      }
+      function drawGachaIcon(item, cx, cy, s) {
+        /* mini icon per kind, used by machine + collection */
+        ctx.save();
+        ctx.translate(cx, cy);
+        var col = item ? item.color : '#9db8dd';
+        if (!item) {
+          ctx.font = '700 ' + s * 1.1 + 'px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(190,205,255,0.65)';
+          ctx.fillText('?', 0, 0);
+        } else if (item.kind === 'trail') {
+          for (var i = 0; i < 5; i++) {
+            ctx.globalAlpha = 1 - i * 0.16;
+            ctx.fillStyle = item.id === 'trail-pelangi'
+              ? ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84', '#38bdf8'][i]
+              : col;
+            ctx.beginPath();
+            ctx.arc(-s * 0.9 + i * s * 0.42,
+                    Math.sin(i * 1.4 + uiTime * 4) * s * 0.16,
+                    s * (0.30 - i * 0.035), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } else if (item.kind === 'variant') {
+          var ch = null;
+          CHARACTERS.forEach(function (c) { if (c.id === item.charId) ch = c; });
+          ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.78, 0, Math.PI * 2); ctx.stroke();
+          if (ch && ch.ready) {
+            var ih = s * 1.35, iw = ih * ch.aspect;
+            if (iw > s * 1.3) { iw = s * 1.3; ih = iw / ch.aspect; }
+            if (ch.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(charSprite(ch), -iw / 2, -ih / 2, iw, ih);
+            ctx.imageSmoothingEnabled = true;
+          }
+        } else if (item.kind === 'accessory') {
+          drawAccessoryShape(item.id, 0, 0, s * 1.5, 1);
+        } else if (item.kind === 'aura') {
+          for (var a = 0; a < 3; a++) {
+            ctx.globalAlpha = 0.85 - a * 0.24;
+            ctx.strokeStyle = col; ctx.lineWidth = 2.6 - a * 0.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, s * (0.42 + a * 0.24) +
+                    Math.sin(uiTime * 4 + a) * 1.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.20, 0, Math.PI * 2); ctx.fill();
+        } else if (item.kind === 'frame') {
+          ctx.strokeStyle = col; ctx.lineWidth = 3.4;
+          rr(-s * 0.62, -s * 0.78, s * 1.24, s * 1.56, 7); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2;
+          rr(-s * 0.48, -s * 0.64, s * 0.96, s * 1.28, 5); ctx.stroke();
+        } else if (item.kind === 'title') {
+          ctx.font = '700 ' + s * 0.52 + 'px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = col;
+          ctx.fillText('♛', 0, -s * 0.18);
+          ctx.font = '700 ' + s * 0.30 + 'px "IBM Plex Mono", monospace';
+          ctx.fillText('GELAR', 0, s * 0.42);
+        } else if (item.kind === 'pet') {
+          drawPetShape(item.id, 0, 0, s * 1.15);
+        } else { /* nyaris */
+          ctx.font = '700 ' + s * 1.05 + 'px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = col;
+          ctx.fillText(item.id === 'nyaris-petir' ? '⚡' : '★', 0, 0);
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+      function drawGacha() {
+        updateGachaAnim();
+        var page = gachaLayout();
+        drawPageShell('★ GACHA TEMPE',
+          wallet + ' tempe · koleksi ' + gachaOwnedCount() + '/' +
+          GACHA_ITEMS.length + ' · pity epik+ dalam ' +
+          (10 - gachaState.pity) + ' pull',
+          page.titleY, page.titleSize);
+        var m = page.machine;
+        /* glass dome machine */
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,143,179,0.45)';
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = 'rgba(16,29,56,0.92)';
+        rr(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2.18, 26); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = MODE_ID.gacha.color; ctx.lineWidth = 2.2;
+        rr(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2.18, 26); ctx.stroke();
+        ctx.save();
+        rr(m.x - m.r + 12, m.y - m.r + 12, m.r * 2 - 24, m.r * 1.42, 20);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(10,20,44,0.85)';
+        ctx.fillRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 1.6);
+        for (var i = 0; i < 14; i++) {
+          var bx = m.x - m.r + 26 + hash1(i * 7 + 2) * (m.r * 2 - 52);
+          var by = m.y - m.r + 30 + hash1(i * 11 + 3) * (m.r * 1.15);
+          var bounce = gachaAnim
+            ? Math.abs(Math.sin(uiTime * 14 + i * 1.7)) * 16 : 0;
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = ['#ff8fb3', '#ffd166', '#67e8f9', '#9be15d'][i % 4];
+          ctx.beginPath();
+          ctx.arc(bx, by - bounce, 11 + hash1(i * 13) * 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        /* spinning / revealed item in the dome */
+        if (gachaAnim) {
+          var idx = Math.floor(uiTime * 16) % GACHA_ITEMS.length;
+          drawGachaIcon(GACHA_ITEMS[idx], m.x, m.y - m.r * 0.28, m.r * 0.42);
+        } else if (gachaLast) {
+          drawGachaIcon(gachaLast.item, m.x, m.y - m.r * 0.28, m.r * 0.46);
+        } else {
+          drawCollectibleIcon(ctx, m.x, m.y - m.r * 0.28, m.r * 0.34, 0.7, true);
+        }
+        ctx.restore();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (gachaAnim) {
+          ctx.font = '700 17px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffe9b8';
+          ctx.fillText('NGOCOK...', m.x, m.y + m.r * 0.78);
+        } else if (gachaLast) {
+          var rdef = RARITY[gachaLast.rarity];
+          ctx.font = '700 11px "IBM Plex Mono", monospace';
+          ctx.fillStyle = rdef.color;
+          ctx.fillText(rdef.label + (gachaLast.dupe ? ' · DUPLIKAT' : ' · BARU!'),
+                       m.x, m.y + m.r * 0.66);
+          ctx.font = '700 16.5px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          var nm = gachaLast.item.name;
+          var ns = 16.5;
+          while (ns > 11 && ctx.measureText(nm).width > m.r * 2 - 24) {
+            ns -= 0.5;
+            ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
+          }
+          ctx.fillText(nm, m.x, m.y + m.r * 0.86);
+          if (gachaLast.dupe) {
+            ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+            ctx.fillStyle = '#ffd166';
+            ctx.fillText('jadi +' + gachaLast.tempeBack + ' tempe balik',
+                         m.x, m.y + m.r * 1.04);
+          }
+        } else {
+          ctx.font = '600 13px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(219,230,255,0.9)';
+          ctx.fillText('33 item kolektibel', m.x, m.y + m.r * 0.78);
+          ctx.fillText(page.landscape ? 'trail · skin · pet'
+                       : 'trail · skin · aksesoris · pet',
+                       m.x, m.y + m.r * 0.97);
+        }
+        /* honest odds */
+        var oddsX = page.landscape ? W * 0.68 : W / 2;
+        var oddsY = page.landscape ? playH * 0.25 : m.y + m.r * 1.30;
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        var odds = [
+          ['UMUM 55%', RARITY.umum.color],
+          ['LANGKA 30%', RARITY.langka.color],
+          ['EPIK 12%', RARITY.epik.color],
+          ['LEGENDARIS 3%', RARITY.legendaris.color]
+        ];
+        if (page.landscape) {
+          for (var o = 0; o < 4; o++) {
+            ctx.fillStyle = odds[o][1];
+            ctx.fillText(odds[o][0], oddsX, oddsY + o * 18);
+          }
+          ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.85)';
+          ctx.fillText('duplikat jadi tempe balik', oddsX, oddsY + 80);
+          ctx.fillText('belanja ga pernah ngunci karakter', oddsX, oddsY + 97);
+        } else {
+          var totalW = 0, widths = [];
+          for (var o2 = 0; o2 < 4; o2++) {
+            widths[o2] = ctx.measureText(odds[o2][0]).width + 14;
+            totalW += widths[o2];
+          }
+          var ox = W / 2 - totalW / 2;
+          ctx.textAlign = 'left';
+          for (var o3 = 0; o3 < 4; o3++) {
+            ctx.fillStyle = odds[o3][1];
+            ctx.fillText(odds[o3][0], ox, oddsY);
+            ox += widths[o3];
+          }
+          ctx.textAlign = 'center';
+        }
+        var canPull = wallet >= GACHA_COST && !gachaAnim;
+        if (!canPull) ctx.globalAlpha = 0.55;
+        drawMenuButton(page.pull,
+          gachaAnim ? 'NGOCOK...' : 'TARIK · ' + GACHA_COST + ' TEMPE', true);
+        ctx.globalAlpha = 1;
+        drawMenuButton(page.koleksi,
+          'KOLEKSI ' + gachaOwnedCount() + '/' + GACHA_ITEMS.length, false);
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+      function koleksiLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var top = titleY + (landscape ? 48 : 60);
+        var bot = back.y - 10;
+        var cols = landscape ? 8 : 4;
+        var rows = Math.ceil(GACHA_ITEMS.length / cols);
+        var pw = Math.min(landscape ? 780 : 440, W - 24);
+        var cw = (pw - (cols - 1) * 7) / cols;
+        var ch = clamp((bot - top - (rows - 1) * 7) / rows,
+                       landscape ? 28 : 40, 86);
+        var cards = [];
+        for (var i = 0; i < GACHA_ITEMS.length; i++) {
+          var col = i % cols, row = Math.floor(i / cols);
+          cards.push({ id: GACHA_ITEMS[i].id, index: i,
+                       x: (W - pw) / 2 + col * (cw + 7),
+                       y: top + row * (ch + 7), w: cw, h: ch,
+                       centerX: (W - pw) / 2 + col * (cw + 7) + cw / 2,
+                       centerY: top + row * (ch + 7) + ch / 2 });
+        }
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 cards: cards, back: back };
+      }
+      function drawKoleksi() {
+        var page = koleksiLayout();
+        drawPageShell('KOLEKSI GACHA',
+          gachaOwnedCount() + '/' + GACHA_ITEMS.length +
+          ' dimiliki · tap item buat pakai / lepas',
+          page.titleY, page.titleSize);
+        for (var i = 0; i < page.cards.length; i++) {
+          var card = page.cards[i], item = GACHA_ITEMS[card.index];
+          var owned = !!gachaState.owned[item.id];
+          var equipped = owned && isItemEquipped(item);
+          var rdef = RARITY[item.rarity];
+          ctx.fillStyle = equipped ? 'rgba(58,44,10,0.92)'
+                        : owned ? 'rgba(8,18,36,0.82)' : 'rgba(6,12,26,0.66)';
+          rr(card.x, card.y, card.w, card.h, 11); ctx.fill();
+          ctx.strokeStyle = equipped ? '#ffd166'
+                          : owned ? rdef.color : 'rgba(120,140,180,0.28)';
+          ctx.lineWidth = equipped ? 2.4 : owned ? 1.6 : 1.1;
+          if (!owned) ctx.setLineDash([5, 4]);
+          rr(card.x, card.y, card.w, card.h, 11); ctx.stroke();
+          ctx.setLineDash([]);
+          if (owned) {
+            drawGachaIcon(item, card.centerX, card.y + card.h * 0.34,
+                          clamp(card.h * 0.26, 12, 20));
+          } else {
+            drawGachaIcon(null, card.centerX, card.y + card.h * 0.34,
+                          clamp(card.h * 0.26, 12, 20));
+          }
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          var nameTxt = owned ? item.name : '???';
+          var nameSize = clamp(card.w * 0.115, 8.5, 11);
+          ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
+          while (nameSize > 7.5 &&
+                 ctx.measureText(nameTxt).width > card.w - 8) {
+            nameSize -= 0.5;
+            ctx.font = '600 ' + nameSize +
+                       'px Fredoka, system-ui, sans-serif';
+          }
+          ctx.fillStyle = owned ? '#ffffff' : 'rgba(170,190,225,0.62)';
+          ctx.fillText(nameTxt, card.centerX, card.y + card.h * 0.68);
+          ctx.font = '700 8px "IBM Plex Mono", monospace';
+          ctx.fillStyle = equipped ? '#ffd166' : rdef.color;
+          ctx.globalAlpha = owned ? 1 : 0.65;
+          ctx.fillText(equipped ? 'DIPAKAI ✓' : rdef.label,
+                       card.centerX, card.y + card.h - 8);
+          ctx.globalAlpha = 1;
+        }
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+      /* accessories / pet shapes, drawn on the character */
+      function drawAccessoryShape(id, cx, cy, w, alpha) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        if (id === 'acc-topi-tempe') {
+          ctx.fillStyle = '#d9a05b';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, w * 0.52, w * 0.30, -0.12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#b57e3e';
+          for (var i = 0; i < 7; i++) {
+            ctx.beginPath();
+            ctx.arc(-w * 0.36 + hash1(i * 7) * w * 0.72,
+                    -w * 0.14 + hash1(i * 11) * w * 0.26,
+                    w * 0.055, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = '#8a5a24'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, w * 0.52, w * 0.30, -0.12, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (id === 'acc-mahkota') {
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.5, w * 0.28);
+          ctx.lineTo(-w * 0.5, -w * 0.22);
+          ctx.lineTo(-w * 0.25, w * 0.02);
+          ctx.lineTo(0, -w * 0.42);
+          ctx.lineTo(w * 0.25, w * 0.02);
+          ctx.lineTo(w * 0.5, -w * 0.22);
+          ctx.lineTo(w * 0.5, w * 0.28);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ff5e4d';
+          ctx.beginPath(); ctx.arc(0, w * 0.10, w * 0.09, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#67e8f9';
+          ctx.beginPath(); ctx.arc(-w * 0.30, w * 0.12, w * 0.07, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(w * 0.30, w * 0.12, w * 0.07, 0, Math.PI * 2); ctx.fill();
+        } else if (id === 'acc-kacamata-emas') {
+          ctx.strokeStyle = '#f5c86b'; ctx.lineWidth = Math.max(2, w * 0.07);
+          ctx.beginPath(); ctx.arc(-w * 0.27, 0, w * 0.24, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(w * 0.27, 0, w * 0.24, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.03, -w * 0.05); ctx.lineTo(w * 0.03, -w * 0.05);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,209,102,0.20)';
+          ctx.beginPath(); ctx.arc(-w * 0.27, 0, w * 0.22, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(w * 0.27, 0, w * 0.22, 0, Math.PI * 2); ctx.fill();
+        } else { /* pita sakura */
+          ctx.fillStyle = '#ffb7d5';
+          ctx.beginPath();
+          ctx.ellipse(-w * 0.28, 0, w * 0.30, w * 0.17, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(w * 0.28, 0, w * 0.30, w * 0.17, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ff8fb3';
+          ctx.beginPath(); ctx.arc(0, 0, w * 0.14, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      function headAnchor(c, dw, dh) {
+        /* where accessories sit, per flight pose */
+        if (c.id === 'ambalanak') return { x: dw * 0.30, y: -dh * 0.34 };
+        if (c.id === 'king-fuad') return { x: dw * 0.34, y: -dh * 0.30 };
+        if (c.id === 'iwak-tempe') return { x: dw * 0.10, y: -dh * 0.52 };
+        if (c.id === 'ambacong') return { x: 0, y: -dh * 0.50 };
+        return { x: dw * 0.06, y: -dh * 0.48 };
+      }
+      var inVersusDraw = false;
+      function drawEquippedOnBird(dw, dh) {
+        if (inVersusDraw) return;
+        var acc = equippedItem('accessory');
+        if (!acc) return;
+        var a = headAnchor(selectedChar, dw, dh);
+        var w = clamp(dw * 0.62, 26, 54);
+        var y = a.y + (acc.id === 'acc-kacamata-emas' ? dh * 0.14 : 0);
+        drawAccessoryShape(acc.id, a.x, y, w, 1);
+      }
+      function drawPetShape(id, cx, cy, s) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (id === 'pet-tempe') {
+          ctx.rotate(Math.sin(uiTime * 5) * 0.14);
+          ctx.fillStyle = '#d9a05b';
+          rr(-s * 0.42, -s * 0.34, s * 0.84, s * 0.68, s * 0.22); ctx.fill();
+          ctx.fillStyle = '#8a5a24';
+          ctx.beginPath(); ctx.arc(-s * 0.16, -s * 0.06, s * 0.07, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(s * 0.16, -s * 0.06, s * 0.07, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#8a5a24'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, s * 0.08, s * 0.16, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+          ctx.fillStyle = '#d9a05b';
+          ctx.beginPath();
+          ctx.ellipse(-s * 0.52, Math.sin(uiTime * 12) * s * 0.10,
+                      s * 0.16, s * 0.08, -0.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(s * 0.52, -Math.sin(uiTime * 12) * s * 0.10,
+                      s * 0.16, s * 0.08, 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (id === 'pet-kunang') {
+          var glow = ctx.createRadialGradient(0, 0, 1, 0, 0, s * 0.85);
+          glow.addColorStop(0, 'rgba(216,247,154,0.85)');
+          glow.addColorStop(1, 'rgba(216,247,154,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#3a4a1e';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.30, s * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#eaffb0';
+          ctx.beginPath(); ctx.arc(s * 0.10, s * 0.08, s * 0.15, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          var flap = Math.sin(uiTime * 26) * 0.5;
+          ctx.beginPath();
+          ctx.ellipse(-s * 0.16, -s * 0.28, s * 0.30, s * 0.11,
+                      -0.7 + flap, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(s * 0.16, -s * 0.28, s * 0.30, s * 0.11,
+                      0.7 - flap, 0, Math.PI * 2);
+          ctx.fill();
+        } else { /* pet kucing */
+          ctx.fillStyle = '#ffb347';
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.34, -s * 0.18);
+          ctx.lineTo(-s * 0.38, -s * 0.52);
+          ctx.lineTo(-s * 0.10, -s * 0.34);
+          ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(s * 0.34, -s * 0.18);
+          ctx.lineTo(s * 0.38, -s * 0.52);
+          ctx.lineTo(s * 0.10, -s * 0.34);
+          ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff3e0';
+          ctx.beginPath();
+          ctx.ellipse(0, s * 0.16, s * 0.24, s * 0.17, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#26221c';
+          ctx.beginPath(); ctx.arc(-s * 0.16, -s * 0.06, s * 0.055, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(s * 0.16, -s * 0.06, s * 0.055, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff8fb3';
+          ctx.beginPath(); ctx.arc(0, s * 0.10, s * 0.06, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffb347'; ctx.lineWidth = s * 0.13;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.40, s * 0.24);
+          ctx.quadraticCurveTo(-s * 0.78, s * 0.30 + Math.sin(uiTime * 6) * s * 0.12,
+                               -s * 0.72, -s * 0.18);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      var petPos = { x: -80, y: 200 };
+      function updatePet(dt) {
+        var pet = equippedItem('pet');
+        if (!pet || state === 'versus' || state === 'versusselect') return;
+        var tx = bird.x - charDrawW() * birdScale * 0.85 - 16;
+        var ty = bird.y + charDrawH() * birdScale * 0.30 +
+                 Math.sin(uiTime * 3.4) * 7;
+        var k = Math.min(1, dt * 4.2);
+        petPos.x = lerp(petPos.x, tx, k);
+        petPos.y = lerp(petPos.y, ty, k);
+      }
+      function drawPet() {
+        var pet = equippedItem('pet');
+        if (!pet || state === 'versus' || state === 'versusselect' ||
+            state === 'characters' || state === 'leaderboard' ||
+            state === 'daily' || state === 'tutorial' ||
+            state === 'changelog' || state === 'achievements' ||
+            state === 'ghostshare' || state === 'story' ||
+            state === 'storylore' || state === 'trailshop' ||
+            state === 'liga' || state === 'profile' ||
+            state === 'gacha' || state === 'koleksi' ||
+            state === 'kalender' || state === 'kartu' ||
+            state === 'duelsetup') return;
+        drawPetShape(pet.id, petPos.x, petPos.y,
+                     clamp(charH * 0.42, 26, 40));
+      }
+
+      /* ---------------- DUEL SETUP: BOT + TURNAMEN ---------------- */
+      var BOT_LEVELS = {
+        pemula:   { name: 'PEMULA', err: 0.17, react: 0.30, mistake: 0.20,
+                    desc: 'sering meleset, buat pemanasan' },
+        penjaga:  { name: 'PENJAGA', err: 0.095, react: 0.17, mistake: 0.075,
+                    desc: 'rapi, sesekali salah' },
+        legenda:  { name: 'LEGENDA RONGAWI', err: 0.038, react: 0.075,
+                    mistake: 0.016, desc: 'hampir ga pernah meleset' }
+      };
+      var duelSetup = { kind: '2p', tournament: false,
+                        difficulty: 'penjaga', botPick: 'acak' };
+      var duelSeries = { p1: 0, p2: 0, round: 1, champion: 0 };
+      function openDuelSetup(kind, tournament) {
+        duelSetup.kind = kind;
+        duelSetup.tournament = !!tournament;
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        trailFx = []; popups = [];
+        state = 'duelsetup';
+        bgmUpdate();
+      }
+      function duelSetupLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var pw = Math.min(landscape ? 640 : 440, W - 28);
+        var px = (W - pw) / 2;
+        var rows = [];
+        var top = titleY + (landscape ? 48 : 66);
+        var startH = landscape ? 42 : 52;
+        var avail = back.y - 8 - startH - 8 - top;
+        var rowH = clamp(avail / 4, landscape ? 30 : 44, 76);
+        var labels = ['lawan', 'format', 'sulit', 'botchar'];
+        for (var i = 0; i < 4; i++) {
+          rows.push({ id: labels[i], x: px, y: top + i * rowH,
+                      w: pw, h: rowH - 8 });
+        }
+        var start;
+        if (landscape) {
+          var bw2 = Math.min(300, (pw - 12) / 2);
+          start = { id: 'mulai', x: W / 2 + 6, y: back.y - startH - 8,
+                    w: bw2, h: startH, centerX: W / 2 + 6 + bw2 / 2,
+                    centerY: back.y - startH / 2 - 8 };
+          back = { id: 'back', x: W / 2 - 6 - bw2, y: start.y,
+                   w: bw2, h: startH,
+                   centerX: W / 2 - 6 - bw2 / 2,
+                   centerY: start.centerY };
+        } else {
+          start = { id: 'mulai', x: W / 2 - Math.min(320, pw) / 2,
+                    y: back.y - startH - 10,
+                    w: Math.min(320, pw), h: startH,
+                    centerX: W / 2,
+                    centerY: back.y - startH / 2 - 10 };
+        }
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 rows: rows, start: start, back: back, pw: pw, px: px };
+      }
+      function duelOptionRects(row, n) {
+        var labelW = row.w * 0.30;
+        var areaX = row.x + labelW, areaW = row.w - labelW;
+        var gap = 8, bw = (areaW - gap * (n - 1)) / n;
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          out.push({ x: areaX + i * (bw + gap), y: row.y, w: bw, h: row.h,
+                     centerX: areaX + i * (bw + gap) + bw / 2,
+                     centerY: row.y + row.h / 2 });
+        }
+        return out;
+      }
+      function drawDuelSetup() {
+        var page = duelSetupLayout();
+        var isBot = duelSetup.kind === 'bot';
+        var def = duelSetup.tournament ? MODE_ID.turnamen
+                : isBot ? MODE_ID.bot : MODE_ID.versus;
+        drawPageShell(def.icon + ' ' + def.name, def.rule,
+                      page.titleY, page.titleSize);
+        var rowDefs = [
+          { label: 'LAWAN', opts: [['2p', '2 PEMAIN'], ['bot', 'BOT']],
+            cur: duelSetup.kind, dim: !duelSetup.tournament && isBot },
+          { label: 'FORMAT', opts: [['sekali', 'SEKALI DUEL'],
+                                    ['bo5', 'TURNAMEN BO5']],
+            cur: duelSetup.tournament ? 'bo5' : 'sekali', dim: false },
+          { label: 'KESULITAN', opts: [['pemula', 'PEMULA'],
+                                       ['penjaga', 'PENJAGA'],
+                                       ['legenda', 'LEGENDA']],
+            cur: duelSetup.difficulty, dim: !isBot },
+          { label: 'KARAKTER BOT', opts: [['acak', 'ACAK'],
+                                          ['pilih', 'PILIH SENDIRI']],
+            cur: duelSetup.botPick, dim: !isBot }
+        ];
+        for (var i = 0; i < page.rows.length; i++) {
+          var row = page.rows[i], rd = rowDefs[i];
+          ctx.globalAlpha = rd.dim && i >= 2 ? 0.38 : 1;
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = '700 12px "IBM Plex Mono", monospace';
+          ctx.fillStyle = def.color;
+          var lab = rd.label, ls = 12;
+          while (ls > 9 && ctx.measureText(lab).width > row.w * 0.30 - 8) {
+            ls -= 0.5;
+            ctx.font = '700 ' + ls + 'px "IBM Plex Mono", monospace';
+          }
+          ctx.fillText(lab, row.x + 2, row.y + row.h / 2);
+          var rects = duelOptionRects(row, rd.opts.length);
+          for (var j = 0; j < rects.length; j++) {
+            var sel = rd.cur === rd.opts[j][0];
+            ctx.globalAlpha = rd.dim && !sel ? 0.38 : 1;
+            ctx.fillStyle = sel ? 'rgba(58,44,10,0.92)' : 'rgba(8,18,36,0.78)';
+            rr(rects[j].x, rects[j].y, rects[j].w, rects[j].h,
+               Math.min(16, rects[j].h / 2)); ctx.fill();
+            ctx.strokeStyle = sel ? def.color : 'rgba(148,197,255,0.40)';
+            ctx.lineWidth = sel ? 2.4 : 1.3;
+            rr(rects[j].x, rects[j].y, rects[j].w, rects[j].h,
+               Math.min(16, rects[j].h / 2)); ctx.stroke();
+            ctx.textAlign = 'center';
+            var os = clamp(rects[j].h * 0.34, 12, 17);
+            ctx.font = '700 ' + os + 'px Fredoka, system-ui, sans-serif';
+            while (os > 9.5 &&
+                   ctx.measureText(rd.opts[j][1]).width > rects[j].w - 14) {
+              os -= 0.5;
+              ctx.font = '700 ' + os + 'px Fredoka, system-ui, sans-serif';
+            }
+            ctx.fillStyle = sel ? '#ffe9b8' : '#ffffff';
+            ctx.fillText(rd.opts[j][1], rects[j].centerX, rects[j].centerY + 1);
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (isBot && !page.landscape) {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.85)';
+          ctx.fillText('bot ' + BOT_LEVELS[duelSetup.difficulty].name +
+                       ': ' + BOT_LEVELS[duelSetup.difficulty].desc,
+                       W / 2, page.start.y - 12);
+        }
+        drawMenuButton(page.start, 'PILIH KARAKTER →', true);
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+      function randomUnlockedChar() {
+        var pool = CHARACTERS.filter(isUnlocked);
+        return pool[Math.floor(Math.random() * pool.length)] || CHARACTERS[1];
+      }
+
+      /* ---------------- KARTU PEMAIN ---------------- */
+      var kartuMsg = '';
+      function playerName() {
+        try {
+          var saved = localStorage.getItem(NAME_KEY);
+          if (saved && sanitizeName(saved)) return sanitizeName(saved);
+        } catch (e) { /* private */ }
+        return 'Pemain Rongawi';
+      }
+      function kartuLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var cardH = landscape ? clamp(playH - 120, 180, 250)
+                              : clamp(playH * 0.62, 360, 520);
+        var cardW = cardH * 0.80;
+        if (cardW > W - 40) { cardW = W - 40; cardH = cardW / 0.80; }
+        var cardX = landscape ? W * 0.30 - cardW / 2 : (W - cardW) / 2;
+        var cardY = landscape ? (playH - cardH) / 2 + 8
+                              : titleY + 52;
+        var btnW = Math.min(280, W - 64), btnH = landscape ? 46 : 52;
+        var share = landscape
+          ? { id: 'share', x: W * 0.72 - btnW / 2, y: playH * 0.44,
+              w: btnW, h: btnH, centerX: W * 0.72,
+              centerY: playH * 0.44 + btnH / 2 }
+          : { id: 'share', x: W / 2 - btnW / 2, y: back.y - btnH - 10,
+              w: btnW, h: btnH, centerX: W / 2,
+              centerY: back.y - btnH / 2 - 10 };
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 card: { x: cardX, y: cardY, w: cardW, h: cardH },
+                 nameField: { x: cardX + cardW * 0.14,
+                              y: cardY + cardH * 0.115,
+                              w: cardW * 0.72, h: clamp(cardH * 0.085, 34, 46) },
+                 share: share, back: back };
+      }
+      function drawPlayerCardFace(c, x, y, w, h, forExport) {
+        var fav = favoriteChar().char || selectedChar;
+        var rank = rankInfo();
+        var frame = equippedItem('frame');
+        var title = equippedItem('title');
+        var grad = c.createLinearGradient(x, y, x + w * 0.3, y + h);
+        grad.addColorStop(0, '#10264d');
+        grad.addColorStop(0.55, '#0b1e3e');
+        grad.addColorStop(1, '#06333a');
+        c.fillStyle = grad;
+        rrOn(c, x, y, w, h, w * 0.055); c.fill();
+        c.strokeStyle = frame ? frame.color : 'rgba(227,179,65,0.85)';
+        c.lineWidth = Math.max(2.5, w * 0.011);
+        rrOn(c, x + 3, y + 3, w - 6, h - 6, w * 0.05); c.stroke();
+        if (frame && frame.id === 'frame-neon') {
+          c.strokeStyle = 'rgba(0,229,255,0.45)';
+          c.lineWidth = Math.max(1.5, w * 0.006);
+          rrOn(c, x + w * 0.035, y + w * 0.035, w * 0.93, h - w * 0.07,
+               w * 0.04); c.stroke();
+        }
+        if (frame && frame.id === 'frame-sakura') {
+          c.fillStyle = 'rgba(255,183,213,0.85)';
+          for (var fi = 0; fi < 10; fi++) {
+            var fx = x + hash1(fi * 13 + 2) * w;
+            var fy = fi < 5 ? y + w * 0.045 : y + h - w * 0.045;
+            c.beginPath();
+            c.ellipse(fx, fy, w * 0.022, w * 0.013, fi, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '700 ' + w * 0.085 + 'px Fredoka, system-ui, sans-serif';
+        c.fillStyle = CREAM;
+        c.fillText('AMBALAMUSE', x + w / 2, y + h * 0.062);
+        c.font = '700 ' + w * 0.038 + 'px "IBM Plex Mono", monospace';
+        c.fillStyle = MODE_ID.kartu.color;
+        c.fillText('▣ KARTU PEMAIN', x + w / 2, y + h * 0.105);
+        if (!forExport) {
+          /* name field is the real input overlay; draw its pill */
+          var nf = kartuLayout().nameField;
+          c.fillStyle = 'rgba(8,18,36,0.92)';
+          rrOn(c, nf.x, nf.y, nf.w, nf.h, nf.h / 2); c.fill();
+          c.strokeStyle = 'rgba(227,179,65,0.75)';
+          c.lineWidth = 1.6;
+          rrOn(c, nf.x, nf.y, nf.w, nf.h, nf.h / 2); c.stroke();
+        } else {
+          c.font = '700 ' + w * 0.082 + 'px Fredoka, system-ui, sans-serif';
+          c.fillStyle = '#ffffff';
+          c.fillText(playerName(), x + w / 2, y + h * 0.165);
+        }
+        c.font = '700 ' + w * 0.044 + 'px "IBM Plex Mono", monospace';
+        c.fillStyle = '#ffd166';
+        c.fillText(rank.title + (title ? ' · ' + title.title : ''),
+                   x + w / 2, y + h * (forExport ? 0.215 : 0.235));
+        /* favourite character art */
+        var artCy = y + h * (equippedItem('accessory') ? 0.445 : 0.42), artH = h * 0.30;
+        var glow = c.createRadialGradient(x + w / 2, artCy, 8,
+                                          x + w / 2, artCy, w * 0.42);
+        var aura = equippedItem('aura');
+        glow.addColorStop(0, aura ? hexA(aura.color, 0.42) : fav.glow);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = glow;
+        c.beginPath(); c.arc(x + w / 2, artCy, w * 0.42, 0, Math.PI * 2); c.fill();
+        if (fav.ready) {
+          var ah = Math.min(artH, artH / fav.aspect * fav.aspect);
+          ah = artH;
+          var aw = ah * fav.aspect;
+          if (aw > w * 0.72) { aw = w * 0.72; ah = aw / fav.aspect; }
+          if (fav.id === 'iwak-tempe' && aw * HELMET_R * 2 > artH) {
+            aw = artH / (HELMET_R * 2); ah = aw / fav.aspect;
+          }
+          if (fav.pixel) c.imageSmoothingEnabled = false;
+          c.drawImage(charSprite(fav), x + w / 2 - aw / 2,
+                      artCy - ah / 2, aw, ah);
+          c.imageSmoothingEnabled = true;
+          if (fav.id === 'iwak-tempe') {
+            var keepCtx = ctx; ctx = c;
+            drawIwakHelmet(x + w / 2, artCy, aw * HELMET_R, 0);
+            ctx = keepCtx;
+          }
+          var acc = equippedItem('accessory');
+          if (acc) {
+            var keepCtx2 = ctx; ctx = c;
+            var anch = headAnchor(fav, aw, ah);
+            drawAccessoryShape(acc.id, x + w / 2 + anch.x, artCy + anch.y +
+              (acc.id === 'acc-kacamata-emas' ? ah * 0.14 : 0),
+              clamp(aw * 0.62, 24, w * 0.30), 1);
+            ctx = keepCtx2;
+          }
+          var pet = equippedItem('pet');
+          if (pet) {
+            var keepCtx3 = ctx; ctx = c;
+            drawPetShape(pet.id, x + w / 2 - aw * 0.72,
+                         artCy + ah * 0.30, clamp(w * 0.13, 24, 90));
+            ctx = keepCtx3;
+          }
+        }
+        c.font = '600 ' + w * 0.042 + 'px "IBM Plex Mono", monospace';
+        c.fillStyle = 'rgba(219,230,255,0.92)';
+        c.fillText('favorit: ' + fav.name, x + w / 2, y + h * 0.595);
+        /* stat grid 3x2 */
+        var tiles = [
+          ['BEST', String(best)],
+          ['TEMPE', String(lifetime)],
+          ['RUN', String(stats.runs)],
+          ['MATI', String(stats.deaths)],
+          ['TAP', String(totalTaps())],
+          ['BOSS', String(stats.bossWins)]
+        ];
+        var gx = x + w * 0.09, gw = w * 0.82;
+        var cellW = gw / 3, cellH = h * 0.105;
+        var gy = y + h * 0.635;
+        for (var ti = 0; ti < tiles.length; ti++) {
+          var col = ti % 3, row = Math.floor(ti / 3);
+          var tx = gx + col * cellW, ty = gy + row * (cellH + h * 0.018);
+          c.fillStyle = 'rgba(8,18,36,0.72)';
+          rrOn(c, tx + 3, ty, cellW - 6, cellH, 10); c.fill();
+          c.strokeStyle = 'rgba(148,197,255,0.32)';
+          c.lineWidth = 1.2;
+          rrOn(c, tx + 3, ty, cellW - 6, cellH, 10); c.stroke();
+          c.font = '600 ' + w * 0.032 + 'px "IBM Plex Mono", monospace';
+          c.fillStyle = 'rgba(160,190,235,0.88)';
+          c.fillText(tiles[ti][0], tx + cellW / 2, ty + cellH * 0.30);
+          c.font = '700 ' + w * 0.058 + 'px Fredoka, system-ui, sans-serif';
+          c.fillStyle = '#ffffff';
+          c.fillText(tiles[ti][1], tx + cellW / 2, ty + cellH * 0.68);
+        }
+        c.font = '500 ' + w * 0.034 + 'px "IBM Plex Mono", monospace';
+        c.fillStyle = 'rgba(190,205,255,0.75)';
+        c.fillText('duel P1 ' + stats.versus.p1 + ' · P2 ' + stats.versus.p2 +
+                   ' · bot ' + stats.botWins + 'W/' + stats.botLosses +
+                   'L · koleksi ' + gachaOwnedCount() + '/' +
+                   GACHA_ITEMS.length,
+                   x + w / 2, y + h * 0.945);
+      }
+      function drawKartu() {
+        var page = kartuLayout();
+        drawPageShell('▣ KARTU PEMAIN',
+          page.landscape ? 'nama bisa diedit di kartu'
+                         : 'tap nama di kartu buat edit',
+          page.titleY, page.titleSize);
+        drawPlayerCardFace(ctx, page.card.x, page.card.y,
+                           page.card.w, page.card.h, false);
+        if (page.landscape) {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = '600 12.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(219,230,255,0.9)';
+          ctx.fillText('frame, gelar, aksesoris & pet', W * 0.72, playH * 0.30);
+          ctx.fillText('dari KOLEKSI gacha ikut tampil', W * 0.72, playH * 0.30 + 20);
+          if (kartuMsg) {
+            ctx.fillStyle = '#ffe9b8';
+            ctx.fillText(kartuMsg, W * 0.72, page.share.y + page.share.h + 22);
+          }
+        } else if (kartuMsg) {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = '600 12px "IBM Plex Mono", monospace';
+          ctx.fillStyle = '#ffe9b8';
+          ctx.fillText(kartuMsg, W / 2, page.share.y - 14);
+        }
+        drawMenuButton(page.share, 'BAGIKAN KARTU', true);
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+      function buildPlayerCard() {
+        var cw = 1080, ch = 1350;
+        var card = document.createElement('canvas');
+        card.width = cw; card.height = ch;
+        var c = card.getContext('2d');
+        c.fillStyle = '#081426';
+        c.fillRect(0, 0, cw, ch);
+        drawPlayerCardFace(c, 60, 60, cw - 120, ch - 120, true);
+        return card;
+      }
+      function shareCanvasImage(card, filename, text, onMsg) {
+        function download(blob) {
+          try {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            lastShare = { w: card.width, h: card.height,
+                          size: blob.size, method: 'download' };
+            onMsg('kartu diunduh ✓');
+          } catch (e) { onMsg('kartu gagal diunduh'); }
+        }
+        if (!card.toBlob) { onMsg('kartu tidak didukung di sini'); return; }
+        card.toBlob(function (blob) {
+          if (!blob) { onMsg('kartu gagal dibuat'); return; }
+          var file = null;
+          try {
+            file = new File([blob], filename, { type: 'image/png' });
+          } catch (e) { file = null; }
+          if (file && navigator.share && navigator.canShare &&
+              navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'AMBALAMUSE',
+                              text: text }).then(function () {
+              lastShare = { w: card.width, h: card.height,
+                            size: blob.size, method: 'share' };
+              onMsg('kartu dibagikan ✓');
+            }, function (err) {
+              if (err && err.name === 'AbortError') return;
+              download(blob);
+            });
+          } else download(blob);
+        }, 'image/png');
+      }
+      function sharePlayerCard() {
+        /* persist the edited name first */
+        var nm = sanitizeName(nameInput.value);
+        if (nm) {
+          try { localStorage.setItem(NAME_KEY, nm); } catch (e) { /* private */ }
+        }
+        var card;
+        try { card = buildPlayerCard(); }
+        catch (e) { kartuMsg = 'kartu gagal dibuat'; return; }
+        shareCanvasImage(card, 'ambalamuse-kartu-pemain.png',
+          'Kartu pemain ' + playerName() + ' · ' + rankInfo().title +
+          ' · best ' + best + ' di AMBALAMUSE!',
+          function (msg) { kartuMsg = msg; });
+      }
+
+
 
 
       /* daily challenges: 3 per day, seeded deterministically from the
@@ -3767,10 +5426,18 @@
           return { id: id, x: x, y: y, w: w, h: h,
                    centerX: x + w / 2, centerY: y + h / 2 };
         }
+        /* mode entries grouped by identity: duel row, challenge
+           row, progress row, collection row, identity row */
+        var gridIds = ['cerita', 'versus', 'bot',
+                       'turnamen', 'bossrush', 'ghost',
+                       'tantangan', 'liga', 'kalender',
+                       'karakter', 'papan', 'pencapaian',
+                       'trail', 'gacha', 'profil',
+                       'kartu', 'suara', 'cara'];
         if (landscape) {
-          /* preview left; right side is MAIN full-width + a tidy
-             3-column grid so all 14 entries fit a 360px-tall screen
-             with uniform rows and aligned columns */
+          /* preview left; right side MAIN full-width + 4-column
+             grid (19 entries incl APA YG BARU = 5 rows) fits a
+             360px-tall screen with uniform rows */
           g.titleY = clamp(playH * 0.105, 24, 36);
           g.previewX = W * 0.20;
           g.previewY = playH * 0.55;
@@ -3778,43 +5445,37 @@
           var areaW = Math.min(560, W * 0.66);
           var gx = W - areaW - 14;
           var rh = clamp(playH * 0.105, 30, 38), rgap = 6;
-          var rows = 6; /* MAIN + 5 grid rows (13 entries, 3 cols) */
+          var rows = 6; /* MAIN + 5 grid rows */
           var totalH = rh * rows + rgap * (rows - 1);
           var topY = Math.max(g.titleY + titleSize * 0.85, playH - totalH - 8);
-          var colW = (areaW - rgap * 2) / 3;
-          var gridIds = ['cerita', 'versus', 'karakter',
-                         'papan', 'tantangan', 'liga',
-                         'pencapaian', 'ghost', 'trail',
-                         'profil', 'suara', 'cara'];
+          var colW = (areaW - rgap * 3) / 4;
+          var landIds = gridIds.concat(['baru']);
           g.buttons = [mk('main', gx, topY, areaW, rh)];
-          for (var gi = 0; gi < gridIds.length; gi++) {
-            var gc = gi % 3, gr = Math.floor(gi / 3);
-            g.buttons.push(mk(gridIds[gi], gx + gc * (colW + rgap),
+          for (var gi = 0; gi < landIds.length; gi++) {
+            var gc = gi % 4, gr = Math.floor(gi / 4);
+            g.buttons.push(mk(landIds[gi], gx + gc * (colW + rgap),
                               topY + (rh + rgap) * (gr + 1), colW, rh));
           }
-          g.buttons.push(mk('baru', gx, topY + (rh + rgap) * 5, colW, rh));
           g.bestX = g.previewX;
           g.bestY = playH - 15;
           g.rankY = g.bestY - 20;
           g.hintY = 0;
         } else {
-          /* portrait: title, preview, MAIN, then uniform pair rows;
-             best + gelar as one chip row under the grid */
+          /* portrait: title, preview, MAIN, 3-column grid (18
+             entries, 6 rows), APA YG BARU full-width */
           g.titleY = playH * 0.052;
           g.previewX = W / 2;
           g.previewY = playH * 0.185;
           g.previewScale = 0.92 / PLAY_CHAR_SCALE;
           var pw = Math.min(340, W - 36), ph = clamp(playH * 0.052, 38, 46), pgap = 7;
           var pTop = playH * 0.305;
-          var halfPw = (pw - pgap) / 2;
-          var pairs = [['cerita', 'versus'], ['karakter', 'papan'],
-                       ['tantangan', 'liga'], ['pencapaian', 'ghost'],
-                       ['trail', 'profil'], ['suara', 'cara']];
+          var colPw = (pw - pgap * 2) / 3;
           g.buttons = [mk('main', W / 2 - pw / 2, pTop, pw, ph)];
-          for (var pi = 0; pi < pairs.length; pi++) {
-            var ry2 = pTop + (ph + pgap) * (pi + 1);
-            g.buttons.push(mk(pairs[pi][0], W / 2 - pw / 2, ry2, halfPw, ph));
-            g.buttons.push(mk(pairs[pi][1], W / 2 - pw / 2 + halfPw + pgap, ry2, halfPw, ph));
+          for (var pi = 0; pi < gridIds.length; pi++) {
+            var pc = pi % 3, pr = Math.floor(pi / 3);
+            g.buttons.push(mk(gridIds[pi],
+              W / 2 - pw / 2 + pc * (colPw + pgap),
+              pTop + (ph + pgap) * (pr + 1), colPw, ph));
           }
           var baruY = pTop + (ph + pgap) * 7;
           g.buttons.push(mk('baru', W / 2 - pw / 2, baruY, pw, ph));
@@ -4011,13 +5672,18 @@
                                   centerY: yy + chh - 30 } });
           }
         }
+        var btnW2 = Math.min(200, (W - 44) / 2);
         return {
           landscape: landscape, titleY: titleY,
           titleSize: landscape ? clamp(playH * 0.12, 24, 32) : clamp(W * 0.082, 25, 36),
           cards: cards,
           footerY: backY - 20,
-          back: { id: 'back', x: (W - backW) / 2, y: backY, w: backW, h: backH,
-                  centerX: W / 2, centerY: backY + backH / 2 }
+          main: { id: 'main', x: W / 2 + 6, y: backY, w: btnW2, h: backH,
+                  centerX: W / 2 + 6 + btnW2 / 2,
+                  centerY: backY + backH / 2 },
+          back: { id: 'back', x: W / 2 - 6 - btnW2, y: backY, w: btnW2,
+                  h: backH, centerX: W / 2 - 6 - btnW2 / 2,
+                  centerY: backY + backH / 2 }
         };
       }
 
@@ -4046,7 +5712,7 @@
         var pw = landscape ? Math.min(640, W - 24) : Math.min(440, W - 32);
         var ph = Math.min(playH - 16, landscape ? 292 : 560);
         var px = (W - pw) / 2, py = (playH - ph) / 2;
-        var ids = ['toggle', 'bagikan', 'lawan', 'hapus', 'back'];
+        var ids = ['main', 'toggle', 'bagikan', 'lawan', 'hapus', 'back'];
         var buttons = [], i;
         var g = { landscape: landscape,
                   panel: { x: px, y: py, w: pw, h: ph },
@@ -4057,9 +5723,9 @@
           g.infoY = py + 74;
           g.input = { x: px + 24, y: py + 104, w: colW, h: 76 };
           g.statusY = py + 104 + 76 + 26;
-          var bw = pw - colW - 72, bh = 40, gap = 7;
+          var bw = pw - colW - 72, bh = 34, gap = 6;
           var bx = px + pw - bw - 24;
-          var topY = py + (ph - (bh * 5 + gap * 4)) / 2 + 14;
+          var topY = py + (ph - (bh * 6 + gap * 5)) / 2 + 14;
           for (i = 0; i < ids.length; i++) {
             buttons.push({ id: ids[i], x: bx, y: topY + i * (bh + gap),
                            w: bw, h: bh, centerX: bx + bw / 2,
@@ -4069,15 +5735,15 @@
           g.infoX = W / 2;
           g.infoY = py + 78;
           g.input = { x: px + 24, y: py + 112, w: pw - 48, h: 72 };
-          var bw2 = Math.min(320, pw - 64), bh2 = 47, gap2 = 9;
-          var topY2 = py + 112 + 72 + 18;
+          var bw2 = Math.min(320, pw - 64), bh2 = 42, gap2 = 7;
+          var topY2 = py + 112 + 72 + 14;
           for (i = 0; i < ids.length; i++) {
             buttons.push({ id: ids[i], x: W / 2 - bw2 / 2,
                            y: topY2 + i * (bh2 + gap2), w: bw2, h: bh2,
                            centerX: W / 2,
                            centerY: topY2 + i * (bh2 + gap2) + bh2 / 2 });
           }
-          g.statusY = topY2 + 5 * (bh2 + gap2) + 8;
+          g.statusY = topY2 + 6 * (bh2 + gap2) + 8;
         }
         return g;
       }
@@ -5149,6 +6815,7 @@
           ob.moveFreq = 0.80 + Math.min(score, 40) * 0.008;
         }
         obstacles.push(ob);
+        if (bossRush) return; /* tempe cuma dari boss */
         /* collectible every 3-5 gaps, offset toward a gap edge so
            grabbing it is a risk/reward line, never the safe center */
         gapsToCollectible -= 1;
@@ -5197,9 +6864,19 @@
 
       var skinBonusCount = 0; /* Pocong Merah: tempe collected toward +1 */
       var hopT = 9, hopScale = 1; /* Ambacong heavy-hop animation clock */
-      function startPlaying() {
+      function startPlaying(mode) {
         stopCharacterAudio(); /* retry silences the death backsound */
-        if (state !== 'storylore') storyRun = null; /* plain MAIN = free run */
+        if (mode) runMode = mode;
+        else if (state === 'dead' || state === 'paused') {
+          /* retry keeps the mode identity */
+        } else if (storyRun) runMode = 'cerita';
+        else runMode = 'normal';
+        bossRush = runMode === 'bossrush';
+        if (runMode === 'bossrush') { bossRushT = 0; bossRushWins = 0; }
+        if (runMode === 'cerita') storyHearts = 3;
+        if (state !== 'storylore' && runMode !== 'cerita') {
+          storyRun = null; /* plain MAIN = free run */
+        }
         reset(false);
         stats.runs += 1;
         stats.charRuns[selectedChar.id] =
@@ -5213,6 +6890,19 @@
         spawnObstacle(W + Math.max(170, W * 0.22), true);
         if (kliwonWorld()) {
           showBanner('JUMAT KLIWON', 'tempe dobel · bulan merah', '#ff6b5e');
+        } else if (calendarBonus()) {
+          showBanner('▦ ' + calendarToday().name.toUpperCase(),
+                     calendarBonus().label, MODE_ID.kalender.color);
+        }
+        if (runMode === 'ghost') {
+          showBanner('◐ GHOST', 'tempe dobel kalau di depan ghost',
+                     MODE_ID.ghost.color);
+        } else if (runMode === 'daily') {
+          showBanner('☀ MISI HARIAN', 'progres tempe misi dobel',
+                     MODE_ID.daily.color);
+        } else if (runMode === 'liga') {
+          showBanner('♜ LIGA RONGAWI', 'skor 10+ bonus 5 tempe',
+                     MODE_ID.liga.color);
         }
         showHint('dunia-hidup', 'dunia hidup: rintangan bergerak pelan, celah tetap adil');
         if (storyRun) {
@@ -5231,6 +6921,7 @@
         stopCharacterAudio(); /* menu silences the death backsound */
         storyRun = null; storyLore = null; versus = null;
         versusPick = null; countdown = null;
+        runMode = 'normal'; bossRush = false;
         reset(true);
         bgmUpdate();
       }
@@ -5327,6 +7018,13 @@
           storyRun = null;
         }
         stats.deaths += 1;
+        if (runMode === 'liga' && score >= 10) {
+          earnTempe(5);
+          showToast('BONUS LIGA!', '+5 tempe · skor ' + score);
+        }
+        if (bossRush && score > stats.bossRushBest) {
+          stats.bossRushBest = score;
+        }
         var todayKey = dailyDateKey();
         if (score > (stats.dayScores[todayKey] || 0)) {
           stats.dayScores[todayKey] = score;
@@ -5662,14 +7360,33 @@
             for (i = 0; i < menu.buttons.length; i++) {
               b = menu.buttons[i];
               if (!inRect(x, py, b)) continue;
-              if (b.id === 'main') startPlaying();
+              if (b.id === 'main') startPlaying('normal');
               else if (b.id === 'karakter') { sfxSelect(); openCharacters(); }
               else if (b.id === 'papan') { sfxSelect(); openLeaderboard(); }
               else if (b.id === 'tantangan') { sfxSelect(); openDaily(); }
               else if (b.id === 'pencapaian') { sfxSelect(); openAchievements(); }
               else if (b.id === 'ghost') { sfxSelect(); openGhostShare(); }
               else if (b.id === 'cerita') { sfxSelect(); openStory(); }
-              else if (b.id === 'versus') { sfxSelect(); openVersusSelect(); }
+              else if (b.id === 'versus') {
+                sfxSelect(); duelSetup.kind = '2p';
+                duelSetup.tournament = false; openVersusSelect();
+              }
+              else if (b.id === 'bot') {
+                sfxSelect(); openDuelSetup('bot', false);
+              }
+              else if (b.id === 'turnamen') {
+                sfxSelect(); openDuelSetup(duelSetup.kind, true);
+              }
+              else if (b.id === 'bossrush') startBossRush();
+              else if (b.id === 'gacha') { sfxSelect(); openPage('gacha'); }
+              else if (b.id === 'kalender') {
+                sfxSelect(); openPage('kalender');
+              }
+              else if (b.id === 'kartu') {
+                sfxSelect(); kartuMsg = '';
+                nameInput.value = playerName();
+                openPage('kartu');
+              }
               else if (b.id === 'liga') { sfxSelect(); ligaRollover(); openPage('liga'); }
               else if (b.id === 'trail') { sfxSelect(); openPage('trailshop'); }
               else if (b.id === 'profil') { sfxSelect(); openPage('profile'); }
@@ -5743,6 +7460,11 @@
           if (!hasXY) { goTitle(); }
           else {
             var dpage = dailyLayout();
+            if (dpage.main && inRect(x, py, dpage.main)) {
+              sfxSelect(); startPlaying('daily');
+              spawnRipple(x, y);
+              return;
+            }
             if (inRect(x, py, dpage.back)) {
               sfxSelect();
               goTitle();
@@ -5777,6 +7499,12 @@
               }
               else if (b.id === 'bagikan') exportGhostCode();
               else if (b.id === 'lawan') importGhostCode(ghostInput.value);
+              else if (b.id === 'main') {
+                sfxSelect(); ghostOn = true;
+                try { localStorage.setItem(GHOST_ON_KEY, '1'); }
+                catch (e) { /* private mode */ }
+                startPlaying('ghost');
+              }
               else if (b.id === 'hapus') clearRivalGhost();
               else if (b.id === 'back') { sfxSelect(); goTitle(); }
               spawnRipple(x, y);
@@ -5895,6 +7623,104 @@
           }
           doFlap();
         }
+        else if (state === 'duelsetup') {
+          if (!hasXY) { goTitle(); }
+          else {
+            var dupage = duelSetupLayout();
+            if (inRect(x, py, dupage.back)) {
+              sfxSelect(); goTitle(); spawnRipple(x, y); return;
+            }
+            if (inRect(x, py, dupage.start)) {
+              sfxSelect(); openVersusSelect();
+              spawnRipple(x, y); return;
+            }
+            var duOpts = [
+              ['2p', 'bot'], ['sekali', 'bo5'],
+              ['pemula', 'penjaga', 'legenda'], ['acak', 'pilih']
+            ];
+            for (i = 0; i < dupage.rows.length; i++) {
+              var rects = duelOptionRects(dupage.rows[i], duOpts[i].length);
+              for (var dj = 0; dj < rects.length; dj++) {
+                if (!inRect(x, py, rects[dj])) continue;
+                var val = duOpts[i][dj];
+                if (i === 0) {
+                  if (duelSetup.tournament || val === 'bot') {
+                    duelSetup.kind = val;
+                  }
+                } else if (i === 1) {
+                  duelSetup.tournament = val === 'bo5';
+                } else if (i === 2 && duelSetup.kind === 'bot') {
+                  duelSetup.difficulty = val;
+                } else if (i === 3 && duelSetup.kind === 'bot') {
+                  duelSetup.botPick = val;
+                }
+                sfxSelect();
+                spawnRipple(x, y);
+                return;
+              }
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
+        else if (state === 'gacha' || state === 'koleksi' ||
+                 state === 'kalender' || state === 'kartu') {
+          if (!hasXY) { goTitle(); }
+          else if (state === 'gacha') {
+            var gpage2 = gachaLayout();
+            if (inRect(x, py, gpage2.pull)) gachaPull();
+            else if (inRect(x, py, gpage2.koleksi)) {
+              sfxSelect(); openPage('koleksi');
+            } else if (inRect(x, py, gpage2.back)) {
+              sfxSelect(); goTitle();
+            }
+            spawnRipple(x, y);
+            return;
+          } else if (state === 'koleksi') {
+            var kpage = koleksiLayout();
+            if (inRect(x, py, kpage.back)) {
+              sfxSelect(); openPage('gacha');
+              spawnRipple(x, y); return;
+            }
+            for (i = 0; i < kpage.cards.length; i++) {
+              if (!inRect(x, py, kpage.cards[i])) continue;
+              var kitem = GACHA_ITEMS[kpage.cards[i].index];
+              if (gachaState.owned[kitem.id]) {
+                equipGachaItem(kitem);
+                showToast(isItemEquipped(kitem) ? 'DIPAKAI!' : 'DILEPAS',
+                          kitem.name);
+              } else {
+                tone(170, 115, 0.10, 'triangle', 0.08);
+                showToast('BELUM PUNYA',
+                          kitem.name + ' · ' + RARITY[kitem.rarity].label +
+                          ' dari gacha');
+              }
+              spawnRipple(x, y);
+              return;
+            }
+            spawnRipple(x, y);
+            return;
+          } else if (state === 'kalender') {
+            if (inRect(x, py, calendarLayout().back)) {
+              sfxSelect(); goTitle();
+            }
+            spawnRipple(x, y);
+            return;
+          } else { /* kartu */
+            var kapage = kartuLayout();
+            if (inRect(x, py, kapage.share)) sharePlayerCard();
+            else if (inRect(x, py, kapage.back)) {
+              var nm2 = sanitizeName(nameInput.value);
+              if (nm2) {
+                try { localStorage.setItem(NAME_KEY, nm2); }
+                catch (e) { /* private */ }
+              }
+              sfxSelect(); goTitle();
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
         else if (state === 'trailshop' || state === 'liga' ||
                  state === 'profile') {
           if (!hasXY) { goTitle(); }
@@ -5909,6 +7735,12 @@
                   return;
                 }
               }
+            }
+            if (state === 'liga' && npage.main &&
+                inRect(x, py, npage.main)) {
+              sfxSelect(); startPlaying('liga');
+              spawnRipple(x, y);
+              return;
             }
             if (state === 'liga' && npage.claim &&
                 inRect(x, py, npage.claim)) {
@@ -5957,13 +7789,22 @@
         }
         else if (state === 'versus') {
           if (!hasXY) {
-            if (versus && versus.winner) startVersus();
+            if (versus && versus.winner) {
+              if (versus.tournament && duelSeries.champion) {
+                duelSeries = { p1: 0, p2: 0, round: 1, champion: 0 };
+              }
+              startVersus();
+            }
             else if (versus) versusFlap(versus.p1);
           } else if (versus) {
             var vpage = versusLayout();
             if (versus.winner) {
               if (inRect(x, py, vpage.buttons[0])) {
-                sfxSelect(); startVersus(); /* rematch, same picks */
+                sfxSelect();
+                if (versus.tournament && duelSeries.champion) {
+                  duelSeries = { p1: 0, p2: 0, round: 1, champion: 0 };
+                }
+                startVersus(); /* rematch / next round, same picks */
               } else if (inRect(x, py, vpage.buttons[1])) {
                 sfxSelect(); openVersusSelect();
               } else if (inRect(x, py, vpage.buttons[2])) {
@@ -5975,6 +7816,8 @@
               sfxSelect(); goTitle();
             } else if (countdown && !countdown.go) {
               /* tap selama countdown diabaikan */
+            } else if (versus.kind === 'bot') {
+              versusFlap(versus.p1); /* tap di mana saja */
             } else {
               versusFlap(py < playH / 2 ? versus.p1 : versus.p2);
             }
@@ -6157,6 +8000,7 @@
         }
         if (!countdown) updateHint(dt);
         updateTrailFx(dt);
+        updatePet(dt);
         updateReactive(dt, speed);
 
         /* countdown: characters hover idle, obstacles hold still,
@@ -6235,13 +8079,17 @@
             state === 'achievements' || state === 'ghostshare' ||
             state === 'story' || state === 'storylore' ||
             state === 'trailshop' || state === 'liga' ||
-            state === 'profile' || state === 'versusselect') {
+            state === 'profile' || state === 'versusselect' ||
+            state === 'duelsetup' || state === 'gacha' ||
+            state === 'koleksi' || state === 'kalender' ||
+            state === 'kartu') {
           /* cards/rows carry the show; background keeps drifting */
           bird.angle = 0;
           return;
         }
 
         if (state === 'playing') {
+          if (bossRush && !(countdown && !countdown.go)) bossRushT += dt;
           hopT += dt;
           if (power.t > 0) {
             power.t -= dt;
@@ -6383,10 +8231,16 @@
                 setExpression('surprised', 0.95);
                 bird.squashV -= 6.5; /* near-miss squash */
                 sfxNyaris();
+                var nyFx = equippedItem('nyaris');
                 popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.75,
-                              text: 'NYARIS! +1', color: '#ffd166',
+                              text: nyFx && nyFx.id === 'nyaris-petir'
+                                ? '⚡ NYARIS PETIR! +1'
+                                : nyFx ? '★ NYARIS BINTANG! +1'
+                                : 'NYARIS! +1',
+                              color: nyFx ? nyFx.color : '#ffd166',
                               age: 0, maxLife: 0.95, size: 21 });
-                burst(bird.x, bird.y, 10, '#ffd166', 120, 0.5);
+                burst(bird.x, bird.y, nyFx ? 22 : 10,
+                      nyFx ? nyFx.color : '#ffd166', 150, 0.55);
               }
               if (Math.floor(score / 10) > Math.floor(prevScore / 10)) {
                 setExpression('proud', 1.25);
@@ -6445,6 +8299,11 @@
               var colValue = col.value || 1;
               var kliwonDouble = kliwonWorld();
               if (kliwonDouble) colValue *= 2; /* Jumat Kliwon: dobel */
+              var calBonus = calendarBonus();
+              if (calBonus) colValue = colValue * calBonus.mult + calBonus.add;
+              var ghostDouble = runMode === 'ghost' && ghostAlive &&
+                                score > ghostScoreNow;
+              if (ghostDouble) colValue *= 2;
               /* COMBO TEMPE: consecutive pickups; every 5th pays double */
               combo += 1;
               if (combo > comboBest) comboBest = combo;
@@ -6455,7 +8314,7 @@
               }
               if (col.golden) activatePower();
               runCollected += 1;
-              dailyProgress('tempe', 1, 'add');
+              dailyProgress('tempe', runMode === 'daily' ? 2 : 1, 'add');
               earnTempe(colValue); /* wallet + lifetime; unlocks key off lifetime */
               if (selectedChar.id === 'ambacong' && skinEquipped(selectedChar)) {
                 /* Pocong Merah utility: +1 bonus every 5 tempe in a run */
@@ -6473,7 +8332,11 @@
               burst(col.x, col.y, 14, col.golden ? '#ffd166' : selectedChar.accent, 130, 0.55);
               burst(col.x, col.y, 6, '#ffffff', 80, 0.4);
               popups.push({ x: col.x, y: col.y - col.r - 8,
-                            text: comboDouble
+                            text: ghostDouble
+                              ? 'GHOST DOBEL +' + colValue + '!'
+                              : calBonus
+                              ? '+' + colValue + ' ' + calBonus.label
+                              : comboDouble
                               ? 'COMBO x' + combo + ' DOBEL +' + colValue + '!'
                               : kliwonDouble
                               ? '+' + colValue + ' TEMPE KLIWON!'
@@ -6500,7 +8363,9 @@
           /* collisions (a shield power-up eats exactly one hit) */
           if (invulnT <= 0 &&
               (bird.y - hitR <= 0 || bird.y + hitR >= playH)) {
-            if (!shieldSave(null)) { die(); return; }
+            if (!shieldSave(null) && !storyHeartSave(null)) {
+              die(); return;
+            }
           }
           if (invulnT <= 0) {
             for (i = 0; i < obstacles.length; i++) {
@@ -6508,7 +8373,9 @@
               var inset = 5;
               if (circleRect(bird.x, bird.y, hitR, o.x + inset, -40, o.w - inset * 2, o.gapTop + 40 - inset) ||
                   circleRect(bird.x, bird.y, hitR, o.x + inset, o.gapBottom + inset, o.w - inset * 2, playH - o.gapBottom + 40)) {
-                if (!shieldSave(o)) { die(); return; }
+                if (!shieldSave(o) && !storyHeartSave(o)) {
+                  die(); return;
+                }
                 break;
               }
             }
@@ -6727,7 +8594,8 @@
       /* ---------------- share score card ---------------- */
       var lastShare = null; /* {w,h,size,method} for play-test assertions */
       function rrOn(c, x, y, w, h, r) {
-        r = Math.min(r, w / 2, h / 2);
+        if (w <= 0 || h <= 0) { c.beginPath(); return; }
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
         c.beginPath();
         c.moveTo(x + r, y);
         c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
@@ -7827,6 +9695,9 @@
       /* shadow on the ground / water + per-world rim light */
       function rimColor() {
         if (kliwonWorld()) return '#ff4a3a';
+        var variant = typeof variantFor === 'function'
+          ? variantFor(selectedChar) : null;
+        if (variant && !inVersusDraw) return variant.color;
         var t = selectedChar.theme;
         if (t === 'vm') return '#2dd4bf';
         if (t === 'lake') return '#bfe0ff';
@@ -9341,11 +11212,32 @@
             Math.floor(time * 14) % 2 === 0) ctx.globalAlpha = 0.45;
         /* soft glow so the character pops on the dark desktop */
         var glowR = Math.max(dw, dh) * 0.95 * birdScale;
+        var auraItem = !inVersusDraw && typeof equippedItem === 'function'
+          ? equippedItem('aura') : null;
+        var variantItem = !inVersusDraw && typeof variantFor === 'function'
+          ? variantFor(selectedChar) : null;
         var glow = ctx.createRadialGradient(bird.x, bird.y, 4, bird.x, bird.y, glowR);
-        glow.addColorStop(0, selectedChar.glow);
+        glow.addColorStop(0, auraItem ? hexA(auraItem.color, 0.42)
+                          : variantItem ? hexA(variantItem.color, 0.34)
+                          : selectedChar.glow);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(bird.x, bird.y, glowR, 0, Math.PI * 2); ctx.fill();
+        if (auraItem) {
+          ctx.save();
+          ctx.strokeStyle = auraItem.color;
+          ctx.globalAlpha = 0.55 + 0.30 * Math.sin(time * 5);
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([9, 7]);
+          ctx.lineDashOffset = -time * 42;
+          ctx.beginPath();
+          ctx.arc(bird.x, bird.y,
+                  Math.max(dw, dh) * birdScale * 0.62, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
 
         if (selectedChar.theme === 'hall' &&
             (state === 'playing' || state === 'title' || state === 'dead')) {
@@ -9394,6 +11286,7 @@
              head-turn squash toward the camera */
           ctx.drawImage(flySprite, -dw / 2, -dh / 2, dw, dh);
           ctx.imageSmoothingEnabled = true;
+          drawEquippedOnBird(dw, dh);
         } else {
           ctx.fillStyle = selectedChar.accent;
           ctx.beginPath(); ctx.arc(0, 0, hitR + 8, 0, Math.PI * 2); ctx.fill();
@@ -11217,11 +13110,19 @@
         ctx.font = '600 12px "IBM Plex Mono", monospace';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(232,242,255,0.95)';
-        var barLabel = state === 'versus'
-          ? 'mode 2 pemain — Virtual Machine'
-          : state === 'versusselect'
+        var barLabel = state === 'versus' && versus
+          ? (versus.tournament ? 'turnamen bo5 — Virtual Machine'
+             : versus.kind === 'bot' ? 'lawan bot — Virtual Machine'
+             : 'mode 2 pemain — Virtual Machine')
+          : state === 'versusselect' || state === 'duelsetup'
             ? 'pilih karakter — Virtual Machine'
-            : selectedChar.barLabel;
+            : state === 'gacha' || state === 'koleksi'
+              ? 'gacha tempe — Virtual Machine'
+              : state === 'kalender'
+                ? 'kalender rongawi — Virtual Machine'
+                : state === 'kartu'
+                  ? 'kartu pemain — Virtual Machine'
+                  : selectedChar.barLabel;
         ctx.fillText(barLabel, 64, cy + 0.5);
 
         if (W >= 420) {
@@ -11364,7 +13265,7 @@
       }
 
       /* shared menu button: primary = selected character's accent */
-      function drawMenuButton(b, label, primary, alert) {
+      function drawMenuButton(b, label, primary, alert, dotColor) {
         ctx.save();
         ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
         if (primary) {
@@ -11409,7 +13310,17 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = primary ? selectedChar.btnText
           : (alert ? '#ffb3a3' : '#ffffff');
-        ctx.fillText(label, 0, 1);
+        ctx.fillText(label, dotColor ? 5 : 0, 1);
+        if (dotColor) {
+          /* mode identity dot: each mode its own colour */
+          ctx.fillStyle = dotColor;
+          ctx.beginPath();
+          ctx.arc(-labelW / 2 - 4, 0, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -11448,20 +13359,48 @@
                          (claimable ? ' ●' + claimable : ' ' + dailyDoneCount() + '/3'),
                        pencapaian: 'PENCAPAIAN',
                        cerita: 'CERITA',
-                       ghost: ghostOn ? 'GHOST RACE' : 'GHOST: OFF ○',
+                       ghost: ghostOn ? 'GHOST' : 'GHOST OFF ○',
                        cara: 'CARA MAIN', baru: 'APA YG BARU',
-                       versus: '2 PEMAIN', liga: 'LIGA RONGAWI',
+                       versus: '2 PEMAIN', bot: 'LAWAN BOT',
+                       turnamen: 'TURNAMEN', bossrush: 'BOSS RUSH',
+                       liga: 'LIGA', kalender: 'KALENDER',
+                       gacha: 'GACHA ★', kartu: 'KARTU PEMAIN',
                        trail: 'TRAIL SHOP', profil: 'PROFIL',
-                       suara: muted ? 'SUARA: OFF ○' : 'SUARA: ON ●' };
+                       suara: muted ? 'SUARA OFF ○' : 'SUARA ON ●' };
         for (var i = 0; i < geom.buttons.length; i++) {
           var b = geom.buttons[i];
+          var mid = modeIdForButton(b.id);
           drawMenuButton(b, labels[b.id], b.id === 'main',
-                         (b.id === 'suara' && muted) || (b.id === 'ghost' && !ghostOn));
+                         (b.id === 'suara' && muted) || (b.id === 'ghost' && !ghostOn),
+                         mid && b.id !== 'main' ? mid.color : null);
         }
         if (audioLoadFailed()) {
           ctx.font = '600 11.5px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(255,179,163,0.95)';
           ctx.fillText('suara gagal dimuat', cx, playH - 12);
+        }
+        var calEv = calendarToday();
+        if (calEv && !jumatKliwonActive()) {
+          var calText = '▦ ' + calEv.name.toUpperCase() + ' · ' +
+                        calEv.desc;
+          ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+          var calW = Math.min(W - 24, ctx.measureText(calText).width + 44);
+          var calX = geom.landscape ? geom.previewX : cx;
+          var calY = geom.landscape ? geom.quoteY + 22
+                   : (playH - 30 > (geom.hintY || geom.rankY) + 26
+                      ? playH - 30 : geom.quoteY + 22);
+          while (calText.length > 14 &&
+                 ctx.measureText(calText).width > calW - 44) {
+            calText = calText.slice(0, -1);
+          }
+          ctx.fillStyle = 'rgba(10,32,44,0.90)';
+          rr(calX - calW / 2, calY - 14, calW, 28, 14); ctx.fill();
+          ctx.strokeStyle = MODE_ID.kalender.color;
+          ctx.lineWidth = 1.5;
+          rr(calX - calW / 2, calY - 14, calW, 28, 14); ctx.stroke();
+          drawCollectibleIcon(ctx, calX - calW / 2 + 18, calY, 9, 0.7, true);
+          ctx.fillStyle = '#dff4ff';
+          ctx.fillText(calText, calX + 12, calY + 1);
         }
         if (jumatKliwonActive()) {
           /* event banner: red moon + the honest window, in the menu */
@@ -11930,7 +13869,7 @@
         dimPage();
         ensureDaily();
         var page = dailyLayout();
-        drawPageTitle('TANTANGAN HARIAN', page.titleY, page.titleSize);
+        drawPageTitle('☀ TANTANGAN HARIAN', page.titleY, page.titleSize);
         var now = new Date();
         ctx.font = '600 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.75)';
@@ -12005,6 +13944,7 @@
         ctx.fillStyle = 'rgba(255,209,102,0.90)';
         ctx.fillText(footer, W / 2, page.footerY);
         drawMenuButton(page.back, '← KEMBALI', false);
+        drawMenuButton(page.main, '☀ MAIN MISI', true);
       }
 
       function tutorialSteps() {
@@ -12019,7 +13959,13 @@
           { head: 'NYARIS! = BONUS',
             body: 'Lewat mepet banget di tepi celah tanpa nabrak ngasih +1 NYARIS. Berani mepet, skor naik lebih cepat.' },
           { head: 'MODE 2 PEMAIN: ATAS vs BAWAH',
-            body: 'Satu HP, layar belah atas-bawah. P1 dan P2 pilih karakter sendiri dulu (boleh sama), countdown 3-2-1, lalu P1 tap atas, P2 tap bawah — lane dan world masing-masing. Yang mati duluan kalah!' }
+            body: 'Satu HP, layar belah atas-bawah. P1 dan P2 pilih karakter sendiri dulu (boleh sama), countdown 3-2-1, lalu P1 tap atas, P2 tap bawah — lane dan world masing-masing. Yang mati duluan kalah!' },
+          { head: 'TIAP MODE BEDA RASA',
+            body: 'NORMAL: tempe + combo, Hujan Tempe bisa muncul. CERITA: target stage + lore, 3 hati per stage. BOSS RUSH: boss tiap 10 skor + timer, tempe cuma dari boss.' },
+          { head: 'DUEL, BOT & TURNAMEN',
+            body: 'LAWAN BOT: duel lawan AI (Pemula/Penjaga/Legenda). TURNAMEN: best of 5, duluan 3 ronde juara. Di duel ada tempe rebut di tengah divider: terbang mepet tengah buat ngambil +2.' },
+          { head: 'GHOST, MISI, LIGA, GACHA',
+            body: 'GHOST: tempe dobel kalau di depan ghost. MISI: progres tempe dobel. LIGA: skor 10+ bonus tempe. GACHA: 20 tempe/pull, 33 item koleksi (trail, skin, aksesoris, aura, pet) + pity.' }
         ];
       }
       function drawPanel(page, title) {
@@ -12108,6 +14054,24 @@
             ctx.fillText('P1 · TAP ATAS', cx, ly1 + laneH2 / 2);
             ctx.fillStyle = '#ffd166';
             ctx.fillText('P2 · TAP BAWAH', cx, ly2 + laneH2 / 2);
+        } else if (tutorialStep >= 5) {
+          var chipDefs = tutorialStep === 5
+            ? [MODE_ID.normal, MODE_ID.cerita, MODE_ID.bossrush]
+            : tutorialStep === 6
+              ? [MODE_ID.bot, MODE_ID.turnamen, MODE_ID.versus]
+              : [MODE_ID.ghost, MODE_ID.daily, MODE_ID.gacha];
+          for (var chi = 0; chi < 3; chi++) {
+            var chipY = artY + (chi - 1) * (page.landscape ? 34 : 42);
+            var chipW = Math.min(p.w - 110, 250);
+            ctx.fillStyle = 'rgba(8,18,36,0.88)';
+            rr(cx - chipW / 2, chipY - 15, chipW, 30, 15); ctx.fill();
+            ctx.strokeStyle = chipDefs[chi].color; ctx.lineWidth = 1.8;
+            rr(cx - chipW / 2, chipY - 15, chipW, 30, 15); ctx.stroke();
+            ctx.font = '700 13px "IBM Plex Mono", monospace';
+            ctx.fillStyle = chipDefs[chi].color;
+            ctx.fillText(chipDefs[chi].icon + ' ' + chipDefs[chi].name,
+                         cx, chipY + 1);
+          }
         } else {
           drawCollectibleIcon(ctx, cx, artY, page.landscape ? 34 : 42, 0.7);
           var chips = ['25', '75', '150', '300', '450', '600'];
@@ -12148,12 +14112,13 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
-          'MODE 2 PEMAIN: P1 & P2 PILIH KARAKTER SENDIRI, WORLD PER LANE',
-          'COUNTDOWN 3-2-1-GO DI SEMUA MODE, GA KAGET LAGI',
-          'YANG KALAH DI 2P: DEATH MEME + SUARA KARAKTERNYA SENDIRI',
-          'AMBALANAK MENYAMPING DI SEMUA TEMPAT: menu, kartu, siluet, main, mati',
-          'HUJAN TEMPE: event langka, tangkap tempe 10 detik',
-          'TRAIL SHOP + LIGA RONGAWI mingguan + hadiah tempe'
+          'LAWAN BOT: Pemula / Penjaga / Legenda Rongawi',
+          'TURNAMEN BEST OF 5: duluan 3 ronde juara + trofi',
+          'BOSS RUSH: boss tiap 10 skor, tempe cuma dari boss',
+          'GACHA TEMPE + KOLEKSI: 33 item, pity, duplikat jadi tempe',
+          'KALENDER RONGAWI: ultah karakter + Hari Tempe, bonus dunia',
+          'KARTU PEMAIN: nama, gelar, frame, bisa dibagikan',
+          'TIAP MODE BEDA: warna, aturan & reward sendiri (CARA MAIN)'
         ];
         var listTop = p.y + (page.landscape ? 66 : 84);
         var rowH = (page.next.y - 18 - listTop) / items.length;
@@ -12205,6 +14170,7 @@
         ctx.fillStyle = rivalGhost ? '#67e8f9' : 'rgba(190,205,255,0.75)';
         ctx.fillText(info2, page.infoX, page.infoY + 11);
         var labels = {
+          main: '◐ MAIN GHOST',
           toggle: ghostOn ? 'GHOST: ON ●' : 'GHOST: OFF ○',
           bagikan: 'BAGIKAN GHOST',
           lawan: 'LAWAN GHOST',
@@ -12215,7 +14181,7 @@
           var b = page.buttons[i];
           var dim = b.id === 'hapus' && !rivalGhost;
           if (dim) ctx.globalAlpha = 0.45;
-          drawMenuButton(b, labels[b.id], b.id === 'bagikan',
+          drawMenuButton(b, labels[b.id], b.id === 'main',
                          (b.id === 'toggle' && !ghostOn));
           ctx.globalAlpha = 1;
         }
@@ -13061,13 +15027,16 @@
         drawBubbles();
         drawHujan();
         drawGhost();
-        if (state !== 'characters' && state !== 'leaderboard' &&
+          if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
             state !== 'achievements' && state !== 'ghostshare' &&
             state !== 'story' && state !== 'storylore' &&
             state !== 'trailshop' && state !== 'liga' &&
             state !== 'profile' && state !== 'versus' &&
-            state !== 'versusselect') drawBird();
+            state !== 'versusselect' && state !== 'duelsetup' &&
+            state !== 'gacha' && state !== 'koleksi' &&
+            state !== 'kalender' && state !== 'kartu') drawBird();
+        drawPet();
         drawPowerAura();
         drawExpression();
         drawReactiveFront();
@@ -13093,8 +15062,13 @@
         else if (state === 'profile') drawProfile();
         else if (state === 'versusselect') drawVersusSelect();
         else if (state === 'versus') drawVersus();
-        else if (state === 'playing') { drawBossPresence(); drawScore(); drawGhostHud(); drawHintBanner(); }
-        else if (state === 'paused') { drawScore(); drawPause(); }
+        else if (state === 'duelsetup') drawDuelSetup();
+        else if (state === 'gacha') drawGacha();
+        else if (state === 'koleksi') drawKoleksi();
+        else if (state === 'kalender') drawKalender();
+        else if (state === 'kartu') drawKartu();
+        else if (state === 'playing') { drawBossPresence(); drawScore(); drawModeChip(); drawGhostHud(); drawHintBanner(); }
+        else if (state === 'paused') { drawScore(); drawModeChip(); drawPause(); }
         else drawGameOver();
         if (state === 'playing' || state === 'versus') drawBanner();
         drawCountdown();
@@ -13149,9 +15123,11 @@
          pinned to the panel's name field; hidden the moment play resumes */
       var nameInputShown = false;
       function syncNameInput() {
-        var show = state === 'dead' && panelT > 0.38 && score > 0;
+        var show = (state === 'dead' && panelT > 0.38 && score > 0) ||
+                   state === 'kartu';
         if (show) {
-          var nf = gameOverGeom().nameField;
+          var nf = state === 'kartu' ? kartuLayout().nameField
+                                     : gameOverGeom().nameField;
           nameInput.style.left = nf.x + 'px';
           nameInput.style.top = (playTop + nf.y) + 'px';
           nameInput.style.width = nf.w + 'px';
@@ -13172,12 +15148,26 @@
         e.stopPropagation(); /* typing must never flap / retry / pause */
         if (e.code === 'Enter') {
           e.preventDefault();
-          lbSubmitScore();
+          if (state === 'kartu') {
+            var nm = sanitizeName(nameInput.value);
+            if (nm) {
+              try { localStorage.setItem(NAME_KEY, nm); }
+              catch (err) { /* private */ }
+              kartuMsg = 'nama disimpan ✓';
+            }
+          } else lbSubmitScore();
           nameInput.blur();
         }
       });
       nameInput.addEventListener('input', function () {
         if (lbSubmitState === 'error') { lbSubmitState = 'idle'; lbSubmitMsg = ''; }
+        if (state === 'kartu') {
+          var nm = sanitizeName(nameInput.value);
+          if (nm) {
+            try { localStorage.setItem(NAME_KEY, nm); }
+            catch (e) { /* private */ }
+          }
+        }
       });
       var ghostInputShown = false;
       function syncGhostInput() {
@@ -13227,7 +15217,9 @@
                    state === 'achievements' || state === 'ghostshare' ||
                  state === 'trailshop' || state === 'liga' ||
                  state === 'profile' || state === 'versus' ||
-                 state === 'versusselect' ||
+                 state === 'versusselect' || state === 'duelsetup' ||
+                 state === 'gacha' || state === 'koleksi' ||
+                 state === 'kalender' || state === 'kartu' ||
                  state === 'story' || state === 'storylore') goTitle();
         } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') {
           e.preventDefault();
@@ -13238,7 +15230,8 @@
           /* P2 (bottom lane): S / ↓ — P1 (top) is W / ↑ / spasi
              via the press() branch above */
           e.preventDefault();
-          if (!e.repeat && versus && !versus.winner) {
+          if (!e.repeat && versus && !versus.winner &&
+              versus.kind !== 'bot') {
             userGestured = true;
             unlockCharacterAudio();
             versusFlap(e.code === 'KeyA' ? versus.p1 : versus.p2);
@@ -13562,10 +15555,70 @@
                                gapBottom: o.gapBottom };
                     }) },
               buttons: versusLayout().buttons.map(toScreen),
-              menuBtn: toScreen(versusLayout().menuBtn)
+              menuBtn: toScreen(versusLayout().menuBtn),
+              kind: versus.kind, tournament: versus.tournament,
+              difficulty: versus.difficulty,
+              rebut: versus.rebut ? { x: versus.rebut.x,
+                                      y: versus.rebut.y } : null
             } : null,
             eggs: { found: Object.keys(stats.eggs), bsodT: bsodT,
                     spot: eggSpot() },
+            dailyMain: toScreen(dailyLayout().main),
+            ligaMain: toScreen(ligaLayout().main),
+            runMode: runMode, bossRush: bossRush,
+            bossRushT: bossRushT, bossRushWins: bossRushWins,
+            storyHearts: storyHearts,
+            modeChip: (state === 'playing' || state === 'paused')
+              ? modeChipText() : null,
+            duelSetup: { kind: duelSetup.kind,
+                         tournament: duelSetup.tournament,
+                         difficulty: duelSetup.difficulty,
+                         botPick: duelSetup.botPick,
+                         rows: duelSetupLayout().rows.map(function (r, ri) {
+                           return duelOptionRects(r, [2, 2, 3, 2][ri])
+                             .map(toScreen);
+                         }),
+                         start: toScreen(duelSetupLayout().start),
+                         back: toScreen(duelSetupLayout().back) },
+            series: { p1: duelSeries.p1, p2: duelSeries.p2,
+                      round: duelSeries.round,
+                      champion: duelSeries.champion },
+            gacha: { owned: Object.keys(gachaState.owned),
+                     ownedCount: gachaOwnedCount(),
+                     total: GACHA_ITEMS.length,
+                     pity: gachaState.pity, pulls: gachaState.pulls,
+                     equip: gachaState.equip,
+                     anim: !!gachaAnim,
+                     last: gachaLast ? { id: gachaLast.item.id,
+                                         rarity: gachaLast.rarity,
+                                         dupe: gachaLast.dupe,
+                                         tempeBack: gachaLast.tempeBack }
+                                      : null,
+                     pull: toScreen(gachaLayout().pull),
+                     koleksi: toScreen(gachaLayout().koleksi),
+                     back: toScreen(gachaLayout().back),
+                     cards: koleksiLayout().cards.map(function (card) {
+                       var r = toScreen(card);
+                       r.itemId = card.id;
+                       r.owned = !!gachaState.owned[card.id];
+                       r.equipped = r.owned &&
+                         isItemEquipped(gachaItem(card.id));
+                       return r;
+                     }),
+                     koleksiBack: toScreen(koleksiLayout().back) },
+            kalender: { today: calendarToday()
+                          ? calendarToday().name : null,
+                        bonus: calendarBonus(),
+                        upcoming: upcomingCalendar(8).map(function (e) {
+                          return { name: e.name, days: e.days,
+                                   desc: e.desc };
+                        }),
+                        back: toScreen(calendarLayout().back) },
+            kartu: { name: playerName(), rank: rankInfo().title,
+                     msg: kartuMsg,
+                     share: toScreen(kartuLayout().share),
+                     back: toScreen(kartuLayout().back),
+                     nameField: toScreen(kartuLayout().nameField) },
             kunti: { surgeT: kuntiSurgeT, turnT: kuntiTurnT,
                      flyReady: !!(CHARACTERS[4].flyReady) },
             characterCards: charLayout().cards.map(function (card) {
@@ -13702,6 +15755,68 @@
           var card = buildShareCard();
           return { w: card.width, h: card.height,
                    dataUrlLength: card.toDataURL('image/png').length };
+        },
+        debugBot: function (difficulty, p1Id, p2Id) {
+          duelSetup.kind = 'bot'; duelSetup.tournament = false;
+          duelSetup.difficulty = difficulty || 'penjaga';
+          duelSetup.botPick = 'pilih';
+          var c1 = null, c2 = null;
+          CHARACTERS.forEach(function (c) {
+            if (c.id === p1Id) c1 = c;
+            if (c.id === p2Id) c2 = c;
+          });
+          versusPick = { turn: 2, p1: c1 || selectedChar, p2: c2,
+                         lockUntil: 0, kind: 'bot', tournament: false,
+                         difficulty: duelSetup.difficulty,
+                         botPick: 'pilih' };
+          duelSeries = { p1: 0, p2: 0, round: 1, champion: 0 };
+          startVersus(versusPick.p1, c2 || versusChar2());
+          return true;
+        },
+        debugTournament: function (kind, difficulty) {
+          duelSetup.kind = kind || '2p';
+          duelSetup.tournament = true;
+          if (difficulty) duelSetup.difficulty = difficulty;
+          openVersusSelect();
+          return true;
+        },
+        debugBossRush: function () { startBossRush(); return true; },
+        debugGachaPull: function (rarity) {
+          var res = gachaPull(rarity || null);
+          return res ? { id: res.item.id, rarity: res.rarity,
+                         dupe: res.dupe, tempeBack: res.tempeBack,
+                         wallet: wallet, lifetime: lifetime,
+                         pity: gachaState.pity } : null;
+        },
+        debugGrantItem: function (id) {
+          var item = gachaItem(id);
+          if (!item) return false;
+          gachaState.owned[id] = true;
+          saveGacha();
+          equipGachaItem(item, true);
+          return true;
+        },
+        debugSetPity: function (n) {
+          gachaState.pity = n; saveGacha(); return gachaState.pity;
+        },
+        debugCalendar: function (iso) {
+          calendarOverride = iso || null;
+          return { today: calendarToday() ? calendarToday().name : null,
+                   bonus: calendarBonus(),
+                   upcoming: upcomingCalendar(8).map(function (e) {
+                     return { name: e.name, days: e.days };
+                   }) };
+        },
+        debugPlayerCard: function () {
+          var card = buildPlayerCard();
+          return { w: card.width, h: card.height,
+                   dataUrlLength: card.toDataURL('image/png').length };
+        },
+        debugSetSeries: function (p1, p2) {
+          duelSeries.p1 = p1; duelSeries.p2 = p2;
+          duelSeries.round = p1 + p2 + 1;
+          duelSeries.champion = p1 >= 3 ? 1 : p2 >= 3 ? 2 : 0;
+          return duelSeries;
         }
       };
     })();
