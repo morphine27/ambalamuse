@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, GHOST. Tab HARIAN berisi TANTANGAN, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER, TRAIL SHOP, GACHA, KOLEKSI, PENCAPAIAN. Tab PROFIL berisi PROFIL, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Tiap mode beda warna, aturan, dan reward: Normal tempe combo dan Hujan Tempe, Cerita 3 hati per stage, Boss Rush boss tiap 10 skor dan tempe cuma dari boss, duel rebutan tempe tengah, Turnamen best of 5, Ghost tempe dobel kalau di depan, Misi progres tempe dobel, Liga bonus skor 10 plus. Gacha 20 tempe per tarik, 33 item koleksi dengan pity. Kalender Rongawi berisi ultah karakter, Hari Tempe, dan Jumat Kliwon dengan bonus tempe dunia. Kartu Pemain bisa edit nama dan dibagikan sebagai gambar. </p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, GHOST. Tab HARIAN berisi TANTANGAN, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER, TRAIL SHOP, GACHA, KOLEKSI, PENCAPAIAN. Tab PROFIL berisi PROFIL, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Tiap mode beda warna, aturan, dan reward: Normal tempe combo dan Hujan Tempe, Cerita 3 hati per stage, Boss Rush boss tiap 10 skor dan tempe cuma dari boss, duel rebutan tempe tengah, Turnamen best of 5, Ghost tempe dobel kalau di depan, Misi progres tempe dobel, Liga bonus skor 10 plus. Trail Shop berisi semua 10 jejak dengan harga umum 25, langka 60, epik 150 tempe, preview-nya animasi sama seperti pas terbang. Gacha 20 tempe per tarik, 33 item koleksi dengan pity. Kalender Rongawi berisi ultah karakter, Hari Tempe, dan Jumat Kliwon dengan bonus tempe dunia. Kartu Pemain bisa edit nama dan dibagikan sebagai gambar. </p>
 
     <script>
     (function () {
@@ -971,7 +971,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-menu-tab-rapi';
+      var BUILD_VERSION = '2026.12.11-trail-shop-lengkap';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -1977,13 +1977,45 @@
         }
       }
 
-      /* ---- TRAIL SHOP: cosmetic trails bought with tempe ---- */
+      /* ---- TRAIL SHOP: every cosmetic trail, bought with tempe ----
+         Economy (tuned 2026-12-11): a run pays ~6-10 tempe from
+         pickups (one every 3-5 gaps, avg value 1.64 with golden,
+         combo every 5th doubles), daily challenges add ~11/day,
+         boss +10, Jumat Kliwon doubles pickups in grave worlds.
+         Prices are one tier per rarity, identical in Shop, Gacha
+         and Koleksi: UMUM 25 (2-3 runs), LANGKA 60, EPIK 150 (a
+         casual week: ~27 tempe/day). Gacha stays 20/pull — cheaper
+         than buying umum direct, and the only source of the other
+         27 items — while skins sit at 50-75. Spending only touches
+         the wallet; character unlocks key off lifetime tempe, so
+         shopping never delays an unlock. Rarity of the six gacha
+         trails mirrors GACHA_ITEMS below; buying one here also
+         marks it owned in Koleksi, and one won in Gacha shows
+         DIMILIKI here. */
+      var TRAIL_PRICES = { umum: 25, langka: 60, epik: 150 };
       var TRAILS = [
-        { id: 'none', name: 'BAWAAN', price: 0, desc: 'jejak karakter', color: '#9db8dd' },
-        { id: 'api', name: 'JEJAK API', price: 60, desc: 'lidah api', color: '#ff8c42' },
-        { id: 'bintang', name: 'JEJAK BINTANG', price: 80, desc: 'bintang emas', color: '#ffd166' },
-        { id: 'daun', name: 'JEJAK DAUN', price: 50, desc: 'daun melayang', color: '#8bc34a' },
-        { id: 'biner', name: 'BINER EMAS', price: 120, desc: '0/1 emas VM', color: '#f5c86b' }
+        { id: 'none', name: 'BAWAAN', rarity: null, price: 0,
+          desc: 'jejak karakter', color: '#9db8dd' },
+        { id: 'daun', name: 'JEJAK DAUN', rarity: 'umum',
+          price: TRAIL_PRICES.umum, desc: 'daun melayang', color: '#8bc34a' },
+        { id: 'trail-salju', name: 'JEJAK SALJU', rarity: 'umum',
+          price: TRAIL_PRICES.umum, desc: 'kristal salju', color: '#dff4ff' },
+        { id: 'trail-koin', name: 'JEJAK KOIN', rarity: 'umum',
+          price: TRAIL_PRICES.umum, desc: 'koin berputar', color: '#f5c86b' },
+        { id: 'trail-hati', name: 'JEJAK HATI', rarity: 'umum',
+          price: TRAIL_PRICES.umum, desc: 'hati melayang', color: '#ff8fb3' },
+        { id: 'api', name: 'JEJAK API', rarity: 'langka',
+          price: TRAIL_PRICES.langka, desc: 'lidah api', color: '#ff8c42' },
+        { id: 'bintang', name: 'JEJAK BINTANG', rarity: 'langka',
+          price: TRAIL_PRICES.langka, desc: 'bintang emas', color: '#ffd166' },
+        { id: 'trail-petir', name: 'JEJAK PETIR', rarity: 'langka',
+          price: TRAIL_PRICES.langka, desc: 'sambaran petir', color: '#ffe14d' },
+        { id: 'trail-sakura', name: 'JEJAK SAKURA', rarity: 'langka',
+          price: TRAIL_PRICES.langka, desc: 'kelopak sakura', color: '#ffb7d5' },
+        { id: 'biner', name: 'BINER EMAS', rarity: 'epik',
+          price: TRAIL_PRICES.epik, desc: '0/1 emas VM', color: '#f5c86b' },
+        { id: 'trail-pelangi', name: 'JEJAK PELANGI', rarity: 'epik',
+          price: TRAIL_PRICES.epik, desc: 'spektrum penuh', color: '#ff8fb3' }
       ];
       var TRAIL_OWNED_KEY = 'ambalamuse-trails-owned';
       var TRAIL_EQUIP_KEY = 'ambalamuse-trails-equipped';
@@ -2005,21 +2037,37 @@
         }
         return TRAILS[0];
       }
+      function trailOwned(id) {
+        if (ownedTrails[id]) return true;
+        /* won in Gacha counts as owned in the shop (DIMILIKI) */
+        return typeof gachaState !== 'undefined' && !!gachaState &&
+               !!gachaState.owned[id];
+      }
       function buyOrEquipTrail(id) {
         var def = trailDef(id);
-        if (!ownedTrails[id]) {
+        if (!trailOwned(id)) {
           if (wallet < def.price) {
             tone(170, 115, 0.12, 'triangle', 0.09);
             showToast('TEMPE KURANG', def.name + ' butuh ' + def.price + ' tempe');
             return false;
           }
-          wallet -= def.price;
+          wallet -= def.price; /* wallet only; lifetime untouched */
           saveWallet();
           ownedTrails[id] = true;
           saveJSON(TRAIL_OWNED_KEY, ownedTrails);
+          if (typeof gachaState !== 'undefined' && gachaState &&
+              gachaItem(id)) {
+            /* bought here = owned in Koleksi too */
+            gachaState.owned[id] = true;
+            saveGacha();
+          }
           showToast('TRAIL BARU!', def.name + ' terpasang');
           sfxCollect();
         } else {
+          if (!ownedTrails[id]) {
+            ownedTrails[id] = true;
+            saveJSON(TRAIL_OWNED_KEY, ownedTrails);
+          }
           sfxSelect();
         }
         equippedTrail = id;
@@ -2051,9 +2099,11 @@
           if (p.kind === 'daun') p.vy = Math.min(p.vy + 26 * dt, 40);
         }
       }
-      function drawTrailFx() {
-        for (var i = 0; i < trailFx.length; i++) {
-          var p = trailFx[i];
+      /* ONE particle renderer for every cosmetic trail: gameplay
+         (drawTrailFx) and the live previews in Koleksi / Gacha /
+         Trail Shop all draw through here, so a preview can never
+         drift from what the trail actually looks like in flight. */
+      function drawTrailParticle(p) {
           var frac = p.age / p.maxLife;
           var a = clamp(frac < 0.15 ? frac / 0.15 : 1 - (frac - 0.15) / 0.85, 0, 1);
           ctx.save();
@@ -2142,6 +2192,11 @@
               ctx.arc(0, 0, p.r * (1 - frac * 0.4), 0, Math.PI * 2);
               ctx.fill();
             }
+          } else if (p.kind === 'none') {
+            ctx.fillStyle = selectedChar.accent;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r * (1 - frac * 0.4), 0, Math.PI * 2);
+            ctx.fill();
           } else { /* biner emas */
             ctx.rotate(Math.sin(p.phase) * 0.4);
             ctx.font = '700 ' + (p.r * 3.4) + 'px "IBM Plex Mono", monospace';
@@ -2150,34 +2205,115 @@
             ctx.fillText(p.glyph, 0, 0);
           }
           ctx.restore();
+          ctx.globalAlpha = 1;
+      }
+      function drawTrailFx() {
+        for (var i = 0; i < trailFx.length; i++) {
+          drawTrailParticle(trailFx[i]);
         }
-        ctx.globalAlpha = 1;
+      }
+      /* mini flying character at the head of a trail preview:
+         the player's own selected character (side-profile fly
+         sprite where a character has one), bobbing in place */
+      function drawTrailPreviewChar(headX, headY, charSize) {
+        var c = selectedChar;
+        var useFly = !!(c.flyReady && c.flyImg);
+        var img = useFly ? c.flyImg : charSprite(c);
+        var asp = useFly ? c.flyAspect : c.aspect;
+        var dh = charSize, dw = dh * asp;
+        if (dw > charSize * 1.2) { dw = charSize * 1.2; dh = dw / asp; }
+        ctx.save();
+        ctx.translate(headX, headY);
+        ctx.rotate(Math.sin(uiTime * 3.2 + 0.6) * 0.07);
+        if ((useFly || c.ready) && img) {
+          if (c.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+          ctx.imageSmoothingEnabled = true;
+        } else {
+          /* silhouette fallback while the sprite loads */
+          ctx.fillStyle = 'rgba(10,18,38,0.92)';
+          ctx.strokeStyle = c.accent; ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.08, dw * 0.42, dh * 0.40, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(dw * 0.16, -dh * 0.34, dh * 0.20, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+        if (c.id === 'iwak-tempe' && c.ready) {
+          drawIwakHelmet(headX, headY, dw * HELMET_R, 0);
+        }
+      }
+      /* Animated live trail preview: particles spawn at the mini
+         character on the same 0.055s cadence, with the same size /
+         lifetime / spread ranges as emitShopTrail(), stream left,
+         drift per kind (api rises, daun settles, salju sways) and
+         fade exactly like gameplay. Deterministic from uiTime —
+         no per-card state — and seeded per trail kind so cards
+         side by side never pulse in lockstep. */
+      function drawTrailLivePreview(kind, headX, cy, length, pScale,
+                                    charSize) {
+        var seed = 0;
+        for (var si = 0; si < kind.length; si++) {
+          seed = (seed * 31 + kind.charCodeAt(si)) % 997;
+        }
+        var bob = Math.sin(uiTime * 3.2) * charSize * 0.06;
+        var headY = cy + bob;
+        var interval = 0.055;
+        var t = uiTime + seed * 0.371;
+        var spawnBase = Math.floor(t / interval);
+        var count = Math.ceil(1.12 / interval);
+        var speed = length / 0.9;
+        for (var i = count - 1; i >= 0; i--) {
+          var k = spawnBase - i;
+          var age = t - k * interval;
+          var maxLife = 0.65 + hash1(k * 3.7 + seed) * 0.45;
+          if (age < 0 || age >= maxLife) continue;
+          var phase = hash1(k * 5.3 + seed * 1.7) * Math.PI * 2;
+          var y = headY +
+            (hash1(k * 7.9 + seed * 2.3) - 0.5) * charSize * 0.62 +
+            (hash1(k * 9.1 + seed) - 0.5) * 40 * pScale * age +
+            Math.sin(age * 6 + phase) * 3 * pScale;
+          if (kind === 'api') y -= 30 * age * age * pScale;
+          if (kind === 'daun') y += 14 * age * age * pScale;
+          if (kind === 'trail-salju') {
+            y += Math.sin(age * 3 + phase) * 6 * pScale;
+          }
+          drawTrailParticle({
+            kind: kind,
+            x: headX - charSize * 0.34 - age * speed,
+            y: y,
+            r: (3 + hash1(k * 4.3 + seed * 3.1) * 4.5) * pScale,
+            age: age, maxLife: maxLife, phase: phase,
+            glyph: hash1(k * 6.7 + seed) < 0.5 ? '0' : '1'
+          });
+        }
+        drawTrailPreviewChar(headX, headY, charSize);
       }
       function trailLayout() {
         var landscape = W > playH * 1.15;
         var titleY = landscape ? 28 : playH * 0.058;
         var back = pageBackButton(landscape);
-        var cards = [], i;
-        if (landscape) {
-          var cw = Math.min(150, (W - 48 - 40) / 5);
-          var ch = clamp(playH * 0.52, 130, 168);
-          var totalW = cw * 5 + 40;
-          var cy = titleY + 44 + Math.max(0, (back.y - 12 - (titleY + 44) - ch) / 2);
-          for (i = 0; i < TRAILS.length; i++) {
-            cards.push({ id: TRAILS[i].id, index: i,
-                         x: (W - totalW) / 2 + i * (cw + 10), y: cy,
-                         w: cw, h: ch, centerX: (W - totalW) / 2 + i * (cw + 10) + cw / 2,
-                         centerY: cy + ch / 2 });
-          }
-        } else {
-          var pw = Math.min(440, W - 28);
-          var chh = clamp((back.y - 14 - (titleY + 52) - 32) / 5, 62, 92);
-          var startY = titleY + 52;
-          for (i = 0; i < TRAILS.length; i++) {
-            cards.push({ id: TRAILS[i].id, index: i, x: (W - pw) / 2,
-                         y: startY + i * (chh + 8), w: pw, h: chh,
-                         centerX: W / 2, centerY: startY + i * (chh + 8) + chh / 2 });
-          }
+        var cols = landscape ? 6 : 2;
+        var rows = Math.ceil(TRAILS.length / cols);
+        var top = titleY + (landscape ? 46 : 54);
+        var bot = back.y - 10;
+        var pw = Math.min(landscape ? 980 : 440, W - 24);
+        var cw = (pw - (cols - 1) * 8) / cols;
+        if (cw > 156) { cw = 156; pw = cw * cols + (cols - 1) * 8; }
+        var ch = clamp((bot - top - (rows - 1) * 8) / rows, 62,
+                       landscape ? 170 : 118);
+        var gridH = rows * ch + (rows - 1) * 8;
+        var startY = top + Math.max(0, (bot - top - gridH) / 2);
+        var cards = [];
+        for (var i = 0; i < TRAILS.length; i++) {
+          var col = i % cols, row = Math.floor(i / cols);
+          var x = (W - pw) / 2 + col * (cw + 8);
+          var y = startY + row * (ch + 8);
+          cards.push({ id: TRAILS[i].id, index: i, x: x, y: y,
+                       w: cw, h: ch, centerX: x + cw / 2,
+                       centerY: y + ch / 2 });
         }
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
@@ -2185,108 +2321,72 @@
                  cards: cards, back: back };
       }
       function drawTrailPreview(def, cx, cy, scale) {
-        /* mini trail swatch: dots streaming left of a tempe */
-        for (var i = 0; i < 6; i++) {
-          var x = cx - i * 13 * scale;
-          var y = cy + Math.sin(i * 1.3 + uiTime * 4) * 5 * scale;
-          var a = 1 - i * 0.14;
-          ctx.save();
-          ctx.globalAlpha = a;
-          ctx.translate(x, y);
-          if (def.id === 'api') {
-            ctx.fillStyle = i < 2 ? '#ffd166' : '#ff8c42';
-            ctx.beginPath(); ctx.arc(0, 0, (6 - i * 0.6) * scale, 0, Math.PI * 2); ctx.fill();
-          } else if (def.id === 'bintang') {
-            ctx.rotate(i * 0.7 + uiTime * 2);
-            ctx.fillStyle = '#ffd166';
-            var R = (8 - i * 0.7) * scale;
-            ctx.beginPath();
-            for (var k = 0; k < 8; k++) {
-              var ang = k * Math.PI / 4, rad = k % 2 ? R * 0.42 : R;
-              var px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
-              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-            }
-            ctx.closePath(); ctx.fill();
-          } else if (def.id === 'daun') {
-            ctx.rotate(i * 0.9);
-            ctx.fillStyle = i % 2 ? '#a8c256' : '#5d8a3c';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 7 * scale, 3 * scale, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (def.id.indexOf('trail-') === 0) {
-            ctx.fillStyle = def.id === 'trail-pelangi'
-              ? ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84',
-                 '#38bdf8', '#c792ea'][i]
-              : def.color;
-            ctx.beginPath();
-            ctx.arc(0, 0, (6 - i * 0.6) * scale, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (def.id === 'biner') {
-            ctx.font = '700 ' + 13 * scale + 'px "IBM Plex Mono", monospace';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#f5c86b';
-            ctx.fillText(i % 2 ? '0' : '1', 0, 0);
-          } else {
-            ctx.fillStyle = 'rgba(157,184,221,0.8)';
-            ctx.beginPath(); ctx.arc(0, 0, 3.4 * scale, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
-        }
-        ctx.globalAlpha = 1;
-        drawCollectibleIcon(ctx, cx + 22 * scale, cy, 11 * scale, 0.7);
+        /* live stream behind the mini character, not a swatch */
+        drawTrailLivePreview(def.id, cx + 20 * scale, cy,
+                             98 * scale, 1.05 * scale, 34 * scale);
       }
       function drawTrailShop() {
         var page = trailLayout();
-        drawPageShell('TRAIL SHOP', wallet + ' tempe · kosmetik murni, skor tetap adil',
-                      page.titleY, page.titleSize);
+        drawPageShell('TRAIL SHOP',
+          'tempe: ' + wallet + ' · UMUM ' + TRAIL_PRICES.umum +
+          ' · LANGKA ' + TRAIL_PRICES.langka +
+          ' · EPIK ' + TRAIL_PRICES.epik + ' · tap buat beli/pakai',
+          page.titleY, page.titleSize);
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i];
           var def = TRAILS[card.index];
-          var owned = !!ownedTrails[def.id];
+          var owned = trailOwned(def.id);
           var equipped = equippedTrail === def.id;
-          ctx.fillStyle = equipped ? 'rgba(58,44,10,0.90)' : 'rgba(8,18,36,0.78)';
-          rr(card.x, card.y, card.w, card.h, 16); ctx.fill();
+          var rdef = def.rarity ? RARITY[def.rarity] : null;
+          ctx.fillStyle = equipped ? 'rgba(58,44,10,0.90)'
+                        : 'rgba(8,18,36,0.78)';
+          rr(card.x, card.y, card.w, card.h, 14); ctx.fill();
           ctx.strokeStyle = equipped ? '#ffd166'
-            : owned ? 'rgba(148,197,255,0.55)' : 'rgba(148,197,255,0.30)';
+            : rdef ? hexA(rdef.color, owned ? 0.85 : 0.45)
+            : 'rgba(148,197,255,0.40)';
           ctx.lineWidth = equipped ? 2.4 : 1.4;
-          rr(card.x, card.y, card.w, card.h, 16); ctx.stroke();
+          rr(card.x, card.y, card.w, card.h, 14); ctx.stroke();
+          /* live preview: same particles as in flight */
+          var charSize = clamp(card.h * 0.38, 24, 44);
+          drawTrailLivePreview(def.id,
+            card.x + card.w - charSize * 0.62, card.y + card.h * 0.30,
+            card.w - charSize * 1.15,
+            clamp(charSize / 30, 0.8, 1.4), charSize);
+          /* rarity pill, same label + color as Gacha / Koleksi */
+          var pill = rdef ? rdef.label : 'KARAKTER';
+          ctx.font = '700 8.5px "IBM Plex Mono", monospace';
+          var pillW = ctx.measureText(pill).width + 12;
+          ctx.fillStyle = 'rgba(6,12,26,0.78)';
+          rr(card.x + 7, card.y + 7, pillW, 15, 7); ctx.fill();
+          ctx.strokeStyle = rdef ? hexA(rdef.color, 0.65)
+                                 : 'rgba(148,197,255,0.45)';
+          ctx.lineWidth = 1;
+          rr(card.x + 7, card.y + 7, pillW, 15, 7); ctx.stroke();
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          if (page.landscape) {
-            drawTrailPreview(def, card.centerX + 26, card.y + card.h * 0.30, 0.95);
-            ctx.font = '700 14px Fredoka, system-ui, sans-serif';
-            ctx.fillStyle = '#ffffff';
-            var nm = def.name, ns = 14;
-            while (ns > 10 && ctx.measureText(nm).width > card.w - 14) {
-              ns -= 0.5;
-              ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
-            }
-            ctx.fillText(nm, card.centerX, card.y + card.h * 0.58);
-            ctx.font = '500 10.5px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(190,205,255,0.85)';
-            var dl = wrapText(def.desc, card.w - 16);
-            for (var d = 0; d < Math.min(2, dl.length); d++) {
-              ctx.fillText(dl[d], card.centerX, card.y + card.h * 0.70 + d * 13);
-            }
-            ctx.font = '700 13px "IBM Plex Mono", monospace';
-            ctx.fillStyle = equipped ? '#ffd166' : owned ? '#9be7c4' : '#f3e3c2';
-            ctx.fillText(equipped ? 'DIPAKAI ✓' : owned ? 'PAKAI' : 'BELI ' + def.price,
-                         card.centerX, card.y + card.h - 18);
+          ctx.fillStyle = rdef ? rdef.color : '#9db8dd';
+          ctx.fillText(pill, card.x + 7 + pillW / 2, card.y + 15);
+          /* name */
+          var ns = clamp(card.w * 0.085, 11, 15);
+          ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
+          while (ns > 9.5 && ctx.measureText(def.name).width > card.w - 12) {
+            ns -= 0.5;
+            ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(def.name, card.centerX, card.y + card.h * 0.63);
+          /* status: price, or DIMILIKI when already owned */
+          ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+          if (equipped) {
+            ctx.fillStyle = '#ffd166';
+            ctx.fillText('DIPAKAI ✓', card.centerX, card.y + card.h - 14);
+          } else if (owned) {
+            ctx.fillStyle = '#9be7c4';
+            ctx.fillText('DIMILIKI · PAKAI', card.centerX,
+                         card.y + card.h - 14);
           } else {
-            drawTrailPreview(def, card.x + 96, card.centerY, 1);
-            ctx.textAlign = 'left';
-            ctx.font = '700 16px Fredoka, system-ui, sans-serif';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(def.name, card.x + 140, card.centerY - 12);
-            ctx.font = '500 11.5px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(190,205,255,0.85)';
-            ctx.fillText(def.desc, card.x + 140, card.centerY + 10);
-            ctx.textAlign = 'right';
-            ctx.font = '700 13.5px "IBM Plex Mono", monospace';
-            ctx.fillStyle = equipped ? '#ffd166' : owned ? '#9be7c4'
-              : wallet >= def.price ? '#f3e3c2' : '#ff9d8a';
-            ctx.fillText(equipped ? 'DIPAKAI ✓' : owned ? 'PAKAI' : 'BELI ' + def.price,
-                         card.x + card.w - 16, card.centerY);
-            ctx.textAlign = 'center';
+            ctx.fillStyle = wallet >= def.price ? '#f3e3c2' : '#ff9d8a';
+            ctx.fillText('BELI ' + def.price + ' TEMPE', card.centerX,
+                         card.y + card.h - 14);
           }
         }
         drawMenuButton(page.back, '← KEMBALI', false);
@@ -4350,8 +4450,20 @@
                                       : clamp(W * 0.085, 26, 38),
                  machine: machine, pull: pull, koleksi: koleksi, back: back };
       }
-      function drawGachaIcon(item, cx, cy, s) {
-        /* mini icon per kind, used by machine + collection */
+      function drawGachaIcon(item, cx, cy, s, wide) {
+        /* mini icon per kind, used by machine + collection.
+           Trails get the animated live preview (same particle
+           renderer as gameplay) flowing behind the mini
+           character, sized to the card / dome width given. */
+        if (item && item.kind === 'trail') {
+          var pw = wide || s * 4.4;
+          var charSize = clamp(pw * 0.30, 20, 62);
+          drawTrailLivePreview(item.id,
+            cx + pw / 2 - charSize * 0.42, cy,
+            pw - charSize * 0.80,
+            clamp(charSize / 30, 0.8, 2.0), charSize);
+          return;
+        }
         ctx.save();
         ctx.translate(cx, cy);
         var col = item ? item.color : '#9db8dd';
@@ -4360,19 +4472,6 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = 'rgba(190,205,255,0.65)';
           ctx.fillText('?', 0, 0);
-        } else if (item.kind === 'trail') {
-          for (var i = 0; i < 5; i++) {
-            ctx.globalAlpha = 1 - i * 0.16;
-            ctx.fillStyle = item.id === 'trail-pelangi'
-              ? ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84', '#38bdf8'][i]
-              : col;
-            ctx.beginPath();
-            ctx.arc(-s * 0.9 + i * s * 0.42,
-                    Math.sin(i * 1.4 + uiTime * 4) * s * 0.16,
-                    s * (0.30 - i * 0.035), 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
         } else if (item.kind === 'variant') {
           var ch = null;
           CHARACTERS.forEach(function (c) { if (c.id === item.charId) ch = c; });
@@ -4460,9 +4559,11 @@
         /* spinning / revealed item in the dome */
         if (gachaAnim) {
           var idx = Math.floor(uiTime * 16) % GACHA_ITEMS.length;
-          drawGachaIcon(GACHA_ITEMS[idx], m.x, m.y - m.r * 0.28, m.r * 0.42);
+          drawGachaIcon(GACHA_ITEMS[idx], m.x, m.y - m.r * 0.28, m.r * 0.42,
+                        m.r * 2 - 36);
         } else if (gachaLast) {
-          drawGachaIcon(gachaLast.item, m.x, m.y - m.r * 0.28, m.r * 0.46);
+          drawGachaIcon(gachaLast.item, m.x, m.y - m.r * 0.28, m.r * 0.46,
+                        m.r * 2 - 36);
         } else {
           drawCollectibleIcon(ctx, m.x, m.y - m.r * 0.28, m.r * 0.34, 0.7, true);
         }
@@ -4476,7 +4577,11 @@
           var rdef = RARITY[gachaLast.rarity];
           ctx.font = '700 11px "IBM Plex Mono", monospace';
           ctx.fillStyle = rdef.color;
-          ctx.fillText(rdef.label + (gachaLast.dupe ? ' · DUPLIKAT' : ' · BARU!'),
+          ctx.fillText(rdef.label +
+                       (gachaLast.dupe ? ' · DUPLIKAT' : ' · BARU!') +
+                       (gachaLast.item.kind === 'trail'
+                         ? ' · shop ' + trailDef(gachaLast.item.id).price +
+                           ' tempe' : ''),
                        m.x, m.y + m.r * 0.66);
           ctx.font = '700 16.5px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = '#ffffff';
@@ -4592,7 +4697,7 @@
           ctx.setLineDash([]);
           if (owned) {
             drawGachaIcon(item, card.centerX, card.y + card.h * 0.34,
-                          clamp(card.h * 0.26, 12, 20));
+                          clamp(card.h * 0.26, 12, 20), card.w - 10);
           } else {
             drawGachaIcon(null, card.centerX, card.y + card.h * 0.34,
                           clamp(card.h * 0.26, 12, 20));
@@ -4612,16 +4717,27 @@
           ctx.font = '700 8px "IBM Plex Mono", monospace';
           ctx.fillStyle = equipped ? '#ffd166' : rdef.color;
           ctx.globalAlpha = owned ? 1 : 0.65;
-          ctx.fillText(equipped ? 'DIPAKAI ✓' : rdef.label,
-                       card.centerX, card.y + card.h - 8);
+          var footTxt = equipped ? 'DIPAKAI ✓' : rdef.label;
+          if (item.kind === 'trail') {
+            footTxt += ' · ' + trailDef(item.id).price;
+          }
+          var footSize = 8;
+          while (footSize > 6 &&
+                 ctx.measureText(footTxt).width > card.w - 6) {
+            footSize -= 0.5;
+            ctx.font = '700 ' + footSize + 'px "IBM Plex Mono", monospace';
+          }
+          ctx.fillText(footTxt, card.centerX, card.y + card.h - 8);
           ctx.globalAlpha = 1;
         }
         drawMenuButton(page.back, '← KEMBALI', false);
       }
       /* accessories / pet shapes, drawn on the character */
-      function drawAccessoryShape(id, cx, cy, w, alpha) {
+      function drawAccessoryShape(id, cx, cy, w, alpha, tilt, squashX) {
         ctx.save();
         ctx.translate(cx, cy);
+        if (tilt) ctx.rotate(tilt);
+        if (squashX && squashX !== 1) ctx.scale(squashX, 1);
         ctx.globalAlpha = alpha == null ? 1 : alpha;
         if (id === 'acc-topi-tempe') {
           ctx.fillStyle = '#d9a05b';
@@ -4679,23 +4795,58 @@
         }
         ctx.restore();
       }
-      function headAnchor(c, dw, dh) {
-        /* where accessories sit, per flight pose */
-        if (c.id === 'ambalanak') return { x: dw * 0.30, y: -dh * 0.34 };
-        if (c.id === 'king-fuad') return { x: dw * 0.34, y: -dh * 0.30 };
-        if (c.id === 'iwak-tempe') return { x: dw * 0.10, y: -dh * 0.52 };
-        if (c.id === 'ambacong') return { x: 0, y: -dh * 0.50 };
-        return { x: dw * 0.06, y: -dh * 0.48 };
+      /* Accessory fit per character, measured off each sprite:
+         x/y = top-of-head anchor (fractions of dw/dh from center),
+         eyeY = glasses line, scale = head size vs sprite height.
+         Widths are proportional to dh (never a fixed px clamp),
+         so the menu hero and gameplay wear the same small size —
+         a pita is ~1/3 of sprite height wide, sitting on the side
+         of Ambalanak's hair, on Fuad's beret, on Iwak's helmet,
+         never over the face. Drawn inside drawBird's rotated /
+         squashed transform, so it follows tilt and movement. */
+      function accessoryAnchor(c, dw, dh, accId) {
+        var side = c.id === 'ambalanak' && c.flyReady &&
+                   state !== 'characters';
+        var t = {
+          'ambalamuse': { x: 0.08, y: -0.47, eyeY: -0.28, scale: 1.05 },
+          'iwak-tempe': { x: 0.05, y: -0.60, eyeY: -0.20, scale: 1.00 },
+          'ambacong':   { x: 0.00, y: -0.44, eyeY: -0.315, scale: 0.80 },
+          'king-fuad':  { x: 0.13, y: -0.465, eyeY: -0.23, scale: 0.90 },
+          'ambalanak':  side
+            ? { x: 0.27, y: -0.44, eyeY: -0.365, scale: 0.85 }
+            : { x: 0.05, y: -0.46, eyeY: -0.36, scale: 0.85 },
+          'ambatron':   { x: 0.07, y: -0.48, eyeY: -0.385, scale: 0.85 },
+          'hambatuhan': { x: 0.02, y: -0.49, eyeY: -0.425, scale: 0.80 },
+          'mas-amba':   { x: -0.03, y: -0.485, eyeY: -0.395, scale: 0.85 }
+        }[c.id] || { x: 0.05, y: -0.47, eyeY: -0.34, scale: 0.9 };
+        var wFrac = accId === 'acc-pita' ? 0.30
+                  : accId === 'acc-topi-tempe' ? 0.38
+                  : accId === 'acc-mahkota' ? 0.36 : 0.40;
+        var w = dh * wFrac * t.scale;
+        var x = t.x * dw, y = t.y * dh, tilt = 0, squashX = 1;
+        if (accId === 'acc-pita') {
+          /* bow sits to the side of the head, tilted */
+          x += (side ? -0.03 : 0.11) * dw;
+          tilt = -0.18;
+        } else if (accId === 'acc-topi-tempe') {
+          y -= w * 0.10; tilt = -0.06;
+        } else if (accId === 'acc-mahkota') {
+          y -= w * 0.12;
+        } else { /* kacamata emas on the eye line */
+          y = t.eyeY * dh;
+          if (side) { x = 0.37 * dw; squashX = 0.55; w *= 0.82; }
+          else if (c.id === 'king-fuad') squashX = 0.85;
+          else if (c.id === 'iwak-tempe') { x = 0.12 * dw; squashX = 0.9; }
+        }
+        return { x: x, y: y, w: w, tilt: tilt, squashX: squashX };
       }
       var inVersusDraw = false;
       function drawEquippedOnBird(dw, dh) {
         if (inVersusDraw) return;
         var acc = equippedItem('accessory');
         if (!acc) return;
-        var a = headAnchor(selectedChar, dw, dh);
-        var w = clamp(dw * 0.62, 26, 54);
-        var y = a.y + (acc.id === 'acc-kacamata-emas' ? dh * 0.14 : 0);
-        drawAccessoryShape(acc.id, a.x, y, w, 1);
+        var a = accessoryAnchor(selectedChar, dw, dh, acc.id);
+        drawAccessoryShape(acc.id, a.x, a.y, a.w, 1, a.tilt, a.squashX);
       }
       function drawPetShape(id, cx, cy, s) {
         ctx.save();
@@ -5064,10 +5215,10 @@
           var acc = equippedItem('accessory');
           if (acc) {
             var keepCtx2 = ctx; ctx = c;
-            var anch = headAnchor(fav, aw, ah);
-            drawAccessoryShape(acc.id, x + w / 2 + anch.x, artCy + anch.y +
-              (acc.id === 'acc-kacamata-emas' ? ah * 0.14 : 0),
-              clamp(aw * 0.62, 24, w * 0.30), 1);
+            var anch = accessoryAnchor(fav, aw, ah, acc.id);
+            drawAccessoryShape(acc.id, x + w / 2 + anch.x,
+                               artCy + anch.y, anch.w, 1,
+                               anch.tilt, anch.squashX);
             ctx = keepCtx2;
           }
           var pet = equippedItem('pet');
@@ -11428,13 +11579,17 @@
              head-turn squash toward the camera */
           ctx.drawImage(flySprite, -dw / 2, -dh / 2, dw, dh);
           ctx.imageSmoothingEnabled = true;
-          drawEquippedOnBird(dw, dh);
+          if (!isIwak()) drawEquippedOnBird(dw, dh);
         } else {
           ctx.fillStyle = selectedChar.accent;
           ctx.beginPath(); ctx.arc(0, 0, hitR + 8, 0, Math.PI * 2); ctx.fill();
         }
-        /* breathing bowl over the sprite (gameplay + menu preview) */
-        if (isIwak()) drawIwakHelmet(0, 0, dw * HELMET_R, bird.angle);
+        /* breathing bowl over the sprite (gameplay + menu preview);
+           the accessory then sits ON the helmet, not under glass */
+        if (isIwak()) {
+          drawIwakHelmet(0, 0, dw * HELMET_R, bird.angle);
+          if (selectedChar.ready) drawEquippedOnBird(dw, dh);
+        }
         ctx.restore();
         /* King Fuad's jetpack flame (Kathleen: api beneran, bukan
            cone datar): layered turbulent tongues — white-yellow
@@ -14398,6 +14553,8 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'TRAIL SHOP LENGKAP: semua 10 jejak, harga ikut rarity',
+          'PREVIEW JEJAK HIDUP: koleksi + gacha = tampilan pas terbang',
           'MENU BARU RAPI: tab MODE / HARIAN / KOLEKSI / PROFIL di bawah',
           'LAWAN BOT: Pemula / Penjaga / Legenda Rongawi',
           'TURNAMEN BEST OF 5: duluan 3 ronde juara + trofi',
@@ -15807,6 +15964,10 @@
                      items: hujan.items.length, fired: hujan.fired },
             trails: { owned: Object.keys(ownedTrails),
                       equipped: equippedTrail,
+                      catalog: TRAILS.map(function (t) {
+                        return { id: t.id, rarity: t.rarity,
+                                 price: t.price, owned: trailOwned(t.id) };
+                      }),
                       cards: trailLayout().cards.map(toScreen),
                       back: toScreen(trailLayout().back) },
             liga: { week: liga.week, entries: liga.entries.slice(),
