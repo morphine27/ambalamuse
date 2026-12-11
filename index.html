@@ -4809,11 +4809,13 @@
                    state !== 'characters';
         var t = {
           'ambalamuse': { x: 0.08, y: -0.47, eyeY: -0.28, scale: 1.05 },
-          'iwak-tempe': { x: 0.05, y: -0.60, eyeY: -0.20, scale: 1.00 },
+          'iwak-tempe': { x: 0.05, y: -0.60, eyeY: -0.20, scale: 1.00, topiDy: -0.04 },
           'ambacong':   { x: 0.00, y: -0.44, eyeY: -0.315, scale: 0.80 },
-          'king-fuad':  { x: 0.13, y: -0.465, eyeY: -0.23, scale: 0.90 },
+          'king-fuad':  { x: 0.13, y: -0.465, eyeY: -0.19, scale: 0.90,
+                            pitaDx: -0.01, pitaDy: 0.085, mahkotaDy: 0.05,
+                            topiDy: 0.02, topiScale: 1.18, mahkotaScale: 1.15 },
           'ambalanak':  side
-            ? { x: 0.27, y: -0.44, eyeY: -0.365, scale: 0.85 }
+            ? { x: 0.27, y: -0.44, eyeY: -0.365, scale: 0.85, topiDx: -0.06 }
             : { x: 0.05, y: -0.46, eyeY: -0.36, scale: 0.85 },
           'ambatron':   { x: 0.07, y: -0.48, eyeY: -0.385, scale: 0.85 },
           'hambatuhan': { x: 0.02, y: -0.49, eyeY: -0.425, scale: 0.80 },
@@ -4822,16 +4824,27 @@
         var wFrac = accId === 'acc-pita' ? 0.30
                   : accId === 'acc-topi-tempe' ? 0.38
                   : accId === 'acc-mahkota' ? 0.36 : 0.40;
-        var w = dh * wFrac * t.scale;
+        var w = dh * wFrac * t.scale *
+          (accId === 'acc-topi-tempe' ? (t.topiScale || 1)
+           : accId === 'acc-mahkota' ? (t.mahkotaScale || 1)
+           : accId === 'acc-pita' ? (t.pitaScale || 1)
+           : (t.kacamataScale || 1));
         var x = t.x * dw, y = t.y * dh, tilt = 0, squashX = 1;
         if (accId === 'acc-pita') {
-          /* bow sits to the side of the head, tilted */
-          x += (side ? -0.03 : 0.11) * dw;
+          /* bow pinned to the side of the head / on the beret,
+             tilted; per-character offset so a wide sprite (Fuad
+             prone) does not push it off the headwear into air */
+          x += (t.pitaDx != null ? t.pitaDx : (side ? -0.03 : 0.11)) * dw;
+          y += (t.pitaDy || 0) * dh;
           tilt = -0.18;
         } else if (accId === 'acc-topi-tempe') {
-          y -= w * 0.10; tilt = -0.06;
+          /* hat sinks onto the head, covering the built-in
+             headwear (beret / tuft / hood) instead of hovering */
+          x += (t.topiDx || 0) * dw;
+          y += w * 0.06 + (t.topiDy || 0) * dh; tilt = -0.06;
         } else if (accId === 'acc-mahkota') {
-          y -= w * 0.12;
+          x += (t.mahkotaDx || 0) * dw;
+          y -= w * 0.12; y += (t.mahkotaDy || 0) * dh;
         } else { /* kacamata emas on the eye line */
           y = t.eyeY * dh;
           if (side) { x = 0.37 * dw; squashX = 0.55; w *= 0.82; }
@@ -4840,12 +4853,32 @@
         }
         return { x: x, y: y, w: w, tilt: tilt, squashX: squashX };
       }
+      /* Aksesoris kepala MENGGANTI penutup kepala bawaan bila
+         bentrok: baret magenta King Fuad ditutup patch rambut
+         sewarna rambutnya sebelum topi/mahkota digambar, jadi
+         yang terlihat topi/mahkota saja, bukan numpuk baret.
+         Pita tetap dipin di baret. Ambacong: ikatan kafan tetap,
+         aksesoris fit di atasnya. Iwak: helmet tetap, aksesoris
+         di permukaan helmet. Karakter lain tanpa penutup kepala
+         bentrok (hood kostum / helm armor / rambut). */
+      function drawHeadwearCover(c, dw, dh, accId, ox, oy) {
+        if (c.id !== 'king-fuad') return;
+        if (accId !== 'acc-topi-tempe' && accId !== 'acc-mahkota') return;
+        ctx.save();
+        ctx.fillStyle = '#33241a';
+        ctx.beginPath();
+        ctx.ellipse((ox || 0) + dw * 0.115, (oy || 0) - dh * 0.355,
+                    dw * 0.122, dh * 0.125, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       var inVersusDraw = false;
       function drawEquippedOnBird(dw, dh) {
         if (inVersusDraw) return;
         var acc = equippedItem('accessory');
         if (!acc) return;
         var a = accessoryAnchor(selectedChar, dw, dh, acc.id);
+        drawHeadwearCover(selectedChar, dw, dh, acc.id, 0, 0);
         drawAccessoryShape(acc.id, a.x, a.y, a.w, 1, a.tilt, a.squashX);
       }
       function drawPetShape(id, cx, cy, s) {
@@ -5216,6 +5249,7 @@
           if (acc) {
             var keepCtx2 = ctx; ctx = c;
             var anch = accessoryAnchor(fav, aw, ah, acc.id);
+            drawHeadwearCover(fav, aw, ah, acc.id, x + w / 2, artCy);
             drawAccessoryShape(acc.id, x + w / 2 + anch.x,
                                artCy + anch.y, anch.w, 1,
                                anch.tilt, anch.squashX);
@@ -5701,6 +5735,7 @@
         var contentBottom = playH - tabH;
         if (landscape) {
           var leftW = Math.min(310, W * 0.38);
+          g.leftW = leftW; g.pw = leftW - 36;
           g.titleX = leftW / 2;
           g.titleY = 27;
           g.quoteY = g.titleY + titleSize * 0.72;
@@ -5743,6 +5778,7 @@
           g.statsX = W / 2;
           g.statsY = g.previewY + clamp(playH * 0.128, 84, 106);
           var pw = Math.min(360, W - 32);
+          g.leftW = W; g.pw = pw;
           var mainHP = clamp(playH * 0.068, 50, 58);
           var mainY = g.statsY + 24;
           g.buttons = [mk('main', W / 2 - pw / 2, mainY, pw, mainHP)];
@@ -9945,6 +9981,7 @@
         var spacingF = 190;
         var off = -wrapSpan(bgScroll * 0.88, spacingF);
         ctx.save();
+        if (menuCalm()) ctx.globalAlpha = 0.55;
         for (var x = off - spacingF; x < W + spacingF; x += spacingF) {
           var idx = Math.round((x + bgScroll * 0.88) / spacingF);
           var h = clamp(playH * 0.10, 26, 64) * (0.7 + hash1(idx * 7) * 0.6);
@@ -11996,6 +12033,65 @@
         }
       }
 
+      /* ---- menu safe zones ----
+         Di menu utama, elemen background besar (awan, matahari,
+         bulan, pohon, gedung) tidak boleh bertabrakan dengan
+         judul, karakter hero, pill statistik, tombol MAIN, kartu
+         dan tab bar. Gameplay tidak berubah: semua penyesuaian
+         hanya aktif saat state 'title'. menuFade memudarkan
+         elemen yang masuk zona UI secara halus (tanpa pop),
+         drawMenuScrim memberi alas gelap lembut di belakang
+         kolom UI supaya dunia tetap terlihat di tepi layar. */
+      function menuCalm() { return state === 'title'; }
+      function menuFade(x, y, w, h) {
+        if (!menuCalm()) return 1;
+        var g = menuLayout();
+        var zx = g.landscape ? 6 : W / 2 - g.pw / 2 - 6;
+        var zw = g.landscape ? W - 12 : g.pw + 12;
+        var dx = Math.max(zx - (x + w), x - (zx + zw));
+        var dy = Math.max(6 - (y + h), y - g.tabBar.y);
+        var d = Math.max(dx, dy);
+        return 0.05 + 0.95 * clamp((d + 46) / 92, 0, 1);
+      }
+      /* posisi matahari/bulan di menu: pojok bebas di samping
+         judul (portrait) / pojok kolom hero (landscape), tidak
+         pernah di belakang kartu atau dekat trail karakter */
+      function menuSkyAnchor(side, r) {
+        var g = menuLayout();
+        if (g.landscape) {
+          return { x: side < 0 ? 26 : g.leftW - 24, y: 30 };
+        }
+        var half = g.titleSize * 2.85;
+        return { x: clamp(g.titleX + side * (half + r + 10), r + 6, W - r - 6),
+                 y: g.titleY + 2 };
+      }
+      function drawMenuScrim() {
+        var g = menuLayout();
+        var theme = selectedChar.theme;
+        var a = theme === 'ceremony' ? 0.30
+              : theme === 'mountain' ? 0.22
+              : theme === 'hall' ? 0.20 : 0.14;
+        var grad = ctx.createLinearGradient(0, 0, W, 0);
+        if (g.landscape) {
+          grad.addColorStop(0, 'rgba(6,14,30,' + a + ')');
+          grad.addColorStop(clamp(g.leftW / W, 0.1, 0.9),
+                            'rgba(6,14,30,' + (a * 0.92) + ')');
+          grad.addColorStop(1, 'rgba(6,14,30,' + (a * 0.55) + ')');
+        } else {
+          grad.addColorStop(0, 'rgba(6,14,30,' + (a * 0.25) + ')');
+          grad.addColorStop(0.18, 'rgba(6,14,30,' + a + ')');
+          grad.addColorStop(0.82, 'rgba(6,14,30,' + a + ')');
+          grad.addColorStop(1, 'rgba(6,14,30,' + (a * 0.25) + ')');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, g.tabBar.y);
+        var top = ctx.createLinearGradient(0, 0, 0, g.quoteY + 36);
+        top.addColorStop(0, 'rgba(6,14,30,' + (a * 0.55) + ')');
+        top.addColorStop(1, 'rgba(6,14,30,0)');
+        ctx.fillStyle = top;
+        ctx.fillRect(0, 0, W, g.quoteY + 36);
+      }
+
       function drawLakeBackground() {
         var horizon = playH * 0.72;
         var waterTop = horizon + 12;
@@ -12020,9 +12116,16 @@
         }
         ctx.globalAlpha = 1;
 
-        /* pixel moon, top right, stepped edges */
+        /* pixel moon, top right, stepped edges; di menu
+           landscape pindah ke pojok kolom hero (bukan di
+           belakang kartu) */
         var moonX = W * 0.80, moonY = playH * 0.15;
         var moonR = clamp(Math.min(W, playH) * 0.075, 19, 34);
+        if (menuCalm() && menuLayout().landscape) {
+          moonR *= 0.68;
+          var ma = menuSkyAnchor(1, moonR);
+          moonX = ma.x; moonY = ma.y;
+        }
         var glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 3.2);
         glow.addColorStop(0, 'rgba(245,238,200,0.20)');
         glow.addColorStop(1, 'rgba(245,238,200,0)');
@@ -12437,9 +12540,15 @@
         /* Ambalanak's crescent sits top-right, clear of her menu
            preview (center) and her flight lane (left) — it used to
            overlap her streaming hair */
-        drawPixelMoon(W * (bamboo ? 0.82 : 0.87),
-                      playH * (bamboo ? 0.15 : 0.16),
-                      kliwon ? moonR * 1.22 : moonR,
+        var moonX2 = W * (bamboo ? 0.82 : 0.87);
+        var moonY2 = playH * (bamboo ? 0.15 : 0.16);
+        var moonR2 = kliwon ? moonR * 1.22 : moonR;
+        if (menuCalm() && menuLayout().landscape) {
+          moonR2 *= 0.68;
+          var ga = menuSkyAnchor(1, moonR2);
+          moonX2 = ga.x; moonY2 = ga.y;
+        }
+        drawPixelMoon(moonX2, moonY2, moonR2,
                       !bamboo && !kliwon,
                       kliwon ? '#2a0a12' : (bamboo ? '#0a2417' : '#101736'),
                       kliwon);
@@ -12453,11 +12562,12 @@
             drawBambooStalk(fx + hash1(fidx * 3) * 26, horizon + 8,
                             playH * (0.42 + hash1(fidx * 5) * 0.30),
                             7 + hash1(fidx * 7) * 5,
-                            (hash1(fidx * 11) - 0.5) * 0.06, '#0d2c1a', 0.85);
+                            (hash1(fidx * 11) - 0.5) * 0.06, '#0d2c1a',
+                            menuCalm() ? 0.62 : 0.85);
           } else {
             drawFrangipaniTree(fx + hash1(fidx * 3) * 60, horizon + 10,
                                clamp(playH * 0.34, 90, 210) * (0.8 + hash1(fidx * 5) * 0.4),
-                               fidx * 3.7, 0.8);
+                               fidx * 3.7, menuCalm() ? 0.60 : 0.8);
           }
         }
         /* burial ground */
@@ -12496,7 +12606,8 @@
             drawBambooStalk(fx + hash1(fidx * 43) * 50, playH + 4,
                             playH * (0.55 + hash1(fidx * 47) * 0.35),
                             11 + hash1(fidx * 53) * 6,
-                            (hash1(fidx * 59) - 0.5) * 0.08, '#071d11', 0.92);
+                            (hash1(fidx * 59) - 0.5) * 0.08, '#071d11',
+                            menuCalm() ? 0.72 : 0.92);
           }
           /* fireflies over the graves */
           for (var i = 0; i < 16; i++) {
@@ -12555,11 +12666,13 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         for (i = 0; i < bgTokens.length; i++) {
           p = bgTokens[i];
-          ctx.fillStyle = 'rgba(103,232,249,' + (p.alpha * 0.9) + ')';
+          ctx.fillStyle = 'rgba(103,232,249,' +
+            (p.alpha * (menuCalm() ? 0.45 : 0.9)) + ')';
           ctx.fillText(p.text, p.x, p.y);
         }
         /* hanging cables with glowing tips */
         ctx.lineCap = 'round';
+        if (menuCalm()) ctx.globalAlpha = 0.6;
         for (i = 0; i < 6; i++) {
           var cx3 = wrapSpan(hash1(i * 37 + 3) * (W + 240) - bgScroll * 0.22, W + 240) - 120;
           var drop = playH * (0.16 + hash1(i * 41 + 5) * 0.20);
@@ -12580,6 +12693,7 @@
           ctx.beginPath(); ctx.arc(cx3 + 8, drop + 3, 3.2, 0, Math.PI * 2); ctx.fill();
         }
         ctx.lineCap = 'butt';
+        ctx.globalAlpha = 1;
         /* circuit traces mid-ground */
         for (i = 0; i < 9; i++) {
           var ty = playH * (0.14 + hash1(i * 53 + 7) * 0.55);
@@ -12644,9 +12758,15 @@
         sky.addColorStop(1, '#9cc8ee');
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, horizon + 2);
-        /* sun with pixel rays, top left */
+        /* sun with pixel rays, top left; di menu pindah ke
+           pojok kiri judul, jauh dari trail + pet karakter */
         var sunX = W * 0.12, sunY = playH * 0.14;
         var sunR = clamp(Math.min(W, playH) * 0.055, 15, 28);
+        if (menuCalm()) {
+          sunR *= 0.82;
+          var sa = menuSkyAnchor(-1, sunR);
+          sunX = sa.x; sunY = sa.y;
+        }
         var sglow = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 3.6);
         sglow.addColorStop(0, 'rgba(255,236,170,0.55)');
         sglow.addColorStop(1, 'rgba(255,236,170,0)');
@@ -12663,13 +12783,17 @@
           var cx = wrapSpan(ch * cloudSpan - time * (6 + ch * 7) - bgScroll * 0.10, cloudSpan) - 170;
           var cy = playH * (0.06 + hash1(i * 19) * 0.34);
           var cw = (90 + hash1(i * 23) * 130) * clamp(W / 560, 0.65, 1.1);
+          ctx.globalAlpha = menuFade(cx - cw / 2, cy - cw * 0.13,
+                                     cw, cw * 0.35);
           ctx.fillStyle = 'rgba(255,255,255,0.92)';
           rr(cx - cw / 2, cy, cw, cw * 0.20, cw * 0.10); ctx.fill();
           rr(cx - cw * 0.34, cy - cw * 0.13, cw * 0.64, cw * 0.20, cw * 0.10); ctx.fill();
           ctx.fillStyle = 'rgba(190,220,245,0.55)';
           rr(cx - cw / 2, cy + cw * 0.15, cw, cw * 0.07, cw * 0.035); ctx.fill();
+          ctx.globalAlpha = 1;
         }
         /* headquarters building + tree line on the horizon */
+        if (menuCalm()) ctx.globalAlpha = 0.88;
         var treeSpacing = 96;
         var treeOff = -(wrapSpan(bgScroll * 0.22, treeSpacing));
         for (var tx = treeOff - treeSpacing; tx < W + treeSpacing; tx += treeSpacing) {
@@ -12684,7 +12808,10 @@
           ctx.fillStyle = 'rgba(255,255,255,0.14)';
           ctx.beginPath(); ctx.arc(tx + 14, horizon - th * 0.74, th * 0.18, 0, Math.PI * 2); ctx.fill();
         }
-        /* markas: one building per ~900px of scroll, flag on top */
+        /* markas: one building per ~900px of scroll, flag on top;
+           di menu diredam supaya gedung terang tidak berebut
+           perhatian dengan kartu */
+        ctx.globalAlpha = menuCalm() ? 0.5 : 1;
         var hqSpacing = 920;
         var hqOff = -(wrapSpan(bgScroll * 0.22, hqSpacing));
         for (var hx = hqOff - hqSpacing; hx < W + hqSpacing; hx += hqSpacing) {
@@ -12717,6 +12844,7 @@
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(poleX, poleTop + 7 + wave * 0.4, 26, 7);
         }
+        ctx.globalAlpha = 1;
         /* parade ground */
         var field = ctx.createLinearGradient(0, horizon, 0, playH);
         field.addColorStop(0, '#9a8a68');
@@ -12784,6 +12912,7 @@
         var winH = clamp(playH * 0.62, 190, 420);
         var winGap = winW + clamp(W * 0.34, 130, 260);
         var winOff = -wrapSpan(bgScroll * 0.32, winGap);
+        if (menuCalm()) ctx.globalAlpha = 0.78;
         for (x = winOff; x < W + winGap; x += winGap) {
           var wx = x, wy = playH * 0.10;
           ctx.save();
@@ -12830,7 +12959,9 @@
           ctx.lineTo(wx + winW, wy + winH);
           ctx.stroke();
         }
+        ctx.globalAlpha = 1;
         /* pillars between windows, nearer parallax */
+        if (menuCalm()) ctx.globalAlpha = 0.85;
         var pilGap = winGap;
         var pilOff = -wrapSpan(bgScroll * 0.5 + winGap * 0.62, pilGap);
         for (x = pilOff; x < W + pilGap; x += pilGap) {
@@ -12856,6 +12987,7 @@
           ctx.ellipse(x + 17, candleY - 13 + flick * 0.4, 2.8, 5.2, 0, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.globalAlpha = 1;
         /* bench silhouettes along the floor */
         var benchOff = -wrapSpan(bgScroll * 0.72, 190);
         ctx.fillStyle = 'rgba(30,20,11,0.85)';
@@ -12906,8 +13038,13 @@
         sky.addColorStop(1, '#a8c8b8');
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, horizon + 2);
-        /* low sun + pixel clouds */
+        /* low sun + pixel clouds; menu landscape: matahari ke
+           pojok kolom hero, bukan di belakang kartu */
         var sunX = W * 0.84, sunY = playH * 0.14;
+        if (menuCalm() && menuLayout().landscape) {
+          var msa = menuSkyAnchor(1, 15);
+          sunX = msa.x; sunY = msa.y;
+        }
         var sunGlow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 90);
         sunGlow.addColorStop(0, 'rgba(255,236,180,0.75)');
         sunGlow.addColorStop(1, 'rgba(255,236,180,0)');
@@ -12921,8 +13058,11 @@
                                 bgScroll * 0.05 - time * 4, W + 260) - 130;
           var cloudY = playH * (0.07 + hash1(ci * 41) * 0.20);
           var cloudW = 54 + hash1(ci * 43) * 70;
+          ctx.globalAlpha = menuFade(cloudX - cloudW / 2, cloudY - 9,
+                                     cloudW, 22);
           rr(cloudX - cloudW / 2, cloudY, cloudW, 13, 6); ctx.fill();
           rr(cloudX - cloudW * 0.32, cloudY - 9, cloudW * 0.62, 13, 6); ctx.fill();
+          ctx.globalAlpha = 1;
         }
         /* far snow peaks, slow parallax */
         var peakSpacing = 230;
@@ -13178,6 +13318,7 @@
         ctx.globalAlpha = 1;
 
         /* ghost app windows on the desktop */
+        if (menuCalm()) ctx.globalAlpha = 0.55;
         for (i = 0; i < bgBubbles.length; i++) {
           p = bgBubbles[i];
           ctx.strokeStyle = 'rgba(148,197,255,0.10)';
@@ -13197,6 +13338,7 @@
           }
         }
 
+        ctx.globalAlpha = 1;
         /* CPU-usage graph drifting behind the action */
         var graphBase = playH * 0.74;
         var graphAmp = Math.min(46, playH * 0.09) * (0.55 + cpuHeat * 0.9);
@@ -13222,7 +13364,8 @@
         for (i = 0; i < bgTokens.length; i++) {
           p = bgTokens[i];
           ctx.font = '500 ' + p.size + 'px "IBM Plex Mono", monospace';
-          ctx.fillStyle = 'rgba(160,225,205,' + p.alpha + ')';
+          ctx.fillStyle = 'rgba(160,225,205,' +
+            (p.alpha * (menuCalm() ? 0.5 : 1)) + ')';
           ctx.fillText(p.text, p.x, p.y);
         }
       }
@@ -15431,6 +15574,7 @@
           selectedChar = keepSelectChar;
         } else {
           drawBackground();
+          if (state === 'title') drawMenuScrim();
           drawReactiveBack();
           drawCharShadow();
         }
