@@ -82,6 +82,20 @@
       }
       #ghostInput::placeholder { color: rgba(165, 243, 252, 0.45); }
       #ghostInput:focus { border-color: rgba(103, 232, 249, 0.95); }
+      #searchInput {
+        position: fixed; z-index: 6; display: none;
+        margin: 0; padding: 0 14px;
+        border: 1.5px solid rgba(227, 179, 65, 0.55);
+        border-radius: 999px;
+        background: rgba(8, 18, 36, 0.94);
+        color: #ffe9b8;
+        font: 600 15px Fredoka, system-ui, sans-serif;
+        outline: none;
+        -webkit-user-select: text; user-select: text;
+        touch-action: auto;
+      }
+      #searchInput::placeholder { color: rgba(255, 233, 184, 0.45); }
+      #searchInput:focus { border-color: rgba(255, 209, 102, 0.95); }
       .sr-only {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip: rect(0 0 0 0); white-space: nowrap;
@@ -98,7 +112,11 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
+    <input id="searchInput" type="search" autocomplete="off"
+           autocapitalize="off" enterkeyhint="search"
+           placeholder="cari item koleksi…"
+           aria-label="Cari item di koleksi" />
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol kanan bawah atau double-tap, cooldown tampil di tombol. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, aksesoris, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
 
     <script>
     (function () {
@@ -110,6 +128,7 @@
       var safeProbe = document.getElementById('safeProbe');
       var nameInput = document.getElementById('nameInput');
       var ghostInput = document.getElementById('ghostInput');
+      var searchInput = document.getElementById('searchInput');
 
       /* ---------------- constants / content ---------------- */
       var SNIPPETS = [
@@ -991,7 +1010,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-shard-karakter-emas';
+      var BUILD_VERSION = '2026.12.11-rogue-raid-ability';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -1507,13 +1526,16 @@
         var def = bossDef();
         glitchT = def.glitch ? 1.15 : 0;
         glitchPulseT = 0;
-        showBanner(def.title, def.sub, def.color);
+        bossChaseStart(); /* boss RAKSASA masuk mengejar dari kiri */
+        showBanner(def.title, def.sub + ' · NGEJAR!',
+                   def.color);
         sfxBossAlarm();
         bgmUpdate(); /* backsound intensifies (adaptive layer 3) */
       }
       function winBoss() {
         bossActive = false;
         bossGapsLeft = 0;
+        bossChase.retreatT = 1.4; /* boss mundur kelihatan */
         if (bossDef().glitch) glitchT = Math.max(glitchT, 0.7);
         stats.bossWins += 1;
         var reward = bossRush ? 15 : 10;
@@ -1523,7 +1545,7 @@
         }
         saveStats();
         showBanner(bossDef().name + ' KALAH!',
-                   '+' + reward + ' tempe bonus' +
+                   'boss mundur! +' + reward + ' tempe bonus' +
                    (bossRush ? ' · boss ke-' + bossRushWins : ''),
                    '#ffd166');
         sfxBossWin();
@@ -1532,13 +1554,17 @@
       }
       function checkBossTrigger(prevScore, newScore) {
         if (bossActive) return;
+        if (runMode === 'raid') return; /* raid: boss mingguan saja */
         if (bossRush) {
           /* BOSS RUSH identity: a boss every 10 score */
           if (Math.floor(newScore / 10) > Math.floor(prevScore / 10) &&
               newScore >= 10) startBoss();
           return;
         }
-        if (Math.floor(newScore / 50) > Math.floor(prevScore / 50) && newScore >= 50) {
+        var bossEvery = (runMode === 'rogue' && rogueMod('dobel') > 0)
+          ? 25 : 50;
+        if (Math.floor(newScore / bossEvery) >
+            Math.floor(prevScore / bossEvery) && newScore >= bossEvery) {
           startBoss();
         }
       }
@@ -1615,6 +1641,7 @@
         burst(bird.x, bird.y, 22, '#ffd166', 170, 0.6);
         tone(523, 784, 0.16, 'triangle', 0.14);
         tone(784, 1046, 0.18, 'triangle', 0.12, 0.1);
+        bossChaseMistake(0.18);
         return true;
       }
 
@@ -1623,6 +1650,7 @@
          uncollected) or a shield save breaks it. ---- */
       var combo = 0, comboBest = 0;
       function breakCombo(why) {
+        if (bossActive && state === 'playing') bossChaseMistake(0.05);
         if (combo >= 3 && state === 'playing') {
           popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.95,
                         text: 'COMBO PUTUS', color: '#ff9d8a',
@@ -3069,6 +3097,8 @@
                    difficulty: vdiff,
                    rebut: null, rebutT: 5.5,
                    bot: { err: 0, reactT: 0, ob: null, coolT: 0 } };
+        versusAbilityInit(versus.p1);
+        versusAbilityInit(versus.p2);
         versusSpawn(versus.p1, true);
         versusSpawn(versus.p2, true);
         versusPick = null;
@@ -3222,6 +3252,15 @@
             : laneTop2 + laneH2 * 0.48;
           var flapLine = targetY + laneH2 * 0.045;
           var emergency = bp.y + hitR > laneTop2 + laneH2 - 14;
+          /* bot pakai ability saat bahaya: celah dekat tapi
+             posisi jauh dari tengah celah, atau mau nabrak lantai */
+          if (versusAbilityReady(bp) && nextOb &&
+              nextOb.x - bp.x < 190 &&
+              (emergency ||
+               Math.abs(bp.y - targetY) > laneH2 * 0.30) &&
+              Math.random() < dt * 2.2) {
+            versusUseAbility(bp);
+          }
           if (versus.bot.reactT <= 0 && versus.bot.coolT <= 0 &&
               ((bp.y > flapLine && bp.vy > -flapV * 0.18) || emergency)) {
             if (Math.random() < lvl.mistake && !emergency) {
@@ -3285,6 +3324,25 @@
           var laneBot = laneTop + laneH;
           pl.x = clamp(W * 0.30, 84, 280);
           pl.hopT += dt;
+          if (pl.abilityCd > 0) pl.abilityCd -= dt;
+          if (pl.invulnT > 0) pl.invulnT -= dt;
+          if (pl.slowT > 0) pl.slowT -= dt;
+          if (pl.afterburnerT > 0) pl.afterburnerT -= dt;
+          if (pl.char.id === 'ambalamuse') {
+            pl.histT -= dt;
+            if (pl.histT <= 0) {
+              pl.histT = 0.1;
+              pl.history.push({ t: versus.t, y: pl.y, vy: pl.vy,
+                obstacles: pl.obstacles.map(function (o) {
+                  return Object.assign({}, o);
+                }) });
+              while (pl.history.length &&
+                     versus.t - pl.history[0].t > 2.3) {
+                pl.history.shift();
+              }
+            }
+          }
+          var plGrav = pl.slowT > 0 ? gravity * 0.55 : gravity;
           /* squash spring, same as solo */
           pl.squashV += (-190 * pl.squash - 13 * pl.squashV) * dt;
           pl.squash += pl.squashV * dt;
@@ -3292,12 +3350,12 @@
           if (pl.char.id === 'ambalanak') {
             if (pl.surgeT > 0) {
               pl.surgeT -= dt;
-              pl.vy -= gravity * 0.42 * dt;
+              pl.vy -= plGrav * 0.42 * dt;
             }
-            pl.vy = Math.min(pl.vy + gravity * 0.72 * dt,
+            pl.vy = Math.min(pl.vy + plGrav * 0.72 * dt,
                              maxFall * 0.62);
           } else {
-            pl.vy = Math.min(pl.vy + gravity * dt, maxFall);
+            pl.vy = Math.min(pl.vy + plGrav * dt, maxFall);
           }
           pl.y += pl.vy * dt;
           /* flight pose per character, mirroring solo update() */
@@ -3360,6 +3418,7 @@
             if (!ob.scored && ob.x + ob.w < pl.x - hitR) {
               ob.scored = true;
               pl.score += 1;
+              if (pl.afterburnerT > 0) pl.score += 1;
               scoredAny = true;
               burst(pl.x + 18, pl.y - 14, 6, pl.char.accent, 80, 0.4);
             }
@@ -3382,6 +3441,29 @@
                 break;
               }
             }
+          }
+          if (dead && pl.invulnT > 0) dead = false;
+          if (dead && pl.shield > 0) {
+            pl.shield -= 1;
+            pl.invulnT = 1.25;
+            var saveOb = null;
+            pl.obstacles.forEach(function (o2) {
+              if (o2.x + o2.w > pl.x - hitR &&
+                  (!saveOb || o2.x < saveOb.x)) saveOb = o2;
+            });
+            if (saveOb) {
+              pl.y = lerp(pl.y, (saveOb.gapTop + saveOb.gapBottom) / 2,
+                          0.65);
+            }
+            pl.y = clamp(pl.y, laneTop + hitR + 4, laneBot - hitR - 4);
+            pl.vy = flapV * 0.55;
+            popups.push({ x: pl.x, y: pl.y - 40,
+                          text: abilityDef(pl.char).name +
+                                ' MENYELAMATKAN!',
+                          color: abilityDef(pl.char).color,
+                          age: 0, maxLife: 1.1, size: 16 });
+            burst(pl.x, pl.y, 18, abilityDef(pl.char).color, 150, 0.55);
+            dead = false;
           }
           if (dead) died.push(pl);
         }
@@ -3826,6 +3908,29 @@
             }
           }
           drawMenuButton(page.menuBtn, '✕ MENU', false);
+          /* chip ability tiap lane: ikon + cooldown/siap */
+          [versus.p1, versus.p2].forEach(function (pl2) {
+            var adef = abilityDef(pl2.char);
+            var aready = versusAbilityReady(pl2);
+            var ay = pl2.lane === 0 ? 26 : playH - 26;
+            ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+            var atxt = adef.icon + ' ' + adef.name + ' ' +
+              (adef.once ? (pl2.abilityUsed ? 'HABIS' : 'SEKALI')
+               : aready ? 'SIAP · 2x tap'
+               : Math.ceil(pl2.abilityCd) + 's') +
+              (pl2.shield > 0 ? ' ◈x' + pl2.shield : '');
+            var aw = ctx.measureText(atxt).width + 24;
+            ctx.fillStyle = 'rgba(8,18,36,0.82)';
+            rr(W - aw - 12, ay - 14, aw, 28, 14); ctx.fill();
+            ctx.strokeStyle = aready ? adef.color
+                                     : 'rgba(148,197,255,0.35)';
+            ctx.lineWidth = aready ? 2 : 1.2;
+            rr(W - aw - 12, ay - 14, aw, 28, 14); ctx.stroke();
+            ctx.fillStyle = aready ? '#ffffff'
+                                   : 'rgba(190,205,255,0.7)';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(atxt, W - aw / 2 - 12, ay + 0.5);
+          });
           if (!countdown && versus.t < 5.2) {
             ctx.font = '700 12.5px "IBM Plex Mono", monospace';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -4111,8 +4216,11 @@
           if (saved) name = sanitizeName(saved);
         } catch (e) { /* private */ }
         var gelar = equippedItem('title');
+        var aset3 = activeSet();
         drawPageShell('PROFIL', name + ' · ' + rank.title +
-                      (gelar ? ' · ' + itemTitleText(gelar) : ''),
+                      (aset3 ? ' · ' + aset3.icon + ' ' + aset3.gelar
+                             : gelar ? ' · ' + itemTitleText(gelar)
+                             : ''),
                       page.titleY, page.titleSize);
         var top = page.titleY + (page.landscape ? 48 : 60);
         var bot = page.back.y - 12;
@@ -4258,7 +4366,13 @@
         foto:     { name: 'FOTO',      icon: '📷', color: '#f3e3c2',
                     rule: 'sembunyikan UI · stiker + frame · simpan' },
         fusion:   { name: 'FUSION',    icon: '⚗', color: '#ffd166',
-                    rule: '3 duplikat → PRESTIGE unik, ber-rate' }
+                    rule: '3 duplikat → PRESTIGE unik, ber-rate' },
+        rogue:    { name: 'ROGUELIKE', icon: '⚄', color: '#a3e635',
+                    rule: 'tiap 10 skor pilih modifier, menumpuk' },
+        raid:     { name: 'RAID BOSS', icon: '⚔', color: '#ff5d5d',
+                    rule: 'boss mingguan · skor run jadi damage' },
+        jukebox:  { name: 'JUKEBOX',   icon: '♪', color: '#f9a8d4',
+                    rule: 'kunci BGM ke tema dunia favorit' }
       };
       function modeIdForButton(id) {
         if (id === 'main') return MODE_ID.normal;
@@ -4274,13 +4388,16 @@
         if (id === 'kalender') return MODE_ID.kalender;
         if (id === 'kartu') return MODE_ID.kartu;
         if (id === 'ritme') return MODE_ID.ritme;
+        if (id === 'rogue') return MODE_ID.rogue;
+        if (id === 'raid') return MODE_ID.raid;
+        if (id === 'jukebox') return MODE_ID.jukebox;
         if (id === 'season') return MODE_ID.season;
         if (id === 'komunitas') return MODE_ID.komunitas;
         if (id === 'base') return MODE_ID.base;
         if (id === 'foto') return MODE_ID.foto;
         return null;
       }
-      var runMode = 'normal'; /* normal|cerita|bossrush|ghost|daily|liga|ritme */
+      var runMode = 'normal'; /* normal|cerita|bossrush|ghost|daily|liga|ritme|rogue|raid */
       var bossRush = false, bossRushT = 0, bossRushWins = 0;
       var storyHearts = 3;
         stats.botWins = stats.botWins || 0;
@@ -4309,6 +4426,14 @@
         if (runMode === 'daily') return '☀ MISI ' + dailyDoneCount() + '/3 · tempe x2';
         if (runMode === 'liga') {
           return '♜ LIGA · best minggu ' + (ligaBest() || '—') + ' · 10+ bonus';
+        }
+        if (runMode === 'rogue') {
+          return '⚄ ROGUELIKE · ' + rogue.picks +
+                 ' modifier · pilih lagi skor ' + rogue.nextAt;
+        }
+        if (runMode === 'raid') {
+          return '⚔ RAID · damage run ' +
+                 (score * 10 + runCollected * 5);
         }
         if (runMode === 'ritme') {
           return '♪ RITME ' + ritmeBpm() + ' BPM · combo x' + ritme.combo +
@@ -4351,6 +4476,7 @@
                       color: '#ff8fb3', age: 0, maxLife: 1.2, size: 19 });
         burst(bird.x, bird.y, 22, '#ff8fb3', 170, 0.6);
         tone(523, 784, 0.16, 'triangle', 0.14);
+        bossChaseMistake(0.18);
         return true;
       }
       function startBossRush() {
@@ -5250,34 +5376,107 @@
         var landscape = W > playH * 1.15;
         var titleY = landscape ? 28 : playH * 0.058;
         var back = pageBackButton(landscape);
-        var top = titleY + (landscape ? 48 : 60);
-        var bot = back.y - 10;
-        var cols = landscape ? 10 : 4;
-        var rows = Math.ceil(GACHA_ITEMS.length / cols);
         var pw = Math.min(landscape ? 900 : 440, W - 24);
+        var px = (W - pw) / 2;
+        var top0 = titleY + (landscape ? 44 : 56);
+        var search = { x: px, y: top0, w: pw, h: landscape ? 32 : 38 };
+        /* chip filter: kategori + rarity (tap = ganti) + set */
+        var chipDefs = KOLEKSI_KINDS.map(function (k) {
+          return { kind: 'kind', value: k[0], label: k[1] };
+        });
+        chipDefs.push({ kind: 'rarity', value: koleksiFilter.rarity,
+          label: 'RARITY: ' + (koleksiFilter.rarity === 'semua'
+            ? 'SEMUA' : RARITY[koleksiFilter.rarity].label) });
+        var setLabel = 'SET: SEMUA';
+        COLLECTION_SETS.forEach(function (st) {
+          if (st.id === koleksiFilter.set) {
+            setLabel = 'SET: ' + st.name.replace('SET ', '');
+          }
+        });
+        chipDefs.push({ kind: 'set', value: koleksiFilter.set,
+                        label: setLabel });
+        var chipCols = landscape ? 5 : 5;
+        var chipRows = Math.ceil(chipDefs.length / chipCols);
+        var chipH = landscape ? 26 : 30;
+        var chips = [];
+        for (var ci = 0; ci < chipDefs.length; ci++) {
+          var ccol = ci % chipCols, crow = Math.floor(ci / chipCols);
+          var cwChip = (pw - (chipCols - 1) * 6) / chipCols;
+          chips.push({ kind: chipDefs[ci].kind,
+                       value: chipDefs[ci].value,
+                       label: chipDefs[ci].label,
+                       x: px + ccol * (cwChip + 6),
+                       y: search.y + search.h + 7 + crow * (chipH + 6),
+                       w: cwChip, h: chipH,
+                       centerX: px + ccol * (cwChip + 6) + cwChip / 2,
+                       centerY: search.y + search.h + 7 +
+                                crow * (chipH + 6) + chipH / 2 });
+        }
+        var top = search.y + search.h + 7 +
+                  chipRows * (chipH + 6) + 2;
+        var bot = back.y - 10;
+        var items = koleksiFilteredItems();
+        var cols = landscape ? 10 : 4;
+        var rows = Math.max(1, Math.ceil(items.length / cols));
         var cw = (pw - (cols - 1) * 7) / cols;
         var ch = clamp((bot - top - (rows - 1) * 7) / rows,
-                       landscape ? 28 : 40, 86);
+                       landscape ? 26 : 34, 86);
         var cards = [];
-        for (var i = 0; i < GACHA_ITEMS.length; i++) {
+        for (var i = 0; i < items.length; i++) {
           var col = i % cols, row = Math.floor(i / cols);
-          cards.push({ id: GACHA_ITEMS[i].id, index: i,
-                       x: (W - pw) / 2 + col * (cw + 7),
+          cards.push({ id: items[i].id,
+                       index: GACHA_ITEMS.indexOf(items[i]),
+                       x: px + col * (cw + 7),
                        y: top + row * (ch + 7), w: cw, h: ch,
-                       centerX: (W - pw) / 2 + col * (cw + 7) + cw / 2,
+                       centerX: px + col * (cw + 7) + cw / 2,
                        centerY: top + row * (ch + 7) + ch / 2 });
         }
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
                                       : clamp(W * 0.085, 26, 38),
-                 cards: cards, back: back };
+                 cards: cards, back: back, search: search,
+                 chips: chips, top: top, bot: bot };
       }
       function drawKoleksi() {
         var page = koleksiLayout();
+        var aset = activeSet();
         drawPageShell('KOLEKSI GACHA',
-          gachaOwnedCount() + '/' + GACHA_ITEMS.length +
-          ' dimiliki · tap item: pakai / fusion duplikat',
+          gachaOwnedCount() + '/' + GACHA_ITEMS.length + ' dimiliki' +
+          (aset ? ' · ' + aset.icon + ' ' + aset.name + ' AKTIF'
+                : ' · filter kategori/rarity/set + cari'),
           page.titleY, page.titleSize);
+        /* chip filter */
+        page.chips.forEach(function (chip) {
+          var on = (chip.kind === 'kind' &&
+                    koleksiFilter.kind === chip.value) ||
+                   (chip.kind === 'rarity' &&
+                    koleksiFilter.rarity !== 'semua') ||
+                   (chip.kind === 'set' &&
+                    koleksiFilter.set !== 'semua');
+          ctx.fillStyle = on ? 'rgba(58,44,10,0.95)'
+                             : 'rgba(8,18,36,0.82)';
+          rr(chip.x, chip.y, chip.w, chip.h, chip.h / 2); ctx.fill();
+          ctx.strokeStyle = on ? '#ffd166' : 'rgba(148,197,255,0.35)';
+          ctx.lineWidth = on ? 2 : 1.2;
+          rr(chip.x, chip.y, chip.w, chip.h, chip.h / 2); ctx.stroke();
+          ctx.font = '700 ' + clamp(chip.w * 0.105, 8, 11) +
+                     'px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = on ? '#ffe9b8' : 'rgba(190,205,255,0.85)';
+          var cl = chip.label, cs = clamp(chip.w * 0.105, 8, 11);
+          while (cs > 6.5 && ctx.measureText(cl).width > chip.w - 8) {
+            cs -= 0.5;
+            ctx.font = '700 ' + cs + 'px "IBM Plex Mono", monospace';
+          }
+          ctx.fillText(cl, chip.x + chip.w / 2, chip.y + chip.h / 2);
+        });
+        if (!page.cards.length) {
+          ctx.font = '600 14px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(219,230,255,0.85)';
+          ctx.fillText('tidak ada item cocok filter/pencarian',
+                       W / 2, (page.top + page.bot) / 2);
+        }
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i], item = GACHA_ITEMS[card.index];
           var owned = !!gachaState.owned[item.id];
@@ -5326,6 +5525,8 @@
           if (item.kind === 'trail') {
             footTxt += ' · ' + trailDef(item.id).price;
           }
+          var itemSet = setForItem(item.id);
+          if (itemSet) footTxt = itemSet.icon + ' ' + footTxt;
           var footSize = 8;
           while (footSize > 6 &&
                  ctx.measureText(footTxt).width > card.w - 6) {
@@ -5354,18 +5555,30 @@
           ctx.scale(squashX || 1, sy);
         }
         ctx.globalAlpha = alpha == null ? 1 : alpha;
-        /* bayangan kontak lembut di bawah aksesoris */
-        ctx.save();
-        ctx.globalAlpha *= 0.30;
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.ellipse(w * 0.04, w * 0.30, w * 0.42, w * 0.13, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        /* bayangan kontak lembut di tepi bawah aksesoris kepala
+           (kacamata tidak: blob di bawah lensa terlihat seperti
+           kotoran di muka) */
+        if (id !== 'acc-kacamata-emas') {
+          ctx.save();
+          ctx.globalAlpha *= 0.28;
+          ctx.fillStyle = '#000000';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.03,
+                      id === 'acc-topi-tempe' ? w * 0.25
+                      : id === 'acc-pita' ? w * 0.14 : w * 0.29,
+                      w * 0.40, w * 0.11, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         if (id === 'acc-topi-tempe') {
           /* TOPi TEMPE = balok tempe goreng asli nangkring di kepala,
              beruap panas, motif khas karakter di atasnya */
-          drawSteamWisps(0, -w * 0.30, w, st.steam);
+          drawSteamWisps(0, -w * 0.24, w, st.steam);
+          /* slab dipipihkan 0.72: balok tempe yang nangkring
+             rata di kepala seperti topi, bukan balok tinggi
+             yang turun menutup muka (QA Ambatron) */
+          ctx.save();
+          ctx.scale(1, 0.72);
           drawTempeSlab(ctx, 0, 0, w * 1.06,
                         { seed: 13, gold: false,
                           pale: st.pale && !gold });
@@ -5441,6 +5654,7 @@
                         w * 0.13 + Math.sin(uiTime * 7) * w * 0.03,
                         '#ffb347', 0.95);
           }
+          ctx.restore();
         } else if (id === 'acc-mahkota') {
           var crownTop = gold ? '#ffe08a' : st.crown;
           var crownBot = gold ? '#d99a16' : st.crownDark;
@@ -5533,7 +5747,7 @@
               lx * w - w * 0.2, -w * 0.2, lx * w + w * 0.2, w * 0.2);
             lg.addColorStop(0, 'rgba(255,255,255,0.34)');
             lg.addColorStop(0.5, hexA(frameCol, 0.16));
-            lg.addColorStop(1, 'rgba(20,30,60,0.22)');
+            lg.addColorStop(1, 'rgba(20,30,60,0.10)');
             ctx.fillStyle = lg;
             ctx.beginPath();
             if (st.pixel || st.tech) {
@@ -5563,7 +5777,7 @@
           });
           /* frame */
           ctx.strokeStyle = frameCol;
-          ctx.lineWidth = Math.max(2.2, w * 0.075);
+          ctx.lineWidth = Math.max(1.4, w * 0.058);
           ctx.lineCap = 'round';
           [-0.27, 0.27].forEach(function (lx) {
             ctx.beginPath();
@@ -5579,7 +5793,7 @@
           ctx.quadraticCurveTo(0, -w * 0.13, w * 0.04, -w * 0.06);
           ctx.stroke();
           /* gagang ke telinga */
-          ctx.lineWidth = Math.max(1.8, w * 0.05);
+          ctx.lineWidth = Math.max(1.2, w * 0.04);
           ctx.beginPath();
           ctx.moveTo(-w * 0.50, -w * 0.08); ctx.lineTo(-w * 0.62, -w * 0.14);
           ctx.moveTo(w * 0.50, -w * 0.08); ctx.lineTo(w * 0.62, -w * 0.14);
@@ -5627,10 +5841,10 @@
             ctx.lineWidth = Math.max(1.2, w * 0.035);
             ctx.beginPath();
             ctx.moveTo(side * w * 0.06, w * 0.10);
-            ctx.quadraticCurveTo(side * w * 0.34, w * 0.34 + wave,
-                                 side * w * 0.30, w * 0.62 + wave);
-            ctx.lineTo(side * w * 0.13, w * 0.52 + wave * 0.6);
-            ctx.lineTo(side * w * 0.02, w * 0.66 + wave);
+            ctx.quadraticCurveTo(side * w * 0.34, w * 0.30 + wave,
+                                 side * w * 0.30, w * 0.52 + wave);
+            ctx.lineTo(side * w * 0.13, w * 0.43 + wave * 0.6);
+            ctx.lineTo(side * w * 0.02, w * 0.55 + wave);
             ctx.quadraticCurveTo(side * w * 0.02, w * 0.34, side * w * 0.06, w * 0.10);
             ctx.closePath(); ctx.fill(); ctx.stroke();
           });
@@ -5732,103 +5946,186 @@
         ctx.restore();
         ctx.globalAlpha = 1;
       }
-      /* Accessory fit per character, measured off each sprite:
-         x/y = top-of-head anchor (fractions of dw/dh from center),
-         eyeY = glasses line, scale = head size vs sprite height.
-         Widths are proportional to dh (never a fixed px clamp),
-         so the menu hero and gameplay wear the same small size —
-         a pita is ~1/3 of sprite height wide, sitting on the side
-         of Ambalanak's hair, on Fuad's beret, on Iwak's helmet,
-         never over the face. Drawn inside drawBird's rotated /
-         squashed transform, so it follows tilt and movement. */
+      /* Accessory fit per character — QA matriks 4 aksesoris x
+         9 karakter (Kathleen: "muka ambatron ketutup tempe, cek
+         satu-satu semua"). Akar masalah lama: lebar aksesoris
+         dikunci ke dh (tinggi badan penuh), jadi karakter
+         full-body berkepala kecil (Ambatron, HambaTuhan, Mas
+         Amba, Ambacong) dapat topi/kacamata raksasa yang
+         menutup muka, dan mahkota melayang di atas kepala.
+         Sekarang semua ukuran dikunci ke LEBAR KEPALA terukur
+         dari sprite (fraksi dw), dan posisi vertikal dikunci
+         ke garis bawah topi/mahkota yang selalu DI ATAS alis:
+           cx      = pusat kepala (fraksi dw dari kiri sprite)
+           hatW / crownW / pitaW / glassW = lebar aksesoris
+                     (fraksi dw; glassW dari jarak antar mata,
+                     lensa di +/-0.27w jadi pusat lensa = mata)
+           hatBot / crownBot = tepi bawah topi/mahkota
+                     (fraksi dh dari atas sprite, di atas alis)
+           eyeX / eyeY = pusat mata (fraksi dw/dh)
+           pitaX / pitaY = titik pin pita di sisi kepala
+         Ambalanak selalu sprite profil samping di semua layar,
+         jadi metriknya satu (dulu halaman karakter pakai anchor
+         depan dan aksesorisnya meleset). Iwak: helmet tetap,
+         aksesoris duduk di permukaan dome (hatBot negatif =
+         di atas sprite, dome top ada di y -0.127dh). */
       function accessoryAnchor(c, dw, dh, accId) {
-        var side = c.id === 'ambalanak' && c.flyReady &&
-                   state !== 'characters';
         var t = {
-          'ambalamuse': { x: 0.08, y: -0.47, eyeY: -0.28, scale: 1.05 },
-          'iwak-tempe': { x: 0.05, y: -0.60, eyeY: -0.20, scale: 1.00, topiDy: -0.04 },
-          'ambacong':   { x: 0.00, y: -0.44, eyeY: -0.315, scale: 0.80 },
-          'king-fuad':  { x: 0.13, y: -0.465, eyeY: -0.19, scale: 0.90,
-                            pitaDx: -0.01, pitaDy: 0.085, mahkotaDy: 0.05,
-                            topiDy: 0.02, topiScale: 1.18, mahkotaScale: 1.15 },
-          'ambalanak':  side
-            ? { x: 0.27, y: -0.44, eyeY: -0.365, scale: 0.85, topiDx: -0.06 }
-            : { x: 0.05, y: -0.46, eyeY: -0.36, scale: 0.85 },
-          'ambatron':   { x: 0.07, y: -0.48, eyeY: -0.385, scale: 0.85 },
-          'hambatuhan': { x: 0.02, y: -0.49, eyeY: -0.425, scale: 0.80 },
-          'mas-amba':   { x: -0.03, y: -0.485, eyeY: -0.395, scale: 0.85 },
-          'lord-reza':  { x: 0.02, y: -0.505, eyeY: -0.295, scale: 0.95,
-                            pitaDx: 0.17, pitaDy: 0.06 }
-        }[c.id] || { x: 0.05, y: -0.47, eyeY: -0.34, scale: 0.9 };
-        var wFrac = accId === 'acc-pita' ? 0.30
-                  : accId === 'acc-topi-tempe' ? 0.38
-                  : accId === 'acc-mahkota' ? 0.36 : 0.40;
-        var w = dh * wFrac * t.scale *
-          (accId === 'acc-topi-tempe' ? (t.topiScale || 1)
-           : accId === 'acc-mahkota' ? (t.mahkotaScale || 1)
-           : accId === 'acc-pita' ? (t.pitaScale || 1)
-           : (t.kacamataScale || 1));
-        var x = t.x * dw, y = t.y * dh, tilt = 0, squashX = 1;
+          'ambalamuse': { cx: 0.565, hatW: 0.47, crownW: 0.44,
+                          pitaW: 0.29, glassW: 0.315,
+                          hatBot: 0.14, crownBot: 0.105,
+                          eyeX: 0.555, eyeY: 0.175,
+                          pitaX: 0.755, pitaY: 0.055 },
+          'iwak-tempe': { cx: 0.52, hatW: 0.40, crownW: 0.37,
+                          pitaW: 0.26, glassW: 0.30,
+                          hatBot: 0.0, crownBot: -0.02,
+                          eyeX: 0.655, eyeY: 0.235, glassTilt: -0.16,
+                          pitaX: 0.74, pitaY: -0.045 },
+          'ambacong':   { cx: 0.50, hatW: 0.58, crownW: 0.54,
+                          pitaW: 0.36, glassW: 0.315,
+                          hatBot: 0.09, crownBot: 0.10,
+                          eyeX: 0.50, eyeY: 0.205,
+                          pitaX: 0.76, pitaY: 0.10 },
+          'king-fuad':  { cx: 0.605, hatW: 0.215, crownW: 0.20,
+                          pitaW: 0.13, glassW: 0.14,
+                          hatBot: 0.165, crownBot: 0.16,
+                          eyeX: 0.61, eyeY: 0.225,
+                          pitaX: 0.665, pitaY: 0.055 },
+          'ambalanak':  { cx: 0.82, hatW: 0.24, crownW: 0.22,
+                          pitaW: 0.15, glassW: 0.17,
+                          hatBot: 0.085, crownBot: 0.078,
+                          eyeX: 0.885, eyeY: 0.115, glassSquash: 0.55,
+                          pitaX: 0.755, pitaY: 0.055 },
+          'ambatron':   { cx: 0.555, hatW: 0.27, crownW: 0.24,
+                          pitaW: 0.15, glassW: 0.15,
+                          hatBot: 0.06, crownBot: 0.05,
+                          eyeX: 0.555, eyeY: 0.105,
+                          pitaX: 0.685, pitaY: 0.035 },
+          'hambatuhan': { cx: 0.525, hatW: 0.40, crownW: 0.37,
+                          pitaW: 0.24, glassW: 0.225,
+                          hatBot: 0.06, crownBot: 0.042,
+                          eyeX: 0.525, eyeY: 0.082,
+                          pitaX: 0.715, pitaY: 0.03 },
+          'mas-amba':   { cx: 0.48, hatW: 0.37, crownW: 0.34,
+                          pitaW: 0.22, glassW: 0.205,
+                          hatBot: 0.062, crownBot: 0.045,
+                          eyeX: 0.48, eyeY: 0.088,
+                          pitaX: 0.645, pitaY: 0.03 },
+          'lord-reza':  { cx: 0.52, hatW: 0.47, crownW: 0.44,
+                          pitaW: 0.30, glassW: 0.28,
+                          hatBot: 0.145, crownBot: 0.13,
+                          eyeX: 0.52, eyeY: 0.205,
+                          pitaX: 0.76, pitaY: 0.09 }
+        }[c.id] || { cx: 0.52, hatW: 0.40, crownW: 0.37,
+                     pitaW: 0.24, glassW: 0.24,
+                     hatBot: 0.08, crownBot: 0.07,
+                     eyeX: 0.52, eyeY: 0.14,
+                     pitaX: 0.72, pitaY: 0.05 };
+        var x, y, w, tilt = 0, squashX = 1;
         if (accId === 'acc-pita') {
-          /* bow pinned to the side of the head / on the beret,
-             tilted; per-character offset so a wide sprite (Fuad
-             prone) does not push it off the headwear into air */
-          x += (t.pitaDx != null ? t.pitaDx : (side ? -0.03 : 0.11)) * dw;
-          y += (t.pitaDy || 0) * dh;
+          /* pita dipin di sisi kepala / di atas baret / di dome
+             helmet; ekornya jatuh di samping muka, tidak pernah
+             menutup mata */
+          w = t.pitaW * dw;
+          x = (t.pitaX - 0.5) * dw;
+          y = (t.pitaY - 0.5) * dh;
           tilt = -0.18;
         } else if (accId === 'acc-topi-tempe') {
-          /* hat sinks onto the head, covering the built-in
-             headwear (beret / tuft / hood) instead of hovering */
-          x += (t.topiDx || 0) * dw;
-          y += w * 0.06 + (t.topiDy || 0) * dh; tilt = -0.06;
+          /* slab tempe dipipihkan (scaleY 0.72 di shape) jadi
+             tepi bawahnya = cy + 0.266w; cy diturunkan dari
+             hatBot supaya tepi bawah persis di garis rambut,
+             mengganti baret/ikatan/headset, tidak melayang dan
+             tidak turun menutup mata */
+          w = t.hatW * dw;
+          x = (t.cx - 0.5) * dw;
+          y = (t.hatBot - 0.5) * dh - w * 0.266;
+          tilt = -0.06;
         } else if (accId === 'acc-mahkota') {
-          x += (t.mahkotaDx || 0) * dw;
-          y -= w * 0.12; y += (t.mahkotaDy || 0) * dh;
-        } else { /* kacamata emas on the eye line */
-          y = t.eyeY * dh;
-          if (side) { x = 0.37 * dw; squashX = 0.55; w *= 0.82; }
-          else if (c.id === 'king-fuad') squashX = 0.85;
-          else if (c.id === 'iwak-tempe') { x = 0.12 * dw; squashX = 0.9; }
+          /* band bawah mahkota = cy + 0.28w, duduk di garis
+             rambut (crownBot), bukan melayang di atas kepala */
+          w = t.crownW * dw;
+          x = (t.cx - 0.5) * dw;
+          y = (t.crownBot - 0.5) * dh - w * 0.28;
+        } else { /* kacamata emas: pusat lensa persis di mata */
+          w = t.glassW * dw;
+          x = (t.eyeX - 0.5) * dw;
+          y = (t.eyeY - 0.5) * dh;
+          tilt = t.glassTilt || 0;
+          squashX = t.glassSquash || 1;
         }
         return { x: x, y: y, w: w, tilt: tilt, squashX: squashX };
       }
       /* Aksesoris kepala MENGGANTI penutup kepala bawaan bila
-         bentrok: baret magenta King Fuad ditutup patch rambut
-         sewarna rambutnya sebelum topi/mahkota digambar, jadi
-         yang terlihat topi/mahkota saja, bukan numpuk baret.
-         Pita tetap dipin di baret. Ambacong: ikatan kafan tetap,
-         aksesoris fit di atasnya. Iwak: helmet tetap, aksesoris
-         di permukaan helmet. Karakter lain tanpa penutup kepala
-         bentrok (hood kostum / helm armor / rambut). */
+         bentrok. King Fuad: baret magenta (x 0.50-0.69dw,
+         y 0.02-0.17dh) ditutup patch rambut seukuran baretnya
+         persis — patch lama terlalu besar/rendah dan terlihat
+         seperti mangkok coklat di bawah mahkota. Lord Reza:
+         band + earcup headset ditutup bentuk sewarna hood
+         mengikuti siluet hood-nya — elips lama terlalu besar
+         dan terlihat seperti topi gelap raksasa. Pita tetap
+         dipin di baret/headset. Ambacong: topi/mahkota cukup
+         lebar+tinggi menutup ikatan kafan. Iwak: helmet tetap,
+         aksesoris di permukaan dome. */
       function drawHeadwearCover(c, dw, dh, accId, ox, oy) {
         if (accId !== 'acc-topi-tempe' && accId !== 'acc-mahkota') return;
-        if (c.id === 'lord-reza') {
-          /* topi/mahkota MENGGANTI headset: band + earcup ditutup
-             warna hoodie sebelum aksesoris digambar */
-          ctx.save();
-          ctx.fillStyle = '#2a1a3e';
-          ctx.beginPath();
-          ctx.ellipse((ox || 0) + dw * 0.02, (oy || 0) - dh * 0.435,
-                      dw * 0.30, dh * 0.085, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse((ox || 0) - dw * 0.285, (oy || 0) - dh * 0.30,
-                      dw * 0.075, dh * 0.105, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse((ox || 0) + dw * 0.325, (oy || 0) - dh * 0.30,
-                      dw * 0.075, dh * 0.105, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          return;
-        }
-        if (c.id !== 'king-fuad') return;
+        ox = ox || 0; oy = oy || 0;
         ctx.save();
-        ctx.fillStyle = '#33241a';
-        ctx.beginPath();
-        ctx.ellipse((ox || 0) + dw * 0.115, (oy || 0) - dh * 0.355,
-                    dw * 0.122, dh * 0.125, -0.06, 0, Math.PI * 2);
-        ctx.fill();
+        if (c.id === 'lord-reza') {
+          /* hood di bawah headset: ungu gelap bergradasi,
+             band mengikuti lengkung atas hood, earcup jadi
+             sisi hood yang lebih gelap (bukan blob datar) */
+          var hg = ctx.createLinearGradient(0, oy - dh * 0.5,
+                                            0, oy - dh * 0.15);
+          hg.addColorStop(0, '#3a2456');
+          hg.addColorStop(1, '#241433');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.ellipse(ox + dw * 0.02, oy - dh * 0.415,
+                      dw * 0.225, dh * 0.085, 0, Math.PI, Math.PI * 2);
+          ctx.closePath(); ctx.fill();
+          [-1, 1].forEach(function (side) {
+            var ex = ox + side * dw * (side < 0 ? 0.205 : 0.245);
+            var eg = ctx.createLinearGradient(ex - dw * 0.05, 0,
+                                              ex + dw * 0.05, 0);
+            eg.addColorStop(0, 'rgba(24,11,38,0)');
+            eg.addColorStop(0.25, 'rgba(32,18,52,0.96)');
+            eg.addColorStop(0.75, 'rgba(32,18,52,0.96)');
+            eg.addColorStop(1, 'rgba(24,11,38,0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.ellipse(ex, oy - dh * 0.28,
+                        dw * 0.058, dh * 0.088, 0, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          /* boom mic kecil tetap: patch penutupnya terbaca
+             sebagai blob ungu di pipi (QA zoom), lebih buruk
+             dari mic-nya sendiri di ukuran gameplay */
+        } else if (c.id === 'king-fuad') {
+          /* rambut pendek di tempat baret: elips seukuran baret
+             + garis rambut tipis di tepi bawahnya */
+          var fg = ctx.createLinearGradient(0, oy - dh * 0.5,
+                                            0, oy - dh * 0.32);
+          fg.addColorStop(0, '#3a281a');
+          fg.addColorStop(1, '#241710');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.ellipse(ox + dw * 0.095, oy - dh * 0.39,
+                      dw * 0.105, dh * 0.09, -0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(ox + dw * 0.17, oy - dh * 0.34,
+                      dw * 0.07, dh * 0.065, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+          /* flap samping baret yang menjuntai ke y 0.24dh */
+          ctx.beginPath();
+          ctx.moveTo(ox + dw * 0.14, oy - dh * 0.40);
+          ctx.lineTo(ox + dw * 0.205, oy - dh * 0.38);
+          ctx.lineTo(ox + dw * 0.22, oy - dh * 0.30);
+          ctx.lineTo(ox + dw * 0.21, oy - dh * 0.255);
+          ctx.lineTo(ox + dw * 0.175, oy - dh * 0.26);
+          ctx.lineTo(ox + dw * 0.155, oy - dh * 0.31);
+          ctx.closePath(); ctx.fill();
+        }
         ctx.restore();
       }
       var inVersusDraw = false;
@@ -7068,6 +7365,1199 @@
         drawMenuButton(page.back, '← KEMBALI', false);
       }
 
+      /* ============================================================
+         ROGUELIKE RUN + RAID BOSS MINGGUAN + JUKEBOX
+         (Kathleen setuju; editor warna SKIP tabrakan skin,
+         Tempe Catcher ditunda biar QA aksesoris ga rusak)
+         Roguelike: tiap 10 skor game pause singkat, pilih 1 dari
+         3 kartu modifier, stack selama run, tradeoff jelas.
+         Raid: boss raksasa mingguan, skor run = damage, HP
+         global = estimasi jujur dari papan skor (backend cuma
+         nyimpen skor) + damage persismu di HP ini. */
+      var ROGUE_MODS = [
+        { id: 'lebar', icon: '↔', name: 'CELAH LEBAR', color: '#2dd4bf',
+          desc: 'celah +12%', trade: 'tapi dunia +6% lebih cepat' },
+        { id: 'dobel', icon: '✦', name: 'TEMPE DOBEL', color: '#ffd166',
+          desc: 'tempe bayar x2', trade: 'tapi boss datang tiap 25 skor' },
+        { id: 'magnet', icon: '◎', name: 'MAGNET BERAT', color: '#ffb347',
+          desc: 'magnet tempe permanen', trade: 'tapi gravitasi +8%' },
+        { id: 'ringan', icon: '↑', name: 'GRAVITASI RINGAN', color: '#a8d8ea',
+          desc: 'gravitasi -12%, melayang', trade: 'tapi flap -5% lebih lemah' },
+        { id: 'perisai', icon: '◈', name: 'PERISAI CADANGAN', color: '#8ab4ff',
+          desc: '+1 perisai: selamat 1x nabrak', trade: 'stack, habis pakai hilang' },
+        { id: 'kecil', icon: '·', name: 'BADAN KECIL', color: '#9be15d',
+          desc: 'hitbox -12%, lebih gampang nyelip', trade: 'maks 3x stack' },
+        { id: 'hujan', icon: '☂', name: 'HUJAN KECIL', color: '#67e8f9',
+          desc: 'tempe muncul lebih sering', trade: 'combo lebih gampang putus' },
+        { id: 'nyaris', icon: '⚡', name: 'NYARIS LEBAR', color: '#ffe14d',
+          desc: 'zona NYARIS +80% lebih lebar', trade: 'berani mepet, skor ngebut' },
+        { id: 'lambat', icon: '◔', name: 'WAKTU LAMBAT', color: '#c792ea',
+          desc: 'dunia -8% lebih lambat', trade: 'tapi celah -5% lebih sempit' }
+      ];
+      var rogue = { mods: {}, picks: 0, nextAt: 10, pickOpen: false,
+                    choices: [], shields: 0 };
+      function rogueMod(id) {
+        return runMode === 'rogue' ? (rogue.mods[id] || 0) : 0;
+      }
+      function rogueReset() {
+        rogue.mods = {}; rogue.picks = 0; rogue.nextAt = 10;
+        rogue.pickOpen = false; rogue.choices = []; rogue.shields = 0;
+        hitR = charH * 0.32 * PLAY_CHAR_SCALE;
+      }
+      function rogueSpeedMult() {
+        return 1 + rogueMod('lebar') * 0.06 - rogueMod('lambat') * 0.08;
+      }
+      function rogueGapMult() {
+        return 1 + rogueMod('lebar') * 0.12 - rogueMod('lambat') * 0.05;
+      }
+      function rogueGravMult() {
+        return 1 + rogueMod('magnet') * 0.08 - rogueMod('ringan') * 0.12;
+      }
+      function rogueOpenPick() {
+        var pool = ROGUE_MODS.filter(function (m) {
+          return !(m.id === 'kecil' && rogueMod('kecil') >= 3);
+        });
+        rogue.choices = [];
+        while (rogue.choices.length < 3 && pool.length) {
+          var idx = Math.floor(Math.random() * pool.length);
+          rogue.choices.push(pool.splice(idx, 1)[0]);
+        }
+        rogue.pickOpen = true;
+        tone(659, 988, 0.14, 'triangle', 0.12);
+        tone(988, 1318, 0.16, 'triangle', 0.10, 0.09);
+      }
+      function rogueApplyPick(mod) {
+        rogue.mods[mod.id] = (rogue.mods[mod.id] || 0) + 1;
+        rogue.picks += 1;
+        rogue.nextAt += 10;
+        rogue.pickOpen = false;
+        if (mod.id === 'perisai') rogue.shields += 1;
+        if (mod.id === 'kecil') hitR *= 0.88;
+        /* resume aman: invuln singkat + vy netral, jangan mati
+           gara-gara baru selesai milih kartu */
+        invulnT = Math.max(invulnT, 0.9);
+        bird.vy = flapV * 0.35;
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
+                      text: mod.icon + ' ' + mod.name +
+                        (rogue.mods[mod.id] > 1
+                          ? ' x' + rogue.mods[mod.id] : '') + '!',
+                      color: mod.color, age: 0, maxLife: 1.2, size: 19 });
+        burst(bird.x, bird.y, 20, mod.color, 160, 0.6);
+        sfxCollect();
+        bgmUpdate();
+      }
+      function rogueShieldSave(ob) {
+        if (runMode !== 'rogue' || rogue.shields <= 0 || invulnT > 0) {
+          return false;
+        }
+        rogue.shields -= 1;
+        invulnT = 1.25;
+        combo = 0;
+        if (ob) bird.y = lerp(bird.y, (ob.gapTop + ob.gapBottom) / 2, 0.65);
+        bird.y = clamp(bird.y, hitR + 4, playH - hitR - 4);
+        bird.vy = flapV * 0.55;
+        shakeT = Math.max(shakeT, 0.28);
+        flashT = Math.max(flashT, 0.3);
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
+                      text: '◈ PERISAI ROGUELIKE! sisa ' + rogue.shields,
+                      color: '#8ab4ff', age: 0, maxLife: 1.2, size: 18 });
+        burst(bird.x, bird.y, 22, '#8ab4ff', 170, 0.6);
+        tone(523, 784, 0.16, 'triangle', 0.14);
+        bossChaseMistake(0.18);
+        return true;
+      }
+      function roguePickLayout() {
+        var landscape = W > playH * 1.15;
+        var cards = [];
+        if (landscape) {
+          var cw = Math.min(230, (W - 80) / 3);
+          var ch = Math.min(240, playH * 0.58);
+          var totalW = cw * 3 + 28;
+          for (var i = 0; i < 3; i++) {
+            cards.push({ index: i, x: (W - totalW) / 2 + i * (cw + 14),
+                         y: playH * 0.54 - ch / 2, w: cw, h: ch,
+                         centerX: (W - totalW) / 2 + i * (cw + 14) + cw / 2,
+                         centerY: playH * 0.54 });
+          }
+        } else {
+          var pw = Math.min(400, W - 36);
+          var ph = clamp(playH * 0.17, 104, 138);
+          var top = playH * 0.30;
+          for (var j = 0; j < 3; j++) {
+            cards.push({ index: j, x: (W - pw) / 2,
+                         y: top + j * (ph + 12), w: pw, h: ph,
+                         centerX: W / 2,
+                         centerY: top + j * (ph + 12) + ph / 2 });
+          }
+        }
+        return { landscape: landscape, cards: cards };
+      }
+      function drawRoguePick() {
+        if (!rogue.pickOpen) return;
+        var page = roguePickLayout();
+        ctx.fillStyle = 'rgba(4,8,18,0.72)';
+        ctx.fillRect(0, 0, W, playH);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + clamp(W * 0.07, 24, 34) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = MODE_ID.rogue.color;
+        ctx.fillText('⚄ PILIH MODIFIER', W / 2,
+                     page.landscape ? playH * 0.14 : playH * 0.16);
+        ctx.font = '600 12.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(219,230,255,0.9)';
+        ctx.fillText('skor ' + score + ' · modifier aktif: ' +
+                     rogue.picks + ' · berikutnya skor ' +
+                     (rogue.nextAt + 10),
+                     W / 2, page.landscape ? playH * 0.14 + 34
+                                            : playH * 0.16 + 34);
+        page.cards.forEach(function (card, i) {
+          var mod = rogue.choices[i];
+          if (!mod) return;
+          var have = rogue.mods[mod.id] || 0;
+          ctx.save();
+          ctx.shadowColor = hexA(mod.color, 0.55);
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = 'rgba(13,26,50,0.97)';
+          rr(card.x, card.y, card.w, card.h, 18); ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = mod.color; ctx.lineWidth = 2.2;
+          rr(card.x, card.y, card.w, card.h, 18); ctx.stroke();
+          ctx.fillStyle = hexA(mod.color, 0.18);
+          ctx.beginPath();
+          ctx.arc(card.centerX, card.y + 38, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = hexA(mod.color, 0.7); ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(card.centerX, card.y + 38, 24, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = '700 24px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = mod.color;
+          ctx.fillText(mod.icon, card.centerX, card.y + 39);
+          ctx.font = '700 ' + clamp(card.w * 0.062, 15, 19) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(mod.name + (have ? ' · punya x' + have : ''),
+                       card.centerX, card.y + 78);
+          ctx.font = '600 12.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(232,242,255,0.95)';
+          wrapText(mod.desc, card.w - 28).forEach(function (ln, li) {
+            ctx.fillText(ln, card.centerX, card.y + 100 + li * 16);
+          });
+          ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(255,183,165,0.92)';
+          wrapText(mod.trade, card.w - 28).forEach(function (ln, li) {
+            ctx.fillText(ln, card.centerX,
+                         card.y + card.h - 26 + li * 15 -
+                         (wrapText(mod.trade, card.w - 28).length - 1) * 15);
+          });
+        });
+        /* stack modifier yang sudah diambil */
+        var owned = ROGUE_MODS.filter(function (m) {
+          return rogue.mods[m.id];
+        });
+        if (owned.length) {
+          ctx.font = '700 12px "IBM Plex Mono", monospace';
+          var label = owned.map(function (m) {
+            return m.icon + 'x' + rogue.mods[m.id];
+          }).join('  ');
+          ctx.fillStyle = 'rgba(219,230,255,0.85)';
+          ctx.fillText('stack: ' + label, W / 2, playH - 30);
+        }
+      }
+      function startRogue() {
+        sfxSelect();
+        startPlaying('rogue');
+        showBanner('⚄ ROGUELIKE RUN',
+                   'tiap 10 skor pilih 1 dari 3 modifier',
+                   MODE_ID.rogue.color);
+      }
+
+      /* ---------- RAID BOSS MINGGUAN ---------- */
+      var RAID_BOSSES = [
+        { name: 'POCONG MERAH RAKSASA', charId: 'ambacong',
+          color: '#ff5e4d', tag: 'POCONG' },
+        { name: 'MEDIASHARE RAKSASA', charId: 'lord-reza',
+          color: '#c084fc', tag: 'MEDIASHARE' },
+        { name: 'FIREWALL RAKSASA', charId: 'ambatron',
+          color: '#38bdf8', tag: 'FIREWALL' },
+        { name: 'IKAN RAKSASA DANAU', charId: 'iwak-tempe',
+          color: '#67e8f9', tag: 'RAKSASA' }
+      ];
+      var RAID_KEY = 'ambalamuse-raid-v1';
+      var raidState = loadJSON(RAID_KEY, null) || {};
+      raidState.week = raidState.week || ligaWeekKey();
+      raidState.damage = raidState.damage || 0;
+      raidState.runs = raidState.runs || 0;
+      raidState.claimed = !!raidState.claimed;
+      raidState.pending = raidState.pending || 0;
+      raidState.pendingLabel = raidState.pendingLabel || '';
+      raidState.defeatedSeen = !!raidState.defeatedSeen;
+      function saveRaid() { saveJSON(RAID_KEY, raidState); }
+      function raidWeekIndex() {
+        var parts = ligaWeekKey().split('-');
+        var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+        return Math.floor(d.getTime() / (7 * 24 * 3600 * 1000));
+      }
+      function raidBoss() {
+        return RAID_BOSSES[Math.abs(raidWeekIndex()) % RAID_BOSSES.length];
+      }
+      function raidHpMax() {
+        return 40000 + (Math.abs(raidWeekIndex()) % 4) * 10000;
+      }
+      function raidRewardFor(damage, defeated) {
+        var base = damage >= 400 ? 100 : damage >= 150 ? 50
+                 : damage >= 50 ? 25 : damage > 0 ? 10 : 0;
+        return defeated ? base : Math.ceil(base / 2);
+      }
+      function raidRollover() {
+        var now = ligaWeekKey();
+        if (raidState.week !== now) {
+          if (raidState.damage > 0 && !raidState.claimed) {
+            raidState.pending += raidRewardFor(
+              raidState.damage, raidState.defeatedSeen);
+            raidState.pendingLabel = raidState.defeatedSeen
+              ? 'boss minggu lalu tumbang!'
+              : 'boss minggu lalu kabur, hadiah separuh';
+          }
+          raidState.week = now;
+          raidState.damage = 0;
+          raidState.runs = 0;
+          raidState.claimed = false;
+          raidState.defeatedSeen = false;
+          saveRaid();
+        }
+      }
+      function raidEstimateDamage() {
+        /* estimasi jujur: papan global cuma nyimpen skor, jadi
+           damage pemain lain diestimasi dari total skor papan
+           (komunitasGlobal = skor x3 tempe; damage = x4 lagi).
+           Damage kamu sendiri terhitung persis, bukan estimasi. */
+        return komunitasGlobal != null ? komunitasGlobal * 4 : 0;
+      }
+      function raidTotalDamage() {
+        raidRollover();
+        return raidEstimateDamage() + raidState.damage;
+      }
+      function raidDefeated() {
+        var dead = raidTotalDamage() >= raidHpMax();
+        if (dead && !raidState.defeatedSeen) {
+          raidState.defeatedSeen = true;
+          saveRaid();
+        }
+        return dead;
+      }
+      function raidClaimable() {
+        raidRollover();
+        var n = 0;
+        if (raidState.pending > 0) n += 1;
+        if (raidDefeated() && raidState.damage > 0 &&
+            !raidState.claimed) n += 1;
+        return n;
+      }
+      function raidClaim() {
+        raidRollover();
+        var paid = 0, shardNote = '';
+        if (raidState.pending > 0) {
+          paid += raidState.pending;
+          raidState.pending = 0;
+          raidState.pendingLabel = '';
+        }
+        if (raidDefeated() && raidState.damage > 0 &&
+            !raidState.claimed) {
+          paid += raidRewardFor(raidState.damage, true);
+          raidState.claimed = true;
+          if (raidState.damage >= 150) {
+            var cr = grantCharacterReward(raidBoss().charId, 'raid');
+            if (cr) shardNote = ' · ' + cr.label;
+          }
+        }
+        if (paid <= 0) return false;
+        saveRaid();
+        earnTempe(paid);
+        showToast('HADIAH RAID!', '+' + paid + ' tempe' + shardNote);
+        sfxCollect();
+        burst(W / 2, playH * 0.4, 30, raidBoss().color, 210, 0.85);
+        return true;
+      }
+      function raidBankRun() {
+        if (runMode !== 'raid' || score <= 0) return 0;
+        raidRollover();
+        var dmg = score * 10 + runCollected * 5;
+        raidState.damage += dmg;
+        raidState.runs += 1;
+        saveRaid();
+        var dead = raidDefeated();
+        showToast('DAMAGE RAID +' + dmg,
+                  dead ? raidBoss().name + ' TUMBANG! klaim di RAID'
+                       : 'total kontribusimu ' + raidState.damage +
+                         ' damage minggu ini');
+        return dmg;
+      }
+      function raidLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var pw = Math.min(landscape ? 640 : 440, W - 28);
+        var btnW = Math.min(260, pw * 0.72);
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 pw: pw, px: (W - pw) / 2,
+                 main: { id: 'main', x: (W - btnW) / 2,
+                         y: back.y - 118, w: btnW, h: 52,
+                         centerX: W / 2, centerY: back.y - 92 },
+                 claim: { id: 'claim', x: (W - btnW) / 2,
+                          y: back.y - 58, w: btnW, h: 46,
+                          centerX: W / 2, centerY: back.y - 35 },
+                 back: back };
+      }
+      function drawRaid() {
+        raidRollover();
+        var page = raidLayout();
+        var boss = raidBoss();
+        var hpMax = raidHpMax();
+        var total = raidTotalDamage();
+        var hpLeft = Math.max(0, hpMax - total);
+        var defeated = raidDefeated();
+        drawPageShell('⚔ RAID BOSS',
+          'reset Senin · ' + ligaDaysLeft() + ' hari lagi · ' +
+          'skor run = damage (skor x10 + tempe x5)',
+          page.titleY, page.titleSize);
+        /* boss raksasa */
+        var bossChar = charById(boss.charId);
+        var artCy = page.titleY + (page.landscape ? 118 : 168);
+        var artH = page.landscape ? playH * 0.34 : playH * 0.30;
+        var glow = ctx.createRadialGradient(W / 2, artCy, 8,
+                                            W / 2, artCy, artH * 0.85);
+        glow.addColorStop(0, hexA(boss.color, 0.40));
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(W / 2, artCy, artH * 0.85, 0,
+                                 Math.PI * 2); ctx.fill();
+        if (bossChar && bossChar.ready) {
+          var ah = artH, aw = ah * bossChar.aspect;
+          if (aw > page.pw * 0.8) { aw = page.pw * 0.8; ah = aw / bossChar.aspect; }
+          var bob = Math.sin(uiTime * 1.8) * 6;
+          if (bossChar.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = defeated ? 0.35 : 1;
+          ctx.drawImage(bossChar.img, W / 2 - aw / 2,
+                        artCy - ah / 2 + bob, aw, ah);
+          ctx.globalAlpha = 1;
+          ctx.imageSmoothingEnabled = true;
+          if (bossChar.id === 'iwak-tempe') {
+            drawIwakHelmet(W / 2, artCy + bob, aw * HELMET_R, 0);
+          }
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + clamp(W * 0.055, 20, 28) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = boss.color;
+        ctx.fillText(defeated ? boss.name + ' TUMBANG!' : boss.name,
+                     W / 2, artCy + artH / 2 + 24);
+        /* HP bar global */
+        var barW = page.pw, barX = page.px;
+        var barY = artCy + artH / 2 + 82;
+        ctx.font = '700 14px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('HP ' + hpLeft + ' / ' + hpMax +
+                     ' · damage masuk ' + total, W / 2, barY - 14);
+        ctx.fillStyle = 'rgba(8,18,36,0.85)';
+        rr(barX, barY, barW, 26, 13); ctx.fill();
+        var frac = clamp(hpLeft / hpMax, 0, 1);
+        if (frac > 0.01) {
+          var grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+          grad.addColorStop(0, '#ff5e4d'); grad.addColorStop(1, boss.color);
+          ctx.fillStyle = grad;
+          rr(barX + 2, barY + 2, (barW - 4) * frac, 22, 11); ctx.fill();
+        }
+        ctx.strokeStyle = hexA(boss.color, 0.8); ctx.lineWidth = 1.6;
+        rr(barX, barY, barW, 26, 13); ctx.stroke();
+        ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(219,230,255,0.92)';
+        ctx.fillText('kontribusimu persis: ' + raidState.damage +
+                     ' damage · ' + raidState.runs + ' run',
+                     W / 2, barY + 44);
+        ctx.fillStyle = 'rgba(190,205,255,0.75)';
+        var raidLines = [
+          komunitasStatus === 'ok'
+            ? 'HP global = ESTIMASI papan skor + damage persismu'
+            : 'offline: HP global cuma damage persismu',
+          'hadiah 10/25/50/100 tempe · 150+ & tumbang = ◆ shard'
+        ];
+        raidLines.forEach(function (line, li) {
+          var fs = 11.5;
+          ctx.font = '600 ' + fs + 'px "IBM Plex Mono", monospace';
+          while (fs > 8.5 && ctx.measureText(line).width > W - 28) {
+            fs -= 0.5;
+            ctx.font = '600 ' + fs + 'px "IBM Plex Mono", monospace';
+          }
+          ctx.fillText(line, W / 2, barY + 62 + li * 18);
+        });
+        if (raidState.pending > 0) {
+          ctx.fillStyle = '#ffd166';
+          ctx.fillText('hadiah minggu lalu siap: +' +
+                       raidState.pending + ' tempe · ' +
+                       raidState.pendingLabel, W / 2, barY + 98);
+        }
+        drawMenuButton(page.main,
+                       defeated ? '⚔ MAIN RAID (boss tumbang)'
+                                : '⚔ SERANG BOSS!', true);
+        var canClaim = raidClaimable() > 0;
+        ctx.globalAlpha = canClaim ? 1 : 0.45;
+        drawMenuButton(page.claim,
+                       canClaim ? 'KLAIM HADIAH RAID'
+                                : 'KLAIM (belum ada)', false);
+        ctx.globalAlpha = 1;
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+      function drawRaidHud() {
+        if (runMode !== 'raid' || state !== 'playing') return;
+        var boss = raidBoss();
+        var hpMax = raidHpMax();
+        var runDmg = score * 10 + runCollected * 5;
+        var hpLeft = Math.max(0, hpMax - raidTotalDamage() - runDmg);
+        var bw = Math.min(300, W - 170), bx = 12;
+        var by = playH - 128;
+        ctx.fillStyle = 'rgba(8,18,36,0.78)';
+        rr(bx, by, bw, 30, 10); ctx.fill();
+        ctx.strokeStyle = hexA(boss.color, 0.8); ctx.lineWidth = 1.4;
+        rr(bx, by, bw, 30, 10); ctx.stroke();
+        var frac = clamp(hpLeft / hpMax, 0, 1);
+        if (frac > 0.01) {
+          ctx.fillStyle = hexA(boss.color, 0.55);
+          rr(bx + 2, by + 17, (bw - 4) * frac, 10, 5); ctx.fill();
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 11px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('⚔ ' + boss.tag + ' HP ' + hpLeft +
+                     ' · damage +' + runDmg, bx + bw / 2, by + 9);
+      }
+
+      /* ---------- JUKEBOX ---------- */
+      var jukeboxTheme = null; /* override BGM pilihan pemain */
+      function jukeboxThemeLabel(theme) {
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          if (CHARACTERS[i].theme === theme) {
+            return CHARACTERS[i].name + ' · ' +
+                   CHARACTERS[i].barLabel.split(' — ')[0];
+          }
+        }
+        return theme;
+      }
+      function jukeboxLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 28 : playH * 0.058;
+        var back = pageBackButton(landscape);
+        var pw = Math.min(landscape ? 640 : 440, W - 28);
+        var top = titleY + (landscape ? 66 : 84);
+        var bot = back.y - 64;
+        var rowH = clamp((bot - top) / CHARACTERS.length, 34, 52);
+        var rows = CHARACTERS.map(function (c, i) {
+          return { index: i, charId: c.id, theme: c.theme,
+                   x: (W - pw) / 2, y: top + i * rowH,
+                   w: pw, h: rowH - 7, centerX: W / 2,
+                   centerY: top + i * rowH + (rowH - 7) / 2 };
+        });
+        return { landscape: landscape, titleY: titleY,
+                 titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                                      : clamp(W * 0.085, 26, 38),
+                 rows: rows, pw: pw,
+                 reset: { id: 'reset', x: (W - 260) / 2,
+                          y: back.y - 56, w: 260, h: 44,
+                          centerX: W / 2, centerY: back.y - 34 },
+                 back: back };
+      }
+      function drawJukebox() {
+        var page = jukeboxLayout();
+        drawPageShell('♪ JUKEBOX RONGAWI',
+          jukeboxTheme
+            ? 'BGM dikunci ke tema pilihanmu, termasuk pas main'
+            : 'tap tema buat dengerin + kunci BGM-nya',
+          page.titleY, page.titleSize);
+        page.rows.forEach(function (row) {
+          var c = CHARACTERS[row.index];
+          var active = jukeboxTheme === c.theme;
+          var playing = bgm.theme === c.theme && bgm.playing;
+          ctx.fillStyle = active ? 'rgba(58,44,10,0.92)'
+                                 : 'rgba(8,18,36,0.78)';
+          rr(row.x, row.y, row.w, row.h, 12); ctx.fill();
+          ctx.strokeStyle = active ? '#ffd166' : hexA(c.accent, 0.45);
+          ctx.lineWidth = active ? 2.2 : 1.3;
+          rr(row.x, row.y, row.w, row.h, 12); ctx.stroke();
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = '700 15px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = c.accent;
+          ctx.fillText(playing ? '♪' : '○', row.x + 18, row.centerY);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(c.name, row.x + 44, row.centerY - 8);
+          ctx.font = '500 11px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.82)';
+          ctx.fillText(c.barLabel, row.x + 44, row.centerY + 10);
+          ctx.textAlign = 'right';
+          ctx.font = '700 12px "IBM Plex Mono", monospace';
+          ctx.fillStyle = active ? '#ffd166' : 'rgba(190,205,255,0.6)';
+          ctx.fillText(active ? 'DIKUNCI ♪' : 'tap buat kunci',
+                       row.x + row.w - 16, row.centerY);
+          ctx.textAlign = 'center';
+        });
+        ctx.globalAlpha = jukeboxTheme ? 1 : 0.45;
+        drawMenuButton(page.reset, 'BGM IKUT KARAKTER LAGI', false);
+        ctx.globalAlpha = 1;
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+
+      /* ============================================================
+         BOSS CHASE TERLIHAT (Kathleen: "pas lawan boss yg dikejar
+         Pocong, gw ga liat ada yg ngejar gw") — boss RAKSASA
+         masuk dari belakang/kiri mengejar karakter selama fase
+         boss: makin dekat saat skor naik + saat salah (shield/
+         hati menyelamatkan, combo putus), jarak aman ditampilkan
+         sebagai bar, heartbeat + vignette tekanan, ketangkap =
+         mati, lolos 5 celah = boss mundur. Semua boss per world.
+         Raid: boss mingguan mengejar sepanjang run. */
+      var bossChase = { prox: 0, y: 0, lungeT: 0, heartT: 0,
+                        retreatT: 0, caught: false };
+      var BOSS_CHAR = {
+        'ambalamuse': null, /* VIRUS: orb glitch digambar */
+        'iwak-tempe': 'iwak-tempe', 'ambacong': 'ambacong',
+        'king-fuad': 'king-fuad', 'ambalanak': 'ambalanak',
+        'ambatron': null, /* FIREWALL: orb glitch digambar */
+        'hambatuhan': 'hambatuhan', 'mas-amba': 'mas-amba',
+        'lord-reza': 'lord-reza'
+      };
+      var bossTintCache = {};
+      function bossTintedSprite(c, color) {
+        var key = c.id + color;
+        if (bossTintCache[key]) return bossTintCache[key];
+        if (!c.ready) return c.img;
+        var sc = document.createElement('canvas');
+        sc.width = c.img.naturalWidth; sc.height = c.img.naturalHeight;
+        var sctx = sc.getContext('2d');
+        sctx.drawImage(c.img, 0, 0);
+        sctx.globalCompositeOperation = 'source-atop';
+        sctx.globalAlpha = 0.38;
+        sctx.fillStyle = color;
+        sctx.fillRect(0, 0, sc.width, sc.height);
+        bossTintCache[key] = sc;
+        return sc;
+      }
+      function bossChaseStart() {
+        bossChase.prox = 0.30;
+        bossChase.y = bird.y;
+        bossChase.lungeT = 0;
+        bossChase.heartT = 0.4;
+        bossChase.retreatT = 0;
+        bossChase.caught = false;
+      }
+      function bossChaseMistake(amount) {
+        if (!bossActive || state !== 'playing') return;
+        bossChase.prox = Math.min(1.2, bossChase.prox + amount);
+        bossChase.lungeT = 0.45;
+        shakeT = Math.max(shakeT, 0.18);
+        popups.push({ x: bird.x - 40, y: bird.y - charDrawH() * 0.9,
+                      text: bossDef().name + ' MAKIN DEKAT!',
+                      color: bossDef().color, age: 0, maxLife: 0.95,
+                      size: 16 });
+        tone(196, 98, 0.22, 'sawtooth', 0.10);
+      }
+      function bossChaseGap() {
+        if (bossActive) {
+          bossChase.prox = Math.min(1.2, bossChase.prox + 0.07);
+        }
+      }
+      function updateBossChase(dt) {
+        if (bossChase.retreatT > 0) bossChase.retreatT -= dt;
+        if (bossChase.lungeT > 0) bossChase.lungeT -= dt;
+        var chasing = (bossActive || runMode === 'raid') &&
+                      state === 'playing' && !(countdown && !countdown.go);
+        if (!chasing) return false;
+        if (runMode === 'raid' && !bossActive) {
+          /* raid: jarak = sisa HP, boss mundur pelan saat damage
+             masuk, tidak pernah menangkap (itu tugas rintangan) */
+          var hpFrac = clamp(1 - (raidTotalDamage() +
+            score * 10 + runCollected * 5) / raidHpMax(), 0, 1);
+          bossChase.prox = lerp(bossChase.prox,
+                                0.25 + hpFrac * 0.45, Math.min(1, dt * 2));
+        } else {
+          bossChase.prox += dt * 0.010; /* tekanan konstan */
+        }
+        bossChase.y = lerp(bossChase.y, bird.y,
+                           Math.min(1, dt * (2.2 + bossChase.prox * 2)));
+        /* heartbeat tekanan: makin dekat makin cepat + keras */
+        bossChase.heartT -= dt;
+        if (bossChase.heartT <= 0) {
+          bossChase.heartT = lerp(0.95, 0.38, clamp(bossChase.prox, 0, 1));
+          var vol = lerp(0.03, 0.13, clamp(bossChase.prox, 0, 1));
+          tone(62, 40, 0.13, 'sine', vol);
+          tone(55, 36, 0.11, 'sine', vol * 0.8, 0.16);
+        }
+        if (bossChase.prox > 0.82) {
+          shakeT = Math.max(shakeT, 0.06);
+        }
+        if (bossActive && bossChase.prox >= 1) {
+          bossChase.caught = true;
+          popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.1,
+                        text: 'KETANGKAP ' + bossDef().name + '!',
+                        color: bossDef().color, age: 0, maxLife: 1.4,
+                        size: 24 });
+          tone(147, 55, 0.5, 'sawtooth', 0.16);
+          die();
+          return true;
+        }
+        return false;
+      }
+      function drawBossChase() {
+        var raid = runMode === 'raid' && state === 'playing';
+        if (!bossActive && !raid && bossChase.retreatT <= 0) return;
+        if (state !== 'playing' && state !== 'paused') return;
+        var def = raid && !bossActive
+          ? { name: raidBoss().name, color: raidBoss().color,
+              tag: raidBoss().tag }
+          : bossDef();
+        var bossCharId = raid && !bossActive
+          ? raidBoss().charId : BOSS_CHAR[selectedChar.id];
+        var bossChar = bossCharId ? charById(bossCharId) : null;
+        var prox = clamp(bossChase.prox, 0, 1);
+        var retreat = bossChase.retreatT > 0
+          ? 1 - bossChase.retreatT / 1.4 : 0;
+        var dh = playH * (raid ? 0.66 : 0.58);
+        var dw = bossChar ? dh * bossChar.aspect : dh * 0.9;
+        if (dw > W * 0.72) { dw = W * 0.72; dh = dw / (bossChar ? bossChar.aspect : 0.9); }
+        /* posisi: dari luar kiri (prox 0) sampai hidung boss
+           nyaris menyentuh karakter (prox 1) */
+        var lunge = bossChase.lungeT > 0
+          ? Math.sin((0.45 - bossChase.lungeT) / 0.45 * Math.PI) * 26 : 0;
+        var targetCx = lerp(-dw * 0.42, bird.x - dw * 0.34, prox);
+        var cx = targetCx + lunge - retreat * (W * 0.55);
+        var bob = 0, rot = 0.04 + prox * 0.05;
+        var bid = bossChar ? bossChar.id : selectedChar.id;
+        if (bid === 'ambacong') {
+          bob = -Math.abs(Math.sin(time * 3.4)) * playH * 0.045;
+          rot = Math.sin(time * 3.4) * 0.02;
+        } else if (bid === 'ambalanak') {
+          bob = Math.sin(time * 1.7) * 12; rot = 0.06;
+        } else if (bid === 'iwak-tempe') {
+          bob = Math.sin(time * 2.8) * 10;
+          rot = Math.sin(time * 2.8 + 0.6) * 0.08;
+        } else if (bid === 'king-fuad') {
+          bob = Math.sin(time * 2.3) * 7; rot = 0.01;
+        } else {
+          bob = Math.sin(time * 2.1) * 9;
+        }
+        var cy = clamp(bossChase.y, dh * 0.32, playH - dh * 0.32) + bob;
+        ctx.save();
+        ctx.globalAlpha = (1 - retreat * 0.85) * 0.97;
+        /* aura ancaman + bayangan */
+        var aura = ctx.createRadialGradient(cx, cy, 8, cx, cy, dh * 0.62);
+        aura.addColorStop(0, hexA(def.color, 0.34));
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(cx, cy, dh * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        if (bossChar && bossChar.ready) {
+          ctx.shadowColor = def.color;
+          ctx.shadowBlur = 26;
+          if (bossChar.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(bossTintedSprite(bossChar, def.color),
+                        -dw / 2, -dh / 2, dw, dh);
+          ctx.imageSmoothingEnabled = true;
+          ctx.shadowBlur = 0;
+          if (bossChar.id === 'iwak-tempe') {
+            drawIwakHelmet(0, 0, dw * HELMET_R, rot);
+          }
+        } else {
+          /* VIRUS / FIREWALL: orb glitch berduri bermata satu */
+          var r = dh * 0.34;
+          ctx.shadowColor = def.color; ctx.shadowBlur = 30;
+          ctx.fillStyle = 'rgba(16,10,28,0.95)';
+          ctx.beginPath();
+          for (var sp = 0; sp < 14; sp++) {
+            var ang = sp / 14 * Math.PI * 2 + time * 0.7;
+            var rad = r * (sp % 2 ? 0.82 : 1.12);
+            var px2 = Math.cos(ang) * rad, py2 = Math.sin(ang) * rad;
+            if (sp === 0) ctx.moveTo(px2, py2);
+            else ctx.lineTo(px2, py2);
+          }
+          ctx.closePath(); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = def.color; ctx.lineWidth = 3;
+          ctx.stroke();
+          /* mata merah menatap karakter */
+          var look = clamp((bird.y - cy) / playH, -0.4, 0.4);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(r * 0.28, -r * 0.12 + look * r, r * 0.34,
+                      r * 0.26, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ff2e4d';
+          ctx.beginPath();
+          ctx.arc(r * 0.42, -r * 0.12 + look * r, r * 0.15, 0,
+                  Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#160a24';
+          ctx.beginPath();
+          ctx.arc(r * 0.46, -r * 0.12 + look * r, r * 0.07, 0,
+                  Math.PI * 2);
+          ctx.fill();
+          /* mulut gigi glitch */
+          ctx.fillStyle = def.color;
+          for (var th = 0; th < 5; th++) {
+            var tx = -r * 0.1 + th * r * 0.22;
+            ctx.beginPath();
+            ctx.moveTo(tx, r * 0.34);
+            ctx.lineTo(tx + r * 0.1, r * 0.34);
+            ctx.lineTo(tx + r * 0.05, r * (0.34 + (th % 2 ? 0.16 : 0.24)));
+            ctx.closePath(); ctx.fill();
+          }
+          if (Math.random() < 0.35) {
+            ctx.globalAlpha *= 0.75;
+            ctx.fillStyle = hexA(def.color, 0.5);
+            ctx.fillRect(-r, (Math.random() - 0.5) * r * 1.6,
+                         r * 2, 3 + Math.random() * 5);
+          }
+        }
+        ctx.restore();
+        /* label nama di atas boss */
+        ctx.save();
+        ctx.globalAlpha = 1 - retreat;
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var label = '☠ ' + def.name;
+        var tw = ctx.measureText(label).width + 22;
+        var lx = clamp(cx, tw / 2 + 4, W - tw / 2 - 4);
+        var ly = clamp(cy - dh / 2 - 18, 18, playH - 60);
+        ctx.fillStyle = 'rgba(10,8,18,0.82)';
+        rr(lx - tw / 2, ly - 12, tw, 24, 12); ctx.fill();
+        ctx.strokeStyle = def.color; ctx.lineWidth = 1.4;
+        rr(lx - tw / 2, ly - 12, tw, 24, 12); ctx.stroke();
+        ctx.fillStyle = def.color;
+        ctx.fillText(label, lx, ly + 0.5);
+        ctx.restore();
+      }
+
+      /* ============================================================
+         ABILITY AKTIF PER KARAKTER — tombol kanan bawah +
+         double-tap, cooldown tampil di tombol, tiap karakter
+         unik. Power-up tempe emas tetap bonus terpisah.
+         2P/bot: double-tap di lane / bot pakai saat bahaya. */
+      var ABILITIES = {
+        'ambalamuse': { name: 'CTRL+Z', icon: '↩', cd: 0, once: true,
+          color: '#2dd4bf',
+          desc: 'mundur 2 detik, sekali per run' },
+        'ambacong': { name: 'TELEPORT POCONG', icon: '✧', cd: 18,
+          color: '#9be15d', desc: 'teleport ke tengah celah berikut' },
+        'ambalanak': { name: 'TEMBUS KABUT', icon: '☁', cd: 20,
+          color: '#c792ea', desc: 'invincible 3 detik' },
+        'king-fuad': { name: 'AFTERBURNER', icon: '»', cd: 16,
+          color: '#e84393', desc: 'ngebut 4 detik, skor dobel' },
+        'ambatron': { name: 'SHIELD ENERGI', icon: '◈', cd: 18,
+          color: '#38bdf8', desc: 'perisai: selamat 1x nabrak' },
+        'iwak-tempe': { name: 'GELEMBUNG PELINDUNG', icon: '○', cd: 18,
+          color: '#67e8f9', desc: 'gelembung: selamat 1x nabrak' },
+        'hambatuhan': { name: 'CAHAYA KHIDMAT', icon: '☀', cd: 20,
+          color: '#ffe9b8', desc: 'slow-mo 3 detik' },
+        'mas-amba': { name: 'TALI PENGAMAN', icon: '⚓', cd: 0,
+          once: true, color: '#8bc34a',
+          desc: 'tali pengaman: selamat sekali per run' },
+        'lord-reza': { name: 'MUTE CHAT', icon: '✕', cd: 15,
+          color: '#c084fc', desc: 'hapus rintangan berikut' }
+      };
+      var ability = { cd: 0, usedOnce: false, shields: 0,
+                      afterburnerT: 0, slowT: 0, fogT: 0,
+                      history: [], histT: 0, lastTapT: -9 };
+      function abilityDef(c) {
+        return ABILITIES[(c || selectedChar).id] || ABILITIES.ambalamuse;
+      }
+      function abilityReset() {
+        ability.cd = 0; ability.usedOnce = false; ability.shields = 0;
+        ability.afterburnerT = 0; ability.slowT = 0; ability.fogT = 0;
+        ability.history = []; ability.histT = 0;
+      }
+      function abilityReady() {
+        var def = abilityDef();
+        if (def.once && ability.usedOnce) return false;
+        return ability.cd <= 0;
+      }
+      function abilitySnapshot(dt) {
+        if (selectedChar.id !== 'ambalamuse' || state !== 'playing') return;
+        ability.histT -= dt;
+        if (ability.histT > 0) return;
+        ability.histT = 0.1;
+        ability.history.push({
+          t: time, y: bird.y, vy: bird.vy, score: score,
+          obstacles: obstacles.map(function (o) {
+            return Object.assign({}, o);
+          }),
+          collectibles: collectibles.map(function (c) {
+            return Object.assign({}, c);
+          })
+        });
+        while (ability.history.length &&
+               time - ability.history[0].t > 2.3) {
+          ability.history.shift();
+        }
+      }
+      function abilityShieldSave(ob) {
+        if (ability.shields <= 0 || invulnT > 0) return false;
+        ability.shields -= 1;
+        var def = abilityDef();
+        invulnT = 1.25;
+        combo = 0;
+        if (ob) bird.y = lerp(bird.y, (ob.gapTop + ob.gapBottom) / 2, 0.65);
+        bird.y = clamp(bird.y, hitR + 4, playH - hitR - 4);
+        bird.vy = flapV * 0.55;
+        shakeT = Math.max(shakeT, 0.28);
+        flashT = Math.max(flashT, 0.3);
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
+                      text: def.icon + ' ' + def.name + ' MENYELAMATKAN!',
+                      color: def.color, age: 0, maxLife: 1.2, size: 18 });
+        burst(bird.x, bird.y, 22, def.color, 170, 0.6);
+        tone(523, 784, 0.16, 'triangle', 0.14);
+        bossChaseMistake(0.18);
+        return true;
+      }
+      function nextObstacleAhead() {
+        var bestOb = null;
+        obstacles.forEach(function (o) {
+          if (o.x + o.w > bird.x - hitR &&
+              (!bestOb || o.x < bestOb.x)) bestOb = o;
+        });
+        return bestOb;
+      }
+      function useAbility() {
+        if (state !== 'playing' || (countdown && !countdown.go)) {
+          return false;
+        }
+        if (!abilityReady()) {
+          tone(170, 115, 0.10, 'triangle', 0.08);
+          return false;
+        }
+        var def = abilityDef();
+        var id = selectedChar.id;
+        if (def.once) ability.usedOnce = true;
+        else ability.cd = def.cd;
+        popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.05,
+                      text: def.icon + ' ' + def.name + '!',
+                      color: def.color, age: 0, maxLife: 1.15, size: 20 });
+        burst(bird.x, bird.y, 18, def.color, 160, 0.6);
+        tone(784, 1174, 0.14, 'triangle', 0.13);
+        if (id === 'ambalamuse') {
+          /* Ctrl+Z: mundur 2 detik persis (posisi, skor,
+             rintangan, tempe) */
+          var snap = null;
+          for (var i = ability.history.length - 1; i >= 0; i--) {
+            if (time - ability.history[i].t >= 1.9) {
+              snap = ability.history[i]; break;
+            }
+          }
+          if (!snap) snap = ability.history[0];
+          if (snap) {
+            bird.y = snap.y; bird.vy = snap.vy;
+            score = snap.score;
+            obstacles = snap.obstacles.map(function (o) {
+              return Object.assign({}, o);
+            });
+            collectibles = snap.collectibles.map(function (c) {
+              return Object.assign({}, c);
+            });
+            ability.history = [];
+          }
+          invulnT = Math.max(invulnT, 1.0);
+          glitchT = Math.max(glitchT, 0.35);
+        } else if (id === 'ambacong') {
+          var ob = nextObstacleAhead();
+          burst(bird.x, bird.y, 24, def.color, 190, 0.65);
+          if (ob) {
+            bird.y = clamp((ob.gapTop + ob.gapBottom) / 2,
+                           hitR + 4, playH - hitR - 4);
+          }
+          bird.vy = flapV * 0.3;
+          invulnT = Math.max(invulnT, 0.6);
+          burst(bird.x, bird.y, 24, '#ffffff', 170, 0.6);
+        } else if (id === 'ambalanak') {
+          ability.fogT = 3;
+          invulnT = Math.max(invulnT, 3);
+        } else if (id === 'king-fuad') {
+          ability.afterburnerT = 4;
+        } else if (id === 'ambatron' || id === 'iwak-tempe' ||
+                   id === 'mas-amba') {
+          ability.shields = Math.min(2, ability.shields + 1);
+        } else if (id === 'hambatuhan') {
+          ability.slowT = 3;
+        } else if (id === 'lord-reza') {
+          var ob2 = nextObstacleAhead();
+          if (ob2) {
+            burst(ob2.x + ob2.w / 2, (ob2.gapTop + ob2.gapBottom) / 2,
+                  26, def.color, 200, 0.7);
+            popups.push({ x: ob2.x + ob2.w / 2,
+                          y: (ob2.gapTop + ob2.gapBottom) / 2 - 30,
+                          text: 'CHAT DIMUTE! rintangan hilang',
+                          color: def.color, age: 0, maxLife: 1.0,
+                          size: 16 });
+            obstacles.splice(obstacles.indexOf(ob2), 1);
+            if (ob2.boss && bossActive) {
+              bossGapsLeft -= 1;
+              if (bossGapsLeft <= 0) winBoss();
+            }
+          }
+        }
+        return true;
+      }
+      function abilityButtonRect() {
+        var r = clamp(Math.min(W, playH) * 0.085, 28, 38);
+        return { x: W - r - 16, y: playH - r * 2 - 104,
+                 w: r * 2, h: r * 2, r: r,
+                 centerX: W - 16 - r, centerY: playH - 104 - r };
+      }
+      function drawAbilityButton() {
+        if (state !== 'playing') return;
+        var def = abilityDef();
+        var b = abilityButtonRect();
+        var ready = abilityReady();
+        ctx.save();
+        ctx.shadowColor = ready ? hexA(def.color, 0.8) : 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = ready ? 16 + Math.sin(uiTime * 5) * 5 : 6;
+        ctx.fillStyle = ready ? 'rgba(13,26,50,0.94)'
+                              : 'rgba(8,18,36,0.82)';
+        ctx.beginPath(); ctx.arc(b.centerX, b.centerY, b.r, 0,
+                                 Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = ready ? def.color : 'rgba(148,197,255,0.4)';
+        ctx.lineWidth = ready ? 2.6 : 1.6;
+        ctx.beginPath(); ctx.arc(b.centerX, b.centerY, b.r, 0,
+                                 Math.PI * 2); ctx.stroke();
+        /* sweep cooldown */
+        if (!ready && !def.once && def.cd > 0) {
+          var frac = 1 - clamp(ability.cd / def.cd, 0, 1);
+          ctx.strokeStyle = def.color; ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(b.centerX, b.centerY, b.r - 3, -Math.PI / 2,
+                  -Math.PI / 2 + frac * Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + Math.round(b.r * 0.72) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = ready ? def.color : 'rgba(190,205,255,0.55)';
+        ctx.fillText(def.icon, b.centerX, b.centerY - 7);
+        ctx.font = '700 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = ready ? '#ffffff' : 'rgba(190,205,255,0.75)';
+        ctx.fillText(def.once
+          ? (ability.usedOnce ? 'HABIS' : 'SEKALI')
+          : ready ? 'SIAP!' : Math.ceil(ability.cd) + 's',
+          b.centerX, b.centerY + b.r * 0.48);
+        /* nama ability di kiri tombol, tidak nabrak chip mode */
+        ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+        var label = def.name +
+          (ability.shields > 0 ? ' ◈x' + ability.shields : '');
+        var tw = ctx.measureText(label).width + 18;
+        var lx = b.x - tw - 8;
+        ctx.fillStyle = 'rgba(8,18,36,0.72)';
+        rr(lx, b.centerY - 12, tw, 24, 12); ctx.fill();
+        ctx.strokeStyle = hexA(def.color, ready ? 0.8 : 0.35);
+        ctx.lineWidth = 1.2;
+        rr(lx, b.centerY - 12, tw, 24, 12); ctx.stroke();
+        ctx.fillStyle = ready ? '#ffffff' : 'rgba(190,205,255,0.7)';
+        ctx.fillText(label, lx + tw / 2, b.centerY + 0.5);
+        ctx.restore();
+      }
+      /* ability versus: tiap pemain cooldown sendiri, efek
+         diadaptasi ke lane masing-masing */
+      function versusAbilityInit(pl) {
+        pl.abilityCd = 0; pl.abilityUsed = false;
+        pl.shield = 0; pl.invulnT = 0; pl.slowT = 0;
+        pl.afterburnerT = 0; pl.history = []; pl.histT = 0;
+        pl.lastTapT = -9;
+      }
+      function versusAbilityReady(pl) {
+        var def = abilityDef(pl.char);
+        if (def.once && pl.abilityUsed) return false;
+        return pl.abilityCd <= 0;
+      }
+      function versusUseAbility(pl) {
+        if (!versus || versus.winner || !pl.alive) return false;
+        if (countdown && !countdown.go) return false;
+        if (!versusAbilityReady(pl)) return false;
+        var def = abilityDef(pl.char);
+        var id = pl.char.id;
+        if (def.once) pl.abilityUsed = true;
+        else pl.abilityCd = def.cd;
+        var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
+        popups.push({ x: pl.x, y: pl.y - 44,
+                      text: def.icon + ' ' + def.name + '!',
+                      color: def.color, age: 0, maxLife: 1.0, size: 17 });
+        burst(pl.x, pl.y, 16, def.color, 150, 0.55);
+        tone(784, 1174, 0.12, 'triangle', 0.10);
+        var nextOb = null;
+        pl.obstacles.forEach(function (o) {
+          if (o.x + o.w > pl.x - hitR &&
+              (!nextOb || o.x < nextOb.x)) nextOb = o;
+        });
+        if (id === 'ambalamuse') {
+          var snap = pl.history[0];
+          if (snap) {
+            pl.y = snap.y; pl.vy = snap.vy;
+            pl.obstacles = snap.obstacles.map(function (o) {
+              return Object.assign({}, o);
+            });
+            pl.history = [];
+          }
+          pl.invulnT = Math.max(pl.invulnT, 1);
+        } else if (id === 'ambacong') {
+          if (nextOb) {
+            pl.y = clamp((nextOb.gapTop + nextOb.gapBottom) / 2,
+                         laneTop + hitR + 4, laneTop + laneH - hitR - 4);
+          }
+          pl.vy = flapV * 0.3;
+          pl.invulnT = Math.max(pl.invulnT, 0.6);
+        } else if (id === 'ambalanak') {
+          pl.invulnT = Math.max(pl.invulnT, 3);
+        } else if (id === 'king-fuad') {
+          pl.afterburnerT = 4;
+          pl.shield = Math.min(2, pl.shield + 1);
+        } else if (id === 'ambatron' || id === 'iwak-tempe' ||
+                   id === 'mas-amba') {
+          pl.shield = Math.min(2, pl.shield + 1);
+        } else if (id === 'hambatuhan') {
+          pl.slowT = 3;
+        } else if (id === 'lord-reza') {
+          if (nextOb) {
+            burst(nextOb.x + nextOb.w / 2,
+                  (nextOb.gapTop + nextOb.gapBottom) / 2,
+                  22, def.color, 180, 0.65);
+            pl.obstacles.splice(pl.obstacles.indexOf(nextOb), 1);
+          }
+        }
+        return true;
+      }
+
+      /* ============================================================
+         SET BONUS KOLEKSI — pakai trail + aksesoris + pet + aura
+         satu tema = efek visual set (orbit sparkle + ring warna
+         set) + gelar set di menu/kartu. Kosmetik saja. */
+      var COLLECTION_SETS = [
+        { id: 'sultan-tempe', name: 'SET SULTAN TEMPE',
+          gelar: 'SULTAN TEMPE SET', color: '#ffd166', icon: '♛',
+          items: ['trail-koin', 'acc-topi-tempe', 'pet-tempe',
+                  'aura-emas'] },
+        { id: 'mahkota-ungu', name: 'SET MAHKOTA UNGU',
+          gelar: 'BANGSAWAN RONGAWI', color: '#c792ea', icon: '♜',
+          items: ['trail-pelangi', 'acc-mahkota', 'pet-kucing',
+                  'aura-ungu'] },
+        { id: 'sakura-es', name: 'SET SAKURA ES',
+          gelar: 'PENJAGA SAKURA', color: '#ffb7d5', icon: '✿',
+          items: ['trail-sakura', 'acc-pita', 'pet-kunang',
+                  'aura-es'] },
+        { id: 'petir-api', name: 'SET PETIR API',
+          gelar: 'BADAI RONGAWI', color: '#ff8c42', icon: '⚡',
+          items: ['trail-petir', 'acc-kacamata-emas', 'pet-kunang',
+                  'aura-api'] }
+      ];
+      function setForItem(itemId) {
+        for (var i = 0; i < COLLECTION_SETS.length; i++) {
+          if (COLLECTION_SETS[i].items.indexOf(itemId) >= 0) {
+            return COLLECTION_SETS[i];
+          }
+        }
+        return null;
+      }
+      function setProgress(set) {
+        var n = 0;
+        set.items.forEach(function (id) {
+          var item = gachaItem(id);
+          if (item && isItemEquipped(item)) n += 1;
+        });
+        return n;
+      }
+      function activeSet() {
+        for (var i = 0; i < COLLECTION_SETS.length; i++) {
+          if (setProgress(COLLECTION_SETS[i]) >= 4) {
+            return COLLECTION_SETS[i];
+          }
+        }
+        return null;
+      }
+      function drawSetBonusFx() {
+        var set = activeSet();
+        if (!set || state !== 'playing') return;
+        ctx.save();
+        var pulse = 1 + Math.sin(time * 4.6) * 0.06;
+        var rad = Math.max(charDrawW(), charDrawH()) * birdScale * 0.78;
+        ctx.strokeStyle = set.color;
+        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 5.2);
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([4, 10]);
+        ctx.lineDashOffset = time * 44;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, rad * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (var i = 0; i < 6; i++) {
+          var ang = time * 2.6 + i * Math.PI / 3;
+          drawSparkle(bird.x + Math.cos(ang) * rad * pulse,
+                      bird.y + Math.sin(ang) * rad * pulse * 0.92,
+                      5 + Math.sin(time * 6 + i * 1.7) * 1.8,
+                      set.color, 0.95);
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      /* ---------- filter Koleksi: kategori/rarity/set/cari --- */
+      var koleksiFilter = { kind: 'semua', rarity: 'semua',
+                            set: 'semua', q: '' };
+      var KOLEKSI_KINDS = [
+        ['semua', 'SEMUA'], ['trail', 'TRAIL'],
+        ['accessory', 'AKSESORIS'], ['pet', 'PET'],
+        ['aura', 'AURA'], ['frame', 'FRAME'],
+        ['variant', 'VARIAN'], ['lain', 'LAIN']
+      ];
+      function koleksiFilteredItems() {
+        var q = koleksiFilter.q.trim().toLowerCase();
+        return GACHA_ITEMS.filter(function (item) {
+          if (koleksiFilter.kind !== 'semua') {
+            if (koleksiFilter.kind === 'lain') {
+              if (['title', 'nyaris'].indexOf(item.kind) < 0) return false;
+            } else if (item.kind !== koleksiFilter.kind) return false;
+          }
+          if (koleksiFilter.rarity !== 'semua' &&
+              item.rarity !== koleksiFilter.rarity) return false;
+          if (koleksiFilter.set !== 'semua') {
+            var set = setForItem(item.id);
+            if (!set || set.id !== koleksiFilter.set) return false;
+          }
+          if (q) {
+            var hay = (item.name + ' ' + itemDisplayName(item) + ' ' +
+                       item.kind + ' ' + item.rarity).toLowerCase();
+            if (hay.indexOf(q) < 0) return false;
+          }
+          return true;
+        });
+      }
+
+      /* lore 1 baris tiap skin varian karakter (halaman Karakter) */
+      var VARIANT_LORE = {
+        'var-ambalamuse': 'Neon VM: kostumnya nyala kayak monitor lembur.',
+        'var-iwak-tempe': 'Pink danau: legenda yang lagi jatuh cinta.',
+        'var-ambacong': 'Emas kafan: dendamnya sudah lunas dibayar tempe.',
+        'var-king-fuad': 'Ungu upacara: pangkat baru, gaya tetap tegas.',
+        'var-ambalanak': 'Merah kuburan: tawanya terdengar dari gerbang.',
+        'var-ambatron': 'Hijau sistem: mode hemat energi, tetap online.',
+        'var-hambatuhan': 'Biru aula: cahaya pagi di antara pilar batu.',
+        'var-mas-amba': 'Oranye senja: apel hijau, langit jingga.',
+        'var-lord-reza': 'RGB stream: lampu kamar full gaming.'
+      };
+      function variantItemForChar(c) {
+        for (var i = 0; i < GACHA_ITEMS.length; i++) {
+          if (GACHA_ITEMS[i].kind === 'variant' &&
+              GACHA_ITEMS[i].charId === c.id) return GACHA_ITEMS[i];
+        }
+        return null;
+      }
+
       /* ---------- MODE RITME ---------- */
       var ritme = { combo: 0, bestCombo: 0, perfect: 0, good: 0,
                     miss: 0, epoch: 0, lastJudge: '', judgeT: 0,
@@ -8160,7 +9650,9 @@
             drawHeadwearCover(fav, aw, ah, acc.id, x + w / 2, artCy);
             drawAccessoryShape(acc.id, x + w / 2 + anch.x,
                                artCy + anch.y, anch.w, 1,
-                               anch.tilt, anch.squashX);
+                               anch.tilt, anch.squashX,
+                               { gold: isGold(acc.id),
+                                 charId: fav.id });
             ctx = keepCtx2;
           }
           var pet = equippedItem('pet');
@@ -8523,17 +10015,17 @@
       ];
       var MENU_CARDS = {
         mode:    ['cerita', 'versus', 'bot', 'turnamen', 'bossrush',
-                  'ritme', 'ghost'],
-        harian:  ['tantangan', 'season', 'komunitas', 'liga',
+                  'ritme', 'rogue', 'ghost'],
+        harian:  ['tantangan', 'season', 'komunitas', 'raid', 'liga',
                   'kalender', 'papan'],
         koleksi: ['karakter', 'trail', 'gacha', 'koleksi', 'pencapaian'],
-        profil:  ['profil', 'base', 'foto', 'kartu', 'cara', 'suara',
-                  'baru']
+        profil:  ['profil', 'base', 'foto', 'kartu', 'jukebox',
+                  'cara', 'suara', 'baru']
       };
       function menuTabBadge(tabId) {
         if (tabId === 'harian') {
           var c = dailyClaimable() + seasonClaimable() +
-                  komunitasClaimable();
+                  komunitasClaimable() + raidClaimable();
           if (c > 0) return String(c);
           if (liga && liga.pendingPrize > 0) return '!';
         }
@@ -8558,6 +10050,20 @@
           case 'ritme': return { label: 'MODE RITME', icon: '♪',
             color: MODE_ID.ritme.color,
             sub: 'tap pas ketukan ' + ritmeBpm() + ' BPM · combo bonus' };
+          case 'rogue': return { label: 'ROGUELIKE RUN', icon: '⚄',
+            color: MODE_ID.rogue.color,
+            sub: 'tiap 10 skor pilih modifier · menumpuk' };
+          case 'raid': return { label: 'RAID BOSS', icon: '⚔',
+            color: MODE_ID.raid.color,
+            badge: raidClaimable() > 0 ? String(raidClaimable()) : null,
+            sub: raidBoss().name + ' · HP ' +
+                 Math.max(0, raidHpMax() - raidTotalDamage()) +
+                 ' · damage kamu ' + raidState.damage };
+          case 'jukebox': return { label: 'JUKEBOX RONGAWI', icon: '♪',
+            color: MODE_ID.jukebox.color,
+            sub: jukeboxTheme
+              ? 'BGM terkunci: ' + jukeboxThemeLabel(jukeboxTheme)
+              : 'dengar + kunci BGM dunia favorit' };
           case 'season': return { label: 'SEASON RONGAWI', icon: '✿',
             color: MODE_ID.season.color,
             badge: seasonClaimable() > 0 ? String(seasonClaimable()) : null,
@@ -8614,8 +10120,9 @@
                  gachaOwnedCount() + '/' + GACHA_ITEMS.length + ' item' };
           case 'koleksi': return { label: 'KOLEKSI', icon: '▣',
             color: '#e3b341',
-            sub: 'item kamu ' + gachaOwnedCount() + '/' +
-                 GACHA_ITEMS.length + ' · pasang dari sini' };
+            sub: (activeSet()
+                   ? activeSet().icon + ' ' + activeSet().name + ' aktif!'
+                   : 'filter + cari + set bonus · pasang dari sini') };
           case 'pencapaian': return { label: 'PENCAPAIAN', icon: '♛',
             color: '#ffd166', sub: 'misi jangka panjang Rongawi' };
           case 'profil': return { label: 'PROFIL', icon: '☺',
@@ -8826,19 +10333,19 @@
           var backY = playH - backH - 16;
           g.back = { id: 'back', x: (W - backW) / 2, y: backY, w: backW, h: backH,
                      centerX: W / 2, centerY: backY + backH / 2 };
-          var stripH = 78;
+          var stripH = 92;
           var stripW2 = Math.min(440, W - 28);
           var stripY2 = backY - stripH - 10;
           var hasSkinP = !!skinFor(selectedChar);
           var btnXP = (W + stripW2) / 2 - 132;
           var shardBtnP = hasSkinP
-            ? { id: 'shard', x: btnXP, y: stripY2 + 4, w: 124, h: 33,
-                centerX: btnXP + 62, centerY: stripY2 + 20.5 }
-            : { id: 'shard', x: btnXP, y: stripY2 + 8, w: 124, h: 62,
+            ? { id: 'shard', x: btnXP, y: stripY2 + 7, w: 124, h: 36,
+                centerX: btnXP + 62, centerY: stripY2 + 25 }
+            : { id: 'shard', x: btnXP, y: stripY2 + 15, w: 124, h: 62,
                 centerX: btnXP + 62, centerY: stripY2 + stripH / 2 };
           var skinBtnP = hasSkinP
-            ? { id: 'skin', x: btnXP, y: stripY2 + 41, w: 124, h: 33,
-                centerX: btnXP + 62, centerY: stripY2 + 57.5 }
+            ? { id: 'skin', x: btnXP, y: stripY2 + 49, w: 124, h: 36,
+                centerX: btnXP + 62, centerY: stripY2 + 67 }
             : null;
           g.skin = { x: (W - stripW2) / 2, y: stripY2, w: stripW2,
                      h: stripH, button: skinBtnP,
@@ -9394,6 +10901,7 @@
         if (state === 'versusselect' && versusPick && versusPick.p1) {
           return versusPick.p1.theme;
         }
+        if (jukeboxTheme) return jukeboxTheme; /* JUKEBOX lock */
         return selectedChar.theme;
       }
       function bgmBarDur(theme) {
@@ -10069,7 +11577,10 @@
         if (score <= 15) bonus = score * 3.2;
         else if (score <= 35) bonus = 48 + (score - 15) * 1.1;
         else bonus = Math.min(110, 70 + (score - 35) * 3.4);
-        return baseSpeed + bonus;
+        var spd = baseSpeed + bonus;
+        spd *= rogueSpeedMult();
+        if (ability.afterburnerT > 0) spd *= 1.25;
+        return spd;
       }
       function currentGap() {
         var base = clamp(playH * 0.36, 140, 238);
@@ -10078,7 +11589,8 @@
         if (score <= 15) shrink = score * 1.6;
         else if (score <= 35) shrink = 24 + (score - 15) * 0.7;
         else shrink = 38 + (score - 35) * 2.2;
-        return Math.max(minGap, base - shrink);
+        return Math.max(minGap * rogueGapMult(),
+                        (base - shrink) * rogueGapMult());
       }
 
       function nextSnippet() {
@@ -10180,7 +11692,8 @@
            grabbing it is a risk/reward line, never the safe center */
         gapsToCollectible -= 1;
         if (gapsToCollectible <= 0) {
-          gapsToCollectible = weatherTempeGap();
+          gapsToCollectible = Math.max(1, weatherTempeGap() -
+                                       rogueMod('hujan'));
           var dir = Math.random() < 0.5 ? -1 : 1;
           var off = (gap / 2 - 36) * (0.55 + Math.random() * 0.35);
           /* golden tempe (worth 5 + this world's power-up) appears
@@ -10208,6 +11721,9 @@
         clearPower(); invulnT = 0;
         replayFrames = []; replayTimer = 0; stopReplay();
         bossActive = false; bossGapsLeft = 0; banner = null;
+        bossChase.prox = 0; bossChase.retreatT = 0;
+        bossChase.caught = false;
+        rogue.pickOpen = false;
         resetHujan();
         lastGapCenter = -1; deadT = 0; panelT = 0; shakeT = 0; flashT = 0; popT = 0;
         bird.vy = 0; bird.angle = 0; bird.spin = 0; bird.landed = false;
@@ -10240,6 +11756,14 @@
           ritme.epoch = ritmeNow();
         }
         if (runMode === 'cerita') storyHearts = 3;
+        rogueReset();
+        abilityReset();
+        if (runMode === 'raid') {
+          raidRollover();
+          komunitasFetch();
+          bossChaseStart();
+          bossChase.prox = 0.45;
+        }
         if (state !== 'storylore' && runMode !== 'cerita') {
           storyRun = null; /* plain MAIN = free run */
         }
@@ -10273,6 +11797,10 @@
           showBanner('♪ MODE RITME',
                      'tap pas ketukan ' + ritmeBpm() + ' BPM · combo x8 = +3 tempe',
                      MODE_ID.ritme.color);
+        } else if (runMode === 'raid') {
+          showBanner('⚔ ' + raidBoss().name,
+                     'skor x10 + tempe x5 = damage · dia ngejar!',
+                     MODE_ID.raid.color);
         }
         showHint('dunia-hidup', 'dunia hidup: rintangan bergerak pelan, celah tetap adil');
         if (storyRun) {
@@ -10292,6 +11820,7 @@
         storyRun = null; storyLore = null; versus = null;
         versusPick = null; countdown = null;
         runMode = 'normal'; bossRush = false;
+        rogueReset();
         reset(true);
         bgmUpdate();
       }
@@ -10332,7 +11861,8 @@
            Ambalanak: tap = laugh surge — gentler initial lift, then
            a floating kunti rise (see physics), never a hard flap. */
         bird.vy = flapV * (power.kind === 'hop' && power.t > 0 ? 1.28
-          : selectedChar.id === 'ambalanak' ? 0.72 : 1);
+          : selectedChar.id === 'ambalanak' ? 0.72 : 1) *
+          (1 - 0.05 * rogueMod('ringan'));
         if (selectedChar.id === 'ambalanak') kuntiSurgeT = 0.22;
         hopT = 0;
         cpuHeat = Math.min(1, cpuHeat + 0.20); /* VM CPU meter rises per tap */
@@ -10405,6 +11935,15 @@
         }
         if (bossRush && score > stats.bossRushBest) {
           stats.bossRushBest = score;
+        }
+        if (runMode === 'raid') raidBankRun();
+        if (runMode === 'rogue') {
+          stats.rogueBest = Math.max(stats.rogueBest || 0, score);
+          if (rogue.picks > 0) {
+            showToast('⚄ ROGUELIKE SELESAI',
+                      rogue.picks + ' modifier · skor ' + score +
+                      ' · best ' + stats.rogueBest);
+          }
         }
         var todayKey = dailyDateKey();
         if (score > (stats.dayScores[todayKey] || 0)) {
@@ -10810,6 +12349,14 @@
               }
               else if (b.id === 'bossrush') startBossRush();
               else if (b.id === 'ritme') startRitme();
+              else if (b.id === 'rogue') startRogue();
+              else if (b.id === 'raid') {
+                sfxSelect(); raidRollover(); komunitasFetch();
+                openPage('raid');
+              }
+              else if (b.id === 'jukebox') {
+                sfxSelect(); openPage('jukebox');
+              }
               else if (b.id === 'season') { sfxSelect(); openPage('season'); }
               else if (b.id === 'komunitas') {
                 sfxSelect(); komunitasFetch(); openPage('komunitas');
@@ -11041,6 +12588,23 @@
           return;
         }
         else if (state === 'playing') {
+          if (rogue.pickOpen) {
+            /* pause singkat pilih modifier: tap kartu, selain
+               itu tidak flap */
+            if (hasXY) {
+              var rp = roguePickLayout();
+              for (i = 0; i < rp.cards.length; i++) {
+                if (inRect(x, py, rp.cards[i])) {
+                  rogueApplyPick(rogue.choices[i]);
+                  break;
+                }
+              }
+              spawnRipple(x, y);
+            } else if (rogue.choices.length) {
+              rogueApplyPick(rogue.choices[0]);
+            }
+            return;
+          }
           if (countdown && !countdown.go) {
             if (hasXY) spawnRipple(x, y);
             return; /* tap selama countdown diabaikan */
@@ -11067,6 +12631,23 @@
               }
             }
           }
+          /* tombol ability kanan bawah: tap = ability, ga flap */
+          if (hasXY) {
+            var ab = abilityButtonRect();
+            var adx = x - ab.centerX, ady = py - ab.centerY;
+            if (adx * adx + ady * ady <= (ab.r + 8) * (ab.r + 8)) {
+              useAbility();
+              spawnRipple(x, y);
+              return;
+            }
+          }
+          /* double-tap: ability + tetap flap (ga kehilangan
+             angkatan); cooldown belum siap = flap biasa */
+          var nowTap = Date.now() / 1000;
+          if (nowTap - ability.lastTapT < 0.26 && abilityReady()) {
+            useAbility();
+          }
+          ability.lastTapT = nowTap;
           if (runMode === 'ritme') ritmeJudgeTap();
           doFlap();
         }
@@ -11125,6 +12706,25 @@
             return;
           } else if (state === 'koleksi') {
             var kpage = koleksiLayout();
+            for (i = 0; i < kpage.chips.length; i++) {
+              if (!inRect(x, py, kpage.chips[i])) continue;
+              var chip = kpage.chips[i];
+              if (chip.kind === 'kind') koleksiFilter.kind = chip.value;
+              else if (chip.kind === 'rarity') {
+                var rlist = ['semua', 'umum', 'langka', 'epik',
+                             'legendaris'];
+                koleksiFilter.rarity = rlist[
+                  (rlist.indexOf(koleksiFilter.rarity) + 1) % rlist.length];
+              } else if (chip.kind === 'set') {
+                var slist = ['semua'].concat(COLLECTION_SETS.map(
+                  function (st) { return st.id; }));
+                koleksiFilter.set = slist[
+                  (slist.indexOf(koleksiFilter.set) + 1) % slist.length];
+              }
+              sfxSelect();
+              spawnRipple(x, y);
+              return;
+            }
             if (inRect(x, py, kpage.back)) {
               sfxSelect(); openPage('gacha');
               spawnRipple(x, y); return;
@@ -11173,7 +12773,8 @@
         }
         else if (state === 'fusion' || state === 'season' ||
                  state === 'komunitas' || state === 'base' ||
-                 state === 'foto') {
+                 state === 'foto' || state === 'raid' ||
+                 state === 'jukebox') {
           if (!hasXY) {
             if (state === 'foto') {
               state = foto.returnState; bgmUpdate();
@@ -11229,6 +12830,37 @@
                 if (!komunitasClaim(i)) {
                   tone(170, 115, 0.10, 'triangle', 0.08);
                 }
+                break;
+              }
+            }
+            spawnRipple(x, y);
+            return;
+          } else if (state === 'raid') {
+            var rapage = raidLayout();
+            if (inRect(x, py, rapage.back)) { sfxSelect(); goTitle(); }
+            else if (inRect(x, py, rapage.main)) {
+              sfxSelect(); startPlaying('raid');
+            } else if (inRect(x, py, rapage.claim)) {
+              if (!raidClaim()) tone(170, 115, 0.10, 'triangle', 0.08);
+            }
+            spawnRipple(x, y);
+            return;
+          } else if (state === 'jukebox') {
+            var jupage = jukeboxLayout();
+            if (inRect(x, py, jupage.back)) { sfxSelect(); goTitle(); }
+            else if (inRect(x, py, jupage.reset)) {
+              if (jukeboxTheme) {
+                jukeboxTheme = null;
+                showToast('BGM NORMAL', 'mengikuti karakter lagi');
+                bgmUpdate(); sfxSelect();
+              }
+            } else {
+              for (i = 0; i < jupage.rows.length; i++) {
+                if (!inRect(x, py, jupage.rows[i])) continue;
+                jukeboxTheme = jupage.rows[i].theme;
+                showToast('♪ BGM TERKUNCI',
+                          jukeboxThemeLabel(jukeboxTheme));
+                bgmUpdate(); sfxSelect();
                 break;
               }
             }
@@ -11387,9 +13019,22 @@
             } else if (countdown && !countdown.go) {
               /* tap selama countdown diabaikan */
             } else if (versus.kind === 'bot') {
+              var nowV = Date.now() / 1000;
+              if (nowV - versus.p1.lastTapT < 0.26 &&
+                  versusAbilityReady(versus.p1)) {
+                versusUseAbility(versus.p1);
+              }
+              versus.p1.lastTapT = nowV;
               versusFlap(versus.p1); /* tap di mana saja */
             } else {
-              versusFlap(py < playH / 2 ? versus.p1 : versus.p2);
+              var vpl = py < playH / 2 ? versus.p1 : versus.p2;
+              var nowV2 = Date.now() / 1000;
+              if (nowV2 - vpl.lastTapT < 0.26 &&
+                  versusAbilityReady(vpl)) {
+                versusUseAbility(vpl);
+              }
+              vpl.lastTapT = nowV2;
+              versusFlap(vpl);
             }
             spawnRipple(x, y);
             return;
@@ -11472,7 +13117,7 @@
           if (glitchPulseT <= 0) { glitchPulseT = 1.5 + Math.random(); glitchT = Math.max(glitchT, 0.22); }
         }
         if (state === 'dead') updateReplay(dt);
-        if (state === 'paused') {
+        if (state === 'paused' || rogue.pickOpen) {
           /* physics, obstacles, particles and timers all freeze;
              only tap ripples (pure UI feedback) keep fading */
           for (var ri = ripples.length - 1; ri >= 0; ri--) {
@@ -11661,7 +13306,8 @@
             state === 'koleksi' || state === 'kalender' ||
             state === 'fusion' || state === 'season' ||
             state === 'komunitas' || state === 'base' ||
-            state === 'foto' ||
+            state === 'foto' || state === 'raid' ||
+            state === 'jukebox' ||
             state === 'kartu') {
           /* cards/rows carry the show; background keeps drifting */
           bird.angle = 0;
@@ -11676,6 +13322,12 @@
             if (power.t <= 0) clearPower();
           }
           if (invulnT > 0) invulnT -= dt;
+          if (ability.cd > 0) ability.cd -= dt;
+          if (ability.afterburnerT > 0) ability.afterburnerT -= dt;
+          if (ability.fogT > 0) ability.fogT -= dt;
+          if (ability.slowT > 0) ability.slowT -= dt / 0.55;
+          abilitySnapshot(dt);
+          if (updateBossChase(dt)) return; /* ketangkap boss */
           replayTimer -= dt;
           if (replayTimer <= 0) { replayTimer = 1 / 15; recordReplayFrame(); }
           updateGhost(dt);
@@ -11688,9 +13340,9 @@
                so gaps stay fair — only the rhythm is hers. */
             if (kuntiSurgeT > 0) {
               kuntiSurgeT -= dt;
-              bird.vy -= gravity * 0.42 * dt;
+              bird.vy -= gravity * rogueGravMult() * 0.42 * dt;
             }
-            bird.vy = Math.min(bird.vy + gravity * 0.72 * dt,
+            bird.vy = Math.min(bird.vy + gravity * rogueGravMult() * 0.72 * dt,
                                maxFall * 0.62);
             kuntiLaughT -= dt;
             if (kuntiLaughT <= 0) {
@@ -11707,7 +13359,8 @@
             }
             if (kuntiTurnT > 0) kuntiTurnT -= dt;
           } else {
-            bird.vy = Math.min(bird.vy + gravity * dt, maxFall);
+            bird.vy = Math.min(bird.vy + gravity * rogueGravMult() * dt,
+                               maxFall);
           }
           updateHujan(dt);
           bird.y += bird.vy * dt;
@@ -11791,13 +13444,20 @@
               var prevScore = score;
               var wasBoss = bossActive;
               score += 1;
+              if (ability.afterburnerT > 0) {
+                score += 1;
+                popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.8,
+                              text: 'AFTERBURNER +1', color: '#ffb347',
+                              age: 0, maxLife: 0.8, size: 16 });
+              }
               dailyProgress('gaps', 1, 'add');
               dailyProgress('charScore', score, 'max', selectedChar.id);
               popT = 1;
               sfxScore();
               burst(bird.x + charDrawW() * 0.4, bird.y - charDrawH() * 0.3, 7, selectedChar.accent, 90, 0.45);
               /* threaded the edge without touching it: +1 bonus, once */
-              if (ob.minClear <= clamp(hitR * 0.55, 8, 15)) {
+              if (ob.minClear <= clamp(hitR * 0.55, 8, 15) *
+                    (1 + 0.8 * rogueMod('nyaris'))) {
                 score += 1;
                 nyarisCount += 1;
                 if (nyarisCount > stats.nyarisBestRun) {
@@ -11846,6 +13506,7 @@
                 bgmUpdate();
               }
               if (wasBoss && bossActive) {
+                bossChaseGap(); /* skor naik, boss makin dekat */
                 bossGapsLeft -= 1;
                 if (bossGapsLeft <= 0) winBoss();
                 else {
@@ -11855,6 +13516,10 @@
                 }
               }
               checkAchievements();
+              if (runMode === 'rogue' && state === 'playing' &&
+                  !bossActive && score >= rogue.nextAt) {
+                rogueOpenPick();
+              }
             }
             if (ob.x + ob.w < -60) obstacles.splice(i, 1);
           }
@@ -11866,12 +13531,15 @@
             col.x -= speed * dt;
             var magnetOn = (selectedChar.id === 'iwak-tempe' &&
                             skinEquipped(selectedChar)) ||
-                           (power.kind === 'magnet' && power.t > 0);
+                           (power.kind === 'magnet' && power.t > 0) ||
+                           rogueMod('magnet') > 0 ||
+                           ability.afterburnerT > 0;
             if (magnetOn && !col.taken) {
               /* Iwak Emas utility / Fuad AFTERBURNER: tempe magnet */
               var mdx = bird.x - col.x, mdy = bird.y - col.y;
               var mDist = Math.sqrt(mdx * mdx + mdy * mdy);
-              var magnetR = hitR * (power.kind === 'magnet' ? 5.2 : 3.4);
+              var magnetR = hitR * (power.kind === 'magnet' ||
+                                    ability.afterburnerT > 0 ? 5.2 : 3.4);
               if (mDist > 1 && mDist < magnetR) {
                 var pull = (1 - mDist / magnetR) * 340 * dt;
                 col.x += mdx / mDist * pull;
@@ -11893,6 +13561,9 @@
               var ghostDouble = runMode === 'ghost' && ghostAlive &&
                                 score > ghostScoreNow;
               if (ghostDouble) colValue *= 2;
+              if (rogueMod('dobel') > 0) {
+                colValue *= Math.pow(2, Math.min(2, rogueMod('dobel')));
+              }
               /* COMBO TEMPE: consecutive pickups; every 5th pays double */
               combo += 1;
               if (combo > comboBest) comboBest = combo;
@@ -11958,7 +13629,8 @@
           /* collisions (a shield power-up eats exactly one hit) */
           if (invulnT <= 0 &&
               (bird.y - hitR <= 0 || bird.y + hitR >= playH)) {
-            if (!shieldSave(null) && !storyHeartSave(null)) {
+            if (!shieldSave(null) && !storyHeartSave(null) &&
+                !rogueShieldSave(null) && !abilityShieldSave(null)) {
               die(); return;
             }
           }
@@ -11968,7 +13640,8 @@
               var inset = 5;
               if (circleRect(bird.x, bird.y, hitR, o.x + inset, -40, o.w - inset * 2, o.gapTop + 40 - inset) ||
                   circleRect(bird.x, bird.y, hitR, o.x + inset, o.gapBottom + inset, o.w - inset * 2, playH - o.gapBottom + 40)) {
-                if (!shieldSave(o) && !storyHeartSave(o)) {
+                if (!shieldSave(o) && !storyHeartSave(o) &&
+                    !rogueShieldSave(o) && !abilityShieldSave(o)) {
                   die(); return;
                 }
                 break;
@@ -17237,10 +18910,12 @@
       /* baris statistik hero: dompet tempe · best · gelar */
       function drawMenuStats(geom) {
         var rank = rankInfo();
+        var aset2 = activeSet();
         var items = [
           { text: wallet + ' tempe', icon: true },
           { text: 'best ' + best },
-          { text: rank.title, gold: true }
+          { text: aset2 ? aset2.icon + ' ' + aset2.gelar : rank.title,
+            gold: true }
         ];
         ctx.font = '700 11.5px "IBM Plex Mono", monospace';
         var widths = items.map(function (it) {
@@ -17716,18 +19391,34 @@
         var subLines = wrapText(sub, textMaxW);
         ctx.fillText(subLines[0] || '', textX,
                      strip.y + (strip.h > 64 ? 32 : 29));
-        if (sk && strip.h > 64) {
-          ctx.fillStyle = 'rgba(190,205,255,0.78)';
-          var skinLine = 'skin ' + sk.name + ': ' + sk.utility;
-          var skLines = wrapText(skinLine, textMaxW);
-          ctx.fillText(skLines[0] || '', textX, strip.y + 47);
-          drawShardPips(textX + 30, strip.y + 64, c);
-        } else {
-          if (subLines[1]) {
-            ctx.fillText(subLines[1], textX, strip.y + 45);
+        var varItem = variantItemForChar(c);
+        var varOwned = varItem && !!gachaState.owned[varItem.id];
+        var varOn = varItem && variantFor(c) &&
+                    variantFor(c).id === varItem.id;
+        var varLine = varItem
+          ? (varOn ? '✓ ' : varOwned ? '◆ ' : '◇ ') + varItem.name +
+            ': ' + (VARIANT_LORE[varItem.id] || '')
+          : '';
+        if (strip.h > 64) {
+          ctx.fillStyle = varOn ? '#ffe9b8'
+                                : 'rgba(190,205,255,0.82)';
+          ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+          var vLines = wrapText(varLine, textMaxW);
+          ctx.fillText(vLines[0] || '', textX, strip.y + 47);
+          if (sk) {
+            ctx.fillStyle = 'rgba(190,205,255,0.68)';
+            var skinLine2 = 'skin ' + sk.name + ': ' + sk.utility;
+            var skLines2 = wrapText(skinLine2, textMaxW);
+            ctx.fillText(skLines2[0] || '', textX, strip.y + 61);
           }
-          drawShardPips(textX + 30,
-                        strip.y + strip.h - (strip.h > 64 ? 11 : 9), c);
+          drawShardPips(textX + 30, strip.y + strip.h - 10, c);
+        } else {
+          drawShardPips(textX + 30, strip.y + strip.h - 9, c);
+          ctx.fillStyle = varOn ? '#ffe9b8'
+                                : 'rgba(190,205,255,0.82)';
+          var vLinesL = wrapText(varLine, textMaxW - 96);
+          ctx.fillText(vLinesL[0] || '', textX + 92,
+                       strip.y + strip.h - 9);
         }
         /* tombol shard: upgrade / toggle / cara dapat */
         var shardLabel = gold
@@ -18023,7 +19714,14 @@
           { head: 'GHOST, MISI, LIGA, GACHA',
             body: 'GHOST: tempe dobel kalau di depan ghost. MISI: progres tempe dobel. LIGA: skor 10+ bonus tempe. GACHA: 20 tempe/pull, 38 item koleksi + pity. Duplikat disimpan buat FUSION jadi bentuk PRESTIGE unik sesuai tema item (rate jujur di Koleksi). Varian karakter yang sudah unlock berubah jadi +1 shard karakter itu; 5 shard upgrade karakter ke versi EMAS.' },
           { head: 'RITME, SEASON, KOMUNITAS',
-            body: 'MODE RITME: tap pas ketukan BGM dunia ini, combo x8 bonus tempe. SEASON: 30 level gratis dari XP main + misi. TARGET KOMUNITAS: tempe terkumpul bareng semua pemain. BASE + FOTO MODE ada di tab PROFIL.' }
+            body: 'MODE RITME: tap pas ketukan BGM dunia ini, combo x8 bonus tempe. SEASON: 30 level gratis dari XP main + misi. TARGET KOMUNITAS: tempe terkumpul bareng semua pemain. BASE + FOTO MODE ada di tab PROFIL.' },
+          { head: 'ABILITY AKTIF TIAP KARAKTER',
+            body: 'Tombol kanan bawah atau double-tap: ' +
+                  selectedChar.name + ' = ' + abilityDef().icon + ' ' +
+                  abilityDef().name + ' (' + abilityDef().desc + '). ' +
+                  'Cooldown tampil di tombol. Ctrl+Z + Tali Pengaman sekali per run. Di 2P/bot: double-tap di lane kamu, bot juga pakai ability-nya. Power-up tempe emas tetap bonus terpisah.' },
+          { head: 'BOSS NGEJAR, ROGUE & RAID',
+            body: 'Fase boss: boss RAKSASA mengejar dari belakang, bar JARAK AMAN menunjukkan seberapa dekat — nabrak diselamatkan shield bikin dia makin dekat, ketangkap = mati, lolos 5 celah dia mundur. ROGUELIKE: tiap 10 skor pilih 1 dari 3 modifier yang menumpuk. RAID: boss mingguan ber-HP bersama, skor run jadi damage (HP global estimasi dari papan skor). JUKEBOX di PROFIL mengunci BGM. Koleksi: filter + cari, set lengkap = efek + gelar.' }
         ];
       }
       function drawPanel(page, title) {
@@ -18119,7 +19817,11 @@
               ? [MODE_ID.bot, MODE_ID.turnamen, MODE_ID.versus]
               : tutorialStep === 7
                 ? [MODE_ID.ghost, MODE_ID.daily, MODE_ID.gacha]
-                : [MODE_ID.ritme, MODE_ID.season, MODE_ID.komunitas];
+                : tutorialStep === 8
+                  ? [MODE_ID.ritme, MODE_ID.season, MODE_ID.komunitas]
+                  : tutorialStep === 9
+                    ? [MODE_ID.normal, MODE_ID.versus, MODE_ID.bot]
+                    : [MODE_ID.rogue, MODE_ID.raid, MODE_ID.jukebox];
           for (var chi = 0; chi < 3; chi++) {
             var chipY = artY + (chi - 1) * (page.landscape ? 34 : 42);
             var chipW = Math.min(p.w - 110, 250);
@@ -18172,6 +19874,13 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'AKSESORIS QA 36 KOMBO: muka ga ketutup lagi',
+          'ROGUELIKE RUN: pilih modifier tiap 10 skor',
+          'RAID BOSS mingguan: skor jadi damage',
+          'BOSS TERLIHAT NGEJAR + bar jarak aman',
+          'ABILITY AKTIF tiap karakter, cooldown tampil',
+          'JUKEBOX: kunci BGM dunia favorit',
+          'SET BONUS koleksi + filter/cari item',
           'SHARD KARAKTER: duplikat → +1 shard, 5 = EMAS ★',
           'FUSION PRESTIGE: evolusi unik tiap item, bukan emas',
           'LORD REZA AUDITORE: unlock 800, ruang stream',
@@ -18972,26 +20681,50 @@
       }
       /* boss presence: themed vignette + emblem while the boss runs */
       function drawBossPresence() {
-        if (!bossActive || state !== 'playing') return;
-        var def = bossDef();
+        if (state !== 'playing') return;
+        if (!bossActive && runMode !== 'raid') return;
+        var def = bossActive ? bossDef()
+          : { name: raidBoss().name, color: raidBoss().color };
         ctx.save();
         var vg = ctx.createRadialGradient(W / 2, playH / 2, playH * 0.32,
                                           W / 2, playH / 2, playH * 0.85);
         vg.addColorStop(0, 'rgba(0,0,0,0)');
-        vg.addColorStop(1, hexA(def.color, 0.20 + 0.06 * Math.sin(time * 4)));
+        vg.addColorStop(1, hexA(def.color,
+          0.10 + clamp(bossChase.prox, 0, 1) * 0.22 +
+          0.05 * Math.sin(time * 4)));
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, W, playH);
         ctx.font = '700 12px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var text = def.name + ' · ' + bossGapsLeft + ' celah lagi';
-        var tw = ctx.measureText(text).width + 30;
-        ctx.fillStyle = 'rgba(10,8,18,0.78)';
-        rr((W - tw) / 2, playH - 40, tw, 27, 13); ctx.fill();
+        var text = bossActive
+          ? def.name + ' · ' + bossGapsLeft + ' celah lagi'
+          : def.name + ' · RAID';
+        var tw = Math.max(ctx.measureText(text).width + 30, 230);
+        tw = Math.min(tw, W - 24);
+        var bx = (W - tw) / 2, by = playH - 46;
+        ctx.fillStyle = 'rgba(10,8,18,0.82)';
+        rr(bx, by, tw, 38, 13); ctx.fill();
         ctx.strokeStyle = def.color;
         ctx.lineWidth = 1.5;
-        rr((W - tw) / 2, playH - 40, tw, 27, 13); ctx.stroke();
+        rr(bx, by, tw, 38, 13); ctx.stroke();
         ctx.fillStyle = def.color;
-        ctx.fillText(text, W / 2, playH - 26);
+        ctx.fillText(text, W / 2, by + 11);
+        /* BAR JARAK AMAN: hijau jauh -> merah ketangkap */
+        var prox = clamp(bossChase.prox, 0, 1);
+        var barX = bx + 12, barW = tw - 86, barY = by + 24;
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        rr(barX, barY, barW, 7, 4); ctx.fill();
+        ctx.fillStyle = prox < 0.55 ? '#9be15d'
+          : prox < 0.8 ? '#ffd166' : '#ff5d5d';
+        if (barW * prox > 4) {
+          rr(barX, barY, barW * prox, 7, 4); ctx.fill();
+        }
+        ctx.font = '700 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = prox >= 0.8 ? '#ff8a7a' : 'rgba(255,255,255,0.85)';
+        ctx.textAlign = 'left';
+        ctx.fillText(prox >= 0.85 ? 'BAHAYA!' : 'JARAK AMAN',
+                     barX + barW + 8, barY + 4);
+        ctx.textAlign = 'center';
         ctx.restore();
       }
 
@@ -19105,6 +20838,7 @@
         drawBubbles();
         drawHujan();
         drawGhost();
+        drawBossChase(); /* boss raksasa di belakang karakter */
           if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
             state !== 'achievements' && state !== 'ghostshare' &&
@@ -19115,8 +20849,10 @@
             state !== 'gacha' && state !== 'koleksi' &&
             state !== 'kalender' && state !== 'fusion' &&
             state !== 'season' && state !== 'komunitas' &&
-            state !== 'base' && state !== 'kartu') drawBird();
+            state !== 'base' && state !== 'kartu' &&
+            state !== 'raid' && state !== 'jukebox') drawBird();
         drawPet();
+        drawSetBonusFx();
         drawPowerAura();
         drawExpression();
         drawReactiveFront();
@@ -19152,7 +20888,9 @@
         else if (state === 'komunitas') drawKomunitas();
         else if (state === 'base') drawBase();
         else if (state === 'foto') drawFoto();
-        else if (state === 'playing') { drawBossPresence(); drawScore(); drawModeChip(); drawGhostHud(); drawHintBanner(); drawRitmeHud(); }
+        else if (state === 'raid') drawRaid();
+        else if (state === 'jukebox') drawJukebox();
+        else if (state === 'playing') { drawBossPresence(); drawScore(); drawModeChip(); drawGhostHud(); drawHintBanner(); drawRitmeHud(); drawRaidHud(); drawAbilityButton(); drawRoguePick(); }
         else if (state === 'paused') { drawScore(); drawModeChip(); drawPause(); }
         else drawGameOver();
         if (state === 'playing' || state === 'versus') drawBanner();
@@ -19182,7 +20920,9 @@
         lastTs = ts;
         /* Ambatron OVERCLOCK: the world slows, taps stay responsive */
         var timeScale = (state === 'playing' && power.kind === 'slow' &&
-                         power.t > 0) ? 0.62 : 1;
+                         power.t > 0) ? 0.62
+          : (state === 'playing' && ability.slowT > 0 &&
+             !rogue.pickOpen) ? 0.55 : 1;
         accumulator += dt * timeScale;
         var guard = 0;
         while (accumulator >= STEP && guard < 16) {
@@ -19200,6 +20940,7 @@
         }
         syncNameInput();
         syncGhostInput();
+        syncSearchInput();
         draw();
       }
       var pauseBtnShown = false;
@@ -19270,6 +21011,30 @@
         }
         ghostInputShown = show;
       }
+      var searchInputShown = false;
+      function syncSearchInput() {
+        var show = state === 'koleksi';
+        if (show) {
+          var r = koleksiLayout().search;
+          searchInput.style.left = r.x + 'px';
+          searchInput.style.top = (playTop + r.y) + 'px';
+          searchInput.style.width = r.w + 'px';
+          searchInput.style.height = r.h + 'px';
+          if (!searchInputShown) searchInput.style.display = 'block';
+        } else if (searchInputShown) {
+          searchInput.style.display = 'none';
+          if (document.activeElement === searchInput) searchInput.blur();
+        }
+        searchInputShown = show;
+      }
+      searchInput.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      searchInput.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.code === 'Enter') { e.preventDefault(); searchInput.blur(); }
+      });
+      searchInput.addEventListener('input', function () {
+        koleksiFilter.q = searchInput.value || '';
+      });
       ghostInput.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
       ghostInput.addEventListener('keydown', function (e) {
         e.stopPropagation(); /* pasting a code must never flap */
@@ -19288,7 +21053,8 @@
       document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
       document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       window.addEventListener('keydown', function (e) {
-        if (e.target === nameInput || e.target === ghostInput) return; /* typing, not playing */
+        if (e.target === nameInput || e.target === ghostInput ||
+            e.target === searchInput) return; /* typing, not playing */
         if (e.code === 'Escape' || e.code === 'KeyP') {
           e.preventDefault();
           if (e.repeat) return;
@@ -19305,6 +21071,7 @@
                  state === 'versusselect' || state === 'duelsetup' ||
                  state === 'gacha' || state === 'koleksi' ||
                  state === 'kalender' || state === 'kartu' ||
+                 state === 'raid' || state === 'jukebox' ||
                  state === 'story' || state === 'storylore') goTitle();
         } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') {
           e.preventDefault();
@@ -19798,6 +21565,59 @@
                            ? equippedItem('pet').id : null,
                          petPos: { x: petPos.x, y: petPos.y,
                                    vx: petPos.vx, vy: petPos.vy } },
+            rogue: { mods: Object.assign({}, rogue.mods),
+                     picks: rogue.picks, nextAt: rogue.nextAt,
+                     pickOpen: rogue.pickOpen,
+                     choices: rogue.choices.map(function (m) {
+                       return m.id;
+                     }),
+                     shields: rogue.shields, hitR: hitR,
+                     pickCards: roguePickLayout().cards.map(toScreen) },
+            raid: { boss: raidBoss().name, hpMax: raidHpMax(),
+                    totalDamage: raidTotalDamage(),
+                    estimate: raidEstimateDamage(),
+                    damage: raidState.damage, runs: raidState.runs,
+                    claimable: raidClaimable(),
+                    defeated: raidDefeated(),
+                    buttons: { main: toScreen(raidLayout().main),
+                               claim: toScreen(raidLayout().claim),
+                               back: toScreen(raidLayout().back) } },
+            bossChase: { prox: bossChase.prox, caught: bossChase.caught,
+                         retreatT: bossChase.retreatT,
+                         bossActive: bossActive,
+                         bossName: bossDef().name },
+            ability: { id: selectedChar.id, name: abilityDef().name,
+                       cd: ability.cd, ready: abilityReady(),
+                       usedOnce: ability.usedOnce,
+                       shields: ability.shields,
+                       afterburnerT: ability.afterburnerT,
+                       slowT: ability.slowT, fogT: ability.fogT,
+                       button: toScreen(abilityButtonRect()) },
+            jukebox: { theme: jukeboxTheme,
+                       label: jukeboxTheme
+                         ? jukeboxThemeLabel(jukeboxTheme) : null,
+                       rows: jukeboxLayout().rows.map(function (r) {
+                         var rr2 = toScreen(r);
+                         rr2.charId = r.charId; rr2.theme = r.theme;
+                         return rr2;
+                       }),
+                       reset: toScreen(jukeboxLayout().reset),
+                       back: toScreen(jukeboxLayout().back) },
+            sets: { active: activeSet() ? activeSet().id : null,
+                    progress: COLLECTION_SETS.map(function (st) {
+                      return { id: st.id, n: setProgress(st) };
+                    }) },
+            koleksiFilter: { kind: koleksiFilter.kind,
+                             rarity: koleksiFilter.rarity,
+                             set: koleksiFilter.set,
+                             q: koleksiFilter.q,
+                             shown: koleksiFilteredItems().length,
+                             chips: koleksiLayout().chips.map(
+                               function (c) {
+                                 var r = toScreen(c);
+                                 r.kind = c.kind; r.value = c.value;
+                                 r.label = c.label; return r;
+                               }) },
             kunti: { surgeT: kuntiSurgeT, turnT: kuntiTurnT,
                      flyReady: !!(CHARACTERS[4].flyReady) },
             characterCards: charLayout().cards.map(function (card) {
@@ -19841,6 +21661,55 @@
           };
         },
         debugSetScore: function (n) { score = n; },
+        debugStartRogue: function () { startRogue(); return runMode; },
+        debugRoguePick: function () {
+          rogueOpenPick();
+          return rogue.choices.map(function (m) { return m.id; });
+        },
+        debugRogueApply: function (id) {
+          var mod = null;
+          ROGUE_MODS.forEach(function (m) {
+            if (m.id === id) mod = m;
+          });
+          if (mod) rogueApplyPick(mod);
+          return Object.assign({}, rogue.mods);
+        },
+        debugOpenRaid: function () {
+          raidRollover(); openPage('raid'); return raidBoss().name;
+        },
+        debugStartRaid: function () {
+          startPlaying('raid'); return runMode;
+        },
+        debugSetRaidDamage: function (n) {
+          raidState.damage = n; saveRaid(); return raidState.damage;
+        },
+        debugBossChase: function (prox) {
+          if (!bossActive) startBoss();
+          bossChase.prox = prox;
+          return bossChase.prox;
+        },
+        debugUseAbility: function () { return useAbility(); },
+        debugVersusAbility: function (side) {
+          if (!versus) return false;
+          return versusUseAbility(side === 2 ? versus.p2 : versus.p1);
+        },
+        debugJukebox: function (theme) {
+          jukeboxTheme = theme || null; bgmUpdate();
+          return jukeboxTheme;
+        },
+        debugEquipSet: function (setId) {
+          var set = null;
+          COLLECTION_SETS.forEach(function (st) {
+            if (st.id === setId) set = st;
+          });
+          if (!set) return false;
+          set.items.forEach(function (id) {
+            gachaState.owned[id] = true;
+            equipGachaItem(gachaItem(id), true);
+          });
+          saveGacha();
+          return activeSet() ? activeSet().id : null;
+        },
         debugClearObstacles: function () { obstacles = []; },
         debugPlaceObstacle: function (x, center) {
           obstacles.push(makeObstacle(x, center, currentGap()));
