@@ -116,7 +116,7 @@
            autocapitalize="off" enterkeyhint="search"
            placeholder="cari item koleksi…"
            aria-label="Cari item di koleksi" />
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol gede kanan bawah terpisah dari flap, angka cooldown detik besar di tombol, tombol abu saat cooldown dan menyala berbunyi bergetar saat siap, ghost titik mendarat teleport, semua ability memberi kebal singkat, double-tap mati secara default dan bisa dinyalakan di tab PROFIL. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, aksesoris, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, pet yang di-equip di samping hero, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol gede kanan bawah terpisah dari flap, angka cooldown detik besar di tombol, tombol abu saat cooldown dan menyala berbunyi bergetar saat siap, ghost titik mendarat teleport, semua ability memberi kebal singkat, double-tap mati secara default dan bisa dinyalakan di tab PROFIL. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, aksesoris, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
 
     <script>
     (function () {
@@ -1010,7 +1010,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-pet-real';
+      var BUILD_VERSION = '2026.12.11-menu-fokus';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -11221,62 +11221,10 @@
                      Math.min(1, dt * 2.2));
         });
       }
-      function drawBaseAmbient(geom) {
-        /* dekorasi menu di zona aman: pet jalan-jalan di sisi hero,
-           karakter unlock nongkrong kecil. Tidak pernah
-           menutup judul / hero / pill / MAIN / kartu / tab bar. */
-        if (state !== 'title') return;
-        /* SAFE ZONE base (Kathleen: karakter tepi nabrak ikon
-           trofi kanan atas + bulan nabrak Iwak): hangout TIDAK
-           lagi di spot atas (previewY-38 = zona trofi/bulan/
-           matahari). Semua nongkrong di baris bawah sisi hero,
-           di atas pill tapi di samping nama — jauh dari judul,
-           quote, bulan, pill, MAIN, kartu, tab bar.
-           (Ikon trofi emas kanan atas DIHAPUS — Kathleen:
-           terlihat seperti tombol tapi tidak bisa diklik;
-           trofi berlabel tetap ada di halaman BASE RONGAWI.)
-           Pet jalan di pita yang sama. */
-        var zone = geom.landscape
-          ? { x: 6, y: geom.statsY - 80, w: geom.leftW - 12, h: 34 }
-          : { x: 6, y: geom.statsY - 80, w: W - 12, h: 34 };
-        updateBasePets(1 / 60, zone);
-        /* karakter unlock nongkrong di sisi bawah hero */
-        var unlocked = CHARACTERS.filter(function (c) {
-          return isUnlocked(c) && c.id !== selectedChar.id && c.ready;
-        });
-        var hangY = geom.statsY - 40;
-        var spots = geom.landscape
-          ? [[32, hangY], [geom.leftW - 32, hangY]]
-          : [[32, hangY], [68, hangY], [W - 68, hangY], [W - 32, hangY]];
-        unlocked.slice(0, spots.length).forEach(function (c, i) {
-          var sx = spots[i][0];
-          var sy = spots[i][1] + Math.sin(uiTime * 1.8 + i * 1.7) * 3;
-          var ih = geom.landscape ? 36 : 40, iw = ih * c.aspect;
-          if (iw > 36) { iw = 36; ih = iw / c.aspect; }
-          ctx.save();
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = 'rgba(0,0,0,0.28)';
-          ctx.beginPath();
-          ctx.ellipse(sx, sy + ih / 2 + 3, iw * 0.42, 5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (c.pixel) ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(charSprite(c), sx - iw / 2, sy - ih / 2, iw, ih);
-          ctx.imageSmoothingEnabled = true;
-          if (c.id === 'iwak-tempe') drawIwakHelmet(sx, sy, iw * HELMET_R, 0);
-          ctx.restore();
-        });
-        /* pet dimiliki jalan-jalan (yang dipakai tetap ikut hero) */
-        basePets.forEach(function (b) {
-          if (equippedItem('pet') && equippedItem('pet').id === b.id) return;
-          ctx.save();
-          ctx.fillStyle = 'rgba(0,0,0,0.25)';
-          ctx.beginPath();
-          ctx.ellipse(b.x, b.y + 15, 13, 4, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          drawPetShape(b.id, b.x, b.y, 30, { gold: isGold(b.id) });
-        });
-      }
+      /* (drawBaseAmbient dihapus: menu utama sekarang cuma
+         hero terpilih + pet yg di-equip, biar bersih/fokus
+         dan gas penuh. Karakter + semua pet tetap tampil
+         di halaman BASE RONGAWI lewat drawBase.) */
       function baseLayout() {
         var landscape = W > playH * 1.15;
         var back = pageBackButton(landscape);
@@ -21655,7 +21603,11 @@
 
       function drawTitle() {
         var geom = menuLayout();
-        drawBaseAmbient(geom);
+        /* MENU FOKUS (Kathleen): cuma karakter terpilih +
+           pet yg di-pick/equip di sampingnya (drawBird +
+           drawPet). Karakter lain + pet non-equip TIDAK
+           ditampilkan di menu utama lagi — mereka tetap
+           nongkrong di halaman BASE RONGAWI. */
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 ' + geom.titleSize + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = selectedChar.accent;
@@ -22536,6 +22488,8 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'MENU FOKUS: cuma hero + pet yg di-pick',
+          'Karakter lain + pet non-equip dihapus dari menu',
           'PET LEBIH REAL: anatomi hewan beneran + shading',
           'Kodok lompat-renang, kelelawar flap membran',
           'Hantu meluncur senyap, siput merayap lambat',
