@@ -268,7 +268,14 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | playing | paused | dead
+      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | versusselect | versus | playing | paused | dead
+      /* 3-2-1-GO countdown before EVERY run (Kathleen: "kasih
+         countdown sebelum main biar ga kaget, berlaku juga buat game
+         normal atau mode lain"): normal, cerita, ghost, daily (all
+         ride startPlaying) and versus after character select. The
+         character hovers idle, obstacles hold still, taps are
+         ignored until GO launches the first flap. */
+      var countdown = null; /* {t, go, goT, lastStep} */
       var uiTime = 0; /* menu/wiggle clock: keeps running while gameplay is paused */
       var wiggleIdx = -1, wiggleStart = -10; /* silhouette tap feedback */
       var score = 0, best = 0, newBest = false;
@@ -577,6 +584,12 @@
          retry / menu / sound-off. */
       var userGestured = false;
       var deathSoundChar = null;   /* character whose clip should be sounding */
+      /* death panel up in solo, or versus result up: either way the
+         loser's clip is the one that should be sounding */
+      function deathSoundStageUp() {
+        return state === 'dead' ||
+               (state === 'versus' && !!versus && !!versus.winner);
+      }
       var deathSoundPending = false; /* play was blocked: retry on next tap */
       var deathSoundSource = null; /* live WebAudio buffer source, if any */
       var lastAudioError = '';
@@ -626,9 +639,9 @@
           c.decodeState = 'ready';
           /* clip landed while its death panel is already up and the
              fallback element never got going: start it now */
-          if (deathSoundPending && deathSoundChar === c && state === 'dead' &&
+          if (deathSoundPending && deathSoundChar === c && deathSoundStageUp() &&
               !muted && c.audio.paused && !deathSoundSource) {
-            playDeathSound();
+            playDeathSound(c);
           }
         };
         var fail = function (err) {
@@ -682,7 +695,7 @@
         }
         order.forEach(function (c) {
           if (!c.audio) return; /* procedural voice needs no unlock */
-          if (deathSoundChar === c && state === 'dead' && !c.audio.paused) {
+          if (deathSoundChar === c && deathSoundStageUp() && !c.audio.paused) {
             c.audioUnlocked = true; /* already sounding: leave it alone */
             return;
           }
@@ -708,7 +721,7 @@
             pr.then(function () {
               c.audioUnlocked = true;
               c.audioUnlocking = false;
-              if (deathSoundChar === c && state === 'dead' && !muted) {
+              if (deathSoundChar === c && deathSoundStageUp() && !muted) {
                 /* death beat the unlock: this element is the backsound */
                 c.audio.muted = false;
                 c.audio.volume = DEATH_VOLUME;
@@ -867,25 +880,29 @@
         fuadVoiceUntil = t + 1.7; /* procedural-voice activity flag */
       }
 
-      function playDeathSound() {
+      /* solo: the played character. Versus: ONLY the loser — the
+         winner never gets a death sound, and stopCharacterAudio()
+         first guarantees two clips can never collide. */
+      function playDeathSound(charOpt) {
+        var c = charOpt || selectedChar;
         stopCharacterAudio();
         if (muted) return;
-        deathSoundChar = selectedChar;
-        if (!selectedChar.clipB64) {
-          if (selectedChar.id === 'ambatron') playAmbatronShutdown();
-          else if (selectedChar.id === 'mas-amba') playMasAmbaDeath();
-          else if (selectedChar.id === 'hambatuhan') playKitabClosed();
+        deathSoundChar = c;
+        if (!c.clipB64) {
+          if (c.id === 'ambatron') playAmbatronShutdown();
+          else if (c.id === 'mas-amba') playMasAmbaDeath();
+          else if (c.id === 'hambatuhan') playKitabClosed();
           else playFuadCommand();
           return;
         }
         ensureAudio(); /* resume if the webview suspended the context */
-        decodeClip(selectedChar);
+        decodeClip(c);
         /* primary path: WebAudio buffer through the unlocked context —
            no media-element autoplay permission needed at death time */
-        if (audioCtx && selectedChar.buffer) {
+        if (audioCtx && c.buffer) {
           try {
             var src = audioCtx.createBufferSource();
-            src.buffer = selectedChar.buffer;
+            src.buffer = c.buffer;
             var gain = audioCtx.createGain();
             gain.gain.value = DEATH_VOLUME;
             src.connect(gain);
@@ -904,7 +921,7 @@
           }
         }
         /* fallback: embedded data-URI element, gesture-unlocked earlier */
-        var a = selectedChar.audio;
+        var a = c.audio;
         a.muted = false;
         a.volume = DEATH_VOLUME;
         try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
@@ -918,11 +935,11 @@
         }
         if (pr && pr.then) {
           pr.then(function () {
-            if (deathSoundChar === selectedChar) deathSoundPending = false;
+            if (deathSoundChar === c) deathSoundPending = false;
           }, function (err3) {
             lastAudioError = String((err3 && err3.name) || err3);
             /* still on the death panel: next tap retries inside a gesture */
-            if (state === 'dead' && !muted && deathSoundChar === selectedChar) {
+            if (deathSoundStageUp() && !muted && deathSoundChar === c) {
               deathSoundPending = true;
             }
           });
@@ -954,7 +971,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-kunti-samping-2p-atas-bawah';
+      var BUILD_VERSION = '2026.12.11-2p-pilih-karakter-countdown';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -2402,14 +2419,124 @@
         ctx.fillText('STOP CODE: AMBALAMUSE_TASKBAR_CLICKED', bx, by + 122);
       }
 
+      /* ---- 3-2-1-GO COUNTDOWN (every mode) ----
+         0.65s per number, beep each number, higher beep on GO
+         (tone() already respects SUARA OFF). Gameplay is frozen
+         while counting — update() returns early — then GO launches
+         the first flap (solo) / both flaps together (versus, fair
+         start) and the GO label fades over live gameplay. */
+      var COUNT_STEP = 0.65, COUNT_GO_HOLD = 0.45;
+      function startCountdown() {
+        countdown = { t: 0, go: false, goT: 0, lastStep: -1 };
+        countdownBeep(3);
+        countdown.lastStep = 0;
+      }
+      function countdownBeep(n) {
+        if (n > 0) tone(660, 660, 0.13, 'square', 0.075);
+        else { tone(990, 990, 0.16, 'square', 0.10);
+               tone(1320, 1320, 0.24, 'square', 0.09, 0.10); }
+      }
+      function countdownLabel() {
+        if (!countdown) return null;
+        if (countdown.go) return 'GO!';
+        return String(3 - Math.floor(countdown.t / COUNT_STEP));
+      }
+      /* returns true while gameplay must stay frozen */
+      function updateCountdown(dt) {
+        if (!countdown) return false;
+        if (countdown.go) {
+          countdown.goT += dt;
+          if (countdown.goT >= COUNT_GO_HOLD) countdown = null;
+          return false;
+        }
+        countdown.t += dt;
+        var step = Math.floor(countdown.t / COUNT_STEP);
+        if (step !== countdown.lastStep && step < 3) {
+          countdown.lastStep = step;
+          countdownBeep(3 - step);
+        }
+        if (countdown.t >= COUNT_STEP * 3) {
+          countdown.go = true;
+          countdown.goT = 0;
+          countdownBeep(0);
+          if (state === 'versus' && versus) {
+            versusFlap(versus.p1, true);
+            versusFlap(versus.p2, true);
+          } else if (state === 'playing') {
+            doFlap();
+          }
+          return false;
+        }
+        return true;
+      }
+      function drawCountdown() {
+        if (!countdown || state === 'paused') return;
+        var label = countdownLabel();
+        var frac = countdown.go
+          ? clamp(countdown.goT / COUNT_GO_HOLD, 0, 1)
+          : (countdown.t % COUNT_STEP) / COUNT_STEP;
+        var pop = countdown.go ? 1 + frac * 0.35
+          : 1.45 - 0.45 * (1 - Math.pow(1 - Math.min(1, frac * 2.2), 3));
+        var alpha = countdown.go ? 1 - frac : 1;
+        var cx = W / 2, cy = playH / 2;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(4,8,18,0.34)';
+        ctx.fillRect(0, 0, W, playH);
+        var ringR = clamp(Math.min(W, playH) * 0.21, 62, 118);
+        ctx.strokeStyle = countdown.go ? 'rgba(61,220,132,0.95)'
+                                       : 'rgba(255,209,102,0.95)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, -Math.PI / 2,
+                -Math.PI / 2 + Math.PI * 2 *
+                  (countdown.go ? 1 : 1 - frac));
+        ctx.stroke();
+        ctx.translate(cx, cy);
+        ctx.scale(pop, pop);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var size = clamp(Math.min(W, playH) * (countdown.go ? 0.20 : 0.24),
+                         56, 128);
+        ctx.font = '700 ' + size + 'px Fredoka, system-ui, sans-serif';
+        ctx.lineWidth = size * 0.09;
+        ctx.strokeStyle = 'rgba(6,9,20,0.85)';
+        ctx.lineJoin = 'round';
+        ctx.strokeText(label, 0, 2);
+        ctx.fillStyle = countdown.go ? '#3ddc84' : '#ffd166';
+        ctx.fillText(label, 0, 2);
+        ctx.restore();
+        if (!countdown.go) {
+          ctx.save();
+          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(240,246,255,0.92)';
+          ctx.fillText(state === 'versus'
+            ? 'P1 TAP ATAS · P2 TAP BAWAH' : 'SIAP-SIAP…',
+            cx, cy + ringR + 26);
+          ctx.restore();
+        }
+      }
+
       /* ---- MODE 2 PEMAIN 1 HP: TOP-BOTTOM split versus ----
          Kathleen: "klo buat mode 2 pemain mending atas bawah ga sih?"
-         Yes — portrait-friendly: P1 owns the TOP half (tap top),
-         P2 the BOTTOM half (tap bottom), each with their own lane,
-         obstacles and score; first death loses. */
+         then "karakter sama worldnya masih per player terus biarin
+         player milih karakternya sendiri sebelum main". So: P1 picks
+         a character, then P2 picks (same character allowed, locked
+         roster shows silhouette + tempe requirement), countdown,
+         then top lane = P1's own world, bottom lane = P2's own
+         world — background, obstacles, weather, trail and flight
+         style all per character, clean divider between. One BGM
+         only: P1's world theme (see bgmThemeId). Whoever dies
+         first loses: their lane shows their own death meme panel
+         and only their death sound plays (BGM stops, winner silent). */
       var versus = null;
+      var versusPick = null; /* {turn, p1, p2, lockUntil} while choosing */
+      var versusLastPicks = null; /* rematch keeps the same picks */
       function versusLaneH() { return playH / 2; }
       function versusLaneTop(pl) { return pl.lane * versusLaneH(); }
+      function versusLaneColor(lane) {
+        return lane === 0 ? '#8ab4ff' : '#ffd166';
+      }
       function versusChar2() {
         for (var i = 0; i < CHARACTERS.length; i++) {
           var c = CHARACTERS[(CHARACTERS.indexOf(selectedChar) + 1 + i) %
@@ -2418,26 +2545,74 @@
         }
         return CHARACTERS[1];
       }
-      function startVersus() {
+
+      function openVersusSelect() {
+        refreshUnlocks();
+        stopCharacterAudio();
+        countdown = null;
+        versus = null;
+        binaryTrail = []; bubbles = []; particles = []; fxTrail = [];
+        trailFx = []; popups = [];
+        versusPick = { turn: 1, p1: null, p2: null, lockUntil: 0 };
+        state = 'versusselect';
+        bgmUpdate();
+      }
+      function versusPickChar(c) {
+        if (!versusPick || uiTime < versusPick.lockUntil) return;
+        if (!isUnlocked(c)) {
+          wiggleIdx = CHARACTERS.indexOf(c) - 2;
+          wiggleStart = uiTime;
+          tone(170, 115, 0.10, 'triangle', 0.08);
+          showToast('MASIH TERKUNCI',
+                    c.name + ' butuh ' + c.unlock + ' tempe');
+          return;
+        }
+        sfxSelect();
+        if (versusPick.turn === 1) {
+          versusPick.p1 = c;
+          versusPick.turn = 2;
+          /* brief lock so P1's tap can't double as P2's pick */
+          versusPick.lockUntil = uiTime + 0.30;
+          bgmUpdate(); /* preview P1's world backsound while P2 picks */
+        } else {
+          versusPick.p2 = c;
+          startVersus(versusPick.p1, versusPick.p2);
+        }
+      }
+
+      function startVersus(p1Char, p2Char) {
+        var c1 = p1Char || (versusPick && versusPick.p1) ||
+                 (versusLastPicks && versusLastPicks.p1) || selectedChar;
+        var c2 = p2Char || (versusPick && versusPick.p2) ||
+                 (versusLastPicks && versusLastPicks.p2) || versusChar2();
+        if (!isUnlocked(c1)) c1 = selectedChar;
+        if (!isUnlocked(c2)) c2 = versusChar2();
+        versusLastPicks = { p1: c1, p2: c2 };
         stopCharacterAudio();
         storyRun = null;
+        countdown = null;
         obstacles = []; collectibles = []; popups = [];
         binaryTrail = []; bubbles = []; fxTrail = []; trailFx = [];
+        particles = [];
+        clearPower(); invulnT = 0; banner = null;
+        shakeT = 0; flashT = 0;
         var laneH = versusLaneH();
         function mkPlayer(char, lane) {
           return { char: char, lane: lane, x: clamp(W * 0.30, 84, 280),
                    y: lane * laneH + laneH * 0.48, vy: 0, angle: 0,
-                   score: 0, alive: true, obstacles: [], squash: 0 };
+                   score: 0, alive: true, obstacles: [],
+                   squash: 0, squashV: 0, hopT: 9, hopScale: 1,
+                   surgeT: 0, trailTimer: Math.random() * 0.05 };
         }
-        versus = { p1: mkPlayer(selectedChar, 0),
-                   p2: mkPlayer(versusChar2(), 1),
-                   winner: 0, endT: 0, t: 0 };
+        versus = { p1: mkPlayer(c1, 0), p2: mkPlayer(c2, 1),
+                   winner: 0, loser: null, endT: 0, t: 0,
+                   deathSoundPlayed: false };
         versusSpawn(versus.p1, true);
         versusSpawn(versus.p2, true);
+        versusPick = null;
         state = 'versus';
-        bgmUpdate();
-        showBanner('MODE 2 PEMAIN', 'atas P1 · bawah P2',
-                   '#ffd166');
+        bgmUpdate(); /* P1's world theme */
+        startCountdown();
       }
       function versusSpawn(pl, first) {
         var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
@@ -2448,40 +2623,188 @@
         ob.w = clamp(W * 0.20, 62, 92);
         pl.obstacles.push(ob);
       }
-      function versusFlap(pl) {
-        if (!pl.alive || versus.winner) return;
-        pl.vy = flapV * (pl.char.id === 'ambalanak' ? 0.85 : 1);
-        pl.squash = -0.12;
-        tone(pl.lane === 0 ? 520 : 660, pl.lane === 0 ? 940 : 1100,
-             0.08, 'sine', 0.08);
+      /* run fn with the solo globals pointed at this player, so the
+         character's own trail/voice/sprite code works unchanged */
+      function withVersusPlayer(pl, fn) {
+        var keepChar = selectedChar, keepBird = bird;
+        var keepScale = birdScale, keepState = state;
+        var keepHopScale = hopScale, keepHopT = hopT;
+        var keepExpr = exprKind, keepInvuln = invulnT;
+        selectedChar = pl.char;
+        bird = { x: pl.x, y: pl.y, vy: pl.vy, angle: pl.angle,
+                 squash: pl.squash, squashV: pl.squashV,
+                 spin: 0, landed: false };
+        birdScale = clamp(versusLaneH() / 430, 0.72, 0.90);
+        state = 'playing';
+        hopScale = pl.hopScale; hopT = pl.hopT;
+        exprKind = 'calm'; invulnT = 0;
+        fn();
+        selectedChar = keepChar; bird = keepBird;
+        birdScale = keepScale; state = keepState;
+        hopScale = keepHopScale; hopT = keepHopT;
+        exprKind = keepExpr; invulnT = keepInvuln;
+      }
+      function versusEmitTrail(pl, burstMode) {
+        withVersusPlayer(pl, function () {
+          if (burstMode) emitBurst();
+          else if (isIwak()) emitBubble();
+          else if (selectedChar.theme === 'vm') emitBinary();
+          else emitFxTrail();
+          /* no shop trail here: each lane keeps its character's
+             own trail identity */
+        });
+      }
+      function versusFlap(pl, silent) {
+        if (!versus || !pl.alive || versus.winner) return;
+        if (countdown && !countdown.go && !silent) return;
+        /* same flight identity as solo: Ambalanak's laugh surge,
+           Ambacong's rigid hop squash, Ambatron's stiff hover… */
+        pl.vy = flapV * (pl.char.id === 'ambalanak' ? 0.72 : 1);
+        if (pl.char.id === 'ambalanak') pl.surgeT = 0.22;
+        pl.hopT = 0;
+        var id = pl.char.id;
+        pl.squashV = id === 'ambacong' ? 5.5
+          : id === 'ambatron' ? -3.5
+          : id === 'hambatuhan' ? -2.8
+          : id === 'mas-amba' ? -4.0
+          : id === 'ambalanak' ? -2.2 : -7.5;
+        versusEmitTrail(pl, true);
+        if (!silent) {
+          withVersusPlayer(pl, function () { playVoiceLine(); });
+        }
+      }
+      function versusIdle(dt) {
+        if (!versus) return;
+        var players = [versus.p1, versus.p2];
+        for (var pi = 0; pi < 2; pi++) {
+          var pl = players[pi];
+          var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
+          var baseY = laneTop + laneH * 0.48;
+          var bobAmp = Math.min(10, laneH * 0.035);
+          pl.x = clamp(W * 0.30, 84, 280);
+          if (pl.char.id === 'ambacong') {
+            var hopPhase = Math.abs(Math.sin(time * 1.85 + pl.lane));
+            pl.y = baseY - Math.pow(hopPhase, 0.72) * bobAmp * 1.5;
+            pl.angle = 0;
+            pl.hopScale = lerp(pl.hopScale, 0.90 + hopPhase * 0.22,
+                               Math.min(1, dt * 7));
+          } else if (pl.char.id === 'ambalanak') {
+            pl.x += Math.sin(time * 0.9 + pl.lane * 2) * 8;
+            pl.y = baseY + Math.sin(time * 1.5 + pl.lane) * bobAmp * 1.15;
+            pl.angle = Math.sin(time * 1.5 + 0.6) * 0.07 - 0.03;
+          } else {
+            pl.y = baseY + Math.sin(time * 2.3 + pl.lane * 1.7) * bobAmp;
+            pl.angle = Math.sin(time * 2.3 + 0.6 + pl.lane) * 0.07;
+          }
+          pl.vy = 0;
+          pl.trailTimer -= dt;
+          if (pl.trailTimer <= 0) {
+            pl.trailTimer = 0.055;
+            versusEmitTrail(pl, false);
+          }
+        }
       }
       function updateVersus(dt) {
         if (!versus) return;
         versus.t += dt;
-        if (versus.winner) { versus.endT += dt; return; }
-        var speed = currentSpeed() * 0.82;
+        if (versus.winner) {
+          versus.endT += dt;
+          /* death clip lands a beat after the crash, like solo;
+             exactly one clip — the loser's (draw: P1's, so the two
+             never collide) */
+          if (!versus.deathSoundPlayed && versus.endT >= 0.35) {
+            versus.deathSoundPlayed = true;
+            var deadChar = versus.loser ? versus.loser.char
+                                        : versus.p1.char;
+            playDeathSound(deadChar);
+          }
+          return;
+        }
+        var vsScore = Math.max(versus.p1.score, versus.p2.score);
+        var bonus = vsScore <= 15 ? vsScore * 3.2
+          : vsScore <= 35 ? 48 + (vsScore - 15) * 1.1
+          : Math.min(110, 70 + (vsScore - 35) * 3.4);
+        var speed = (baseSpeed + bonus) * 0.82;
         var players = [versus.p1, versus.p2];
-        var died = [];
+        var died = [], scoredAny = false;
         for (var pi = 0; pi < 2; pi++) {
           var pl = players[pi];
           if (!pl.alive) continue;
           var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
           var laneBot = laneTop + laneH;
           pl.x = clamp(W * 0.30, 84, 280);
-          var gravF = pl.char.id === 'ambalanak' ? 0.72 : 1;
-          var fallF = pl.char.id === 'ambalanak' ? 0.62 : 1;
-          pl.vy = Math.min(pl.vy + gravity * gravF * dt, maxFall * fallF);
+          pl.hopT += dt;
+          /* squash spring, same as solo */
+          pl.squashV += (-190 * pl.squash - 13 * pl.squashV) * dt;
+          pl.squash += pl.squashV * dt;
+          pl.squash = clamp(pl.squash, -0.30, 0.30);
+          if (pl.char.id === 'ambalanak') {
+            if (pl.surgeT > 0) {
+              pl.surgeT -= dt;
+              pl.vy -= gravity * 0.42 * dt;
+            }
+            pl.vy = Math.min(pl.vy + gravity * 0.72 * dt,
+                             maxFall * 0.62);
+          } else {
+            pl.vy = Math.min(pl.vy + gravity * dt, maxFall);
+          }
           pl.y += pl.vy * dt;
-          pl.angle = lerp(pl.angle,
-                          clamp(pl.vy / maxFall, -0.6, 0.9) * 0.55,
-                          Math.min(1, dt * 7));
-          pl.squash = lerp(pl.squash, 0, Math.min(1, dt * 9));
+          /* flight pose per character, mirroring solo update() */
+          var tilt = pl.vy < 0
+            ? lerp(-0.32, 0, clamp(1 + pl.vy / flapV, 0, 1))
+            : lerp(0, 1.15, clamp(pl.vy / maxFall, 0, 1));
+          var fid = pl.char.id, targetAngle, angleRate;
+          if (fid === 'ambacong') {
+            targetAngle = Math.sin(time * 1.9) * 0.016;
+            angleRate = 8;
+            var hopTarget;
+            if (pl.hopT < 0.09) hopTarget = 0.84;
+            else if (pl.vy < -flapV * 0.42) hopTarget = 1.17;
+            else if (Math.abs(pl.vy) <= -flapV * 0.42) hopTarget = 1.05;
+            else if (pl.vy < maxFall * 0.55) hopTarget = 0.97;
+            else hopTarget = 0.89;
+            pl.hopScale = lerp(pl.hopScale, hopTarget,
+              Math.min(1, dt * (pl.hopT < 0.09 ? 16 : 6.5)));
+          } else if (fid === 'hambatuhan') {
+            targetAngle = Math.sin(time * 1.3) * 0.03;
+            angleRate = 3;
+          } else if (fid === 'iwak-tempe') {
+            targetAngle = tilt * 0.38 + Math.sin(time * 3.4) * 0.13;
+            angleRate = 14;
+          } else if (fid === 'ambalanak') {
+            targetAngle = clamp(pl.vy / maxFall, -0.55, 0.75) * 0.34 +
+                          Math.sin(time * 1.9) * 0.045;
+            angleRate = 3.4;
+          } else if (fid === 'ambatron') {
+            targetAngle = 0.07 + clamp(tilt, -0.3, 0.9) * 0.16;
+            angleRate = 9;
+          } else if (fid === 'mas-amba') {
+            targetAngle = clamp(tilt, -0.20, 0.46) +
+                          Math.sin(time * 2.2) * 0.07;
+            angleRate = 4;
+          } else if (fid === 'king-fuad') {
+            targetAngle = clamp(tilt, -0.06, 0.10) +
+                          Math.sin(time * 2.3) * 0.02;
+            angleRate = 5;
+          } else {
+            targetAngle = tilt;
+            angleRate = pl.vy < 0 ? 16 : 6;
+          }
+          pl.angle = lerp(pl.angle, targetAngle,
+                          Math.min(1, dt * angleRate));
+          pl.trailTimer -= dt;
+          if (pl.trailTimer <= 0) {
+            pl.trailTimer = 0.045;
+            versusEmitTrail(pl, false);
+          }
           for (var i = pl.obstacles.length - 1; i >= 0; i--) {
             var ob = pl.obstacles[i];
             ob.x -= speed * dt;
             if (!ob.scored && ob.x + ob.w < pl.x - hitR) {
               ob.scored = true;
               pl.score += 1;
+              scoredAny = true;
+              burst(pl.x + 18, pl.y - 14, 6, pl.char.accent, 80, 0.4);
             }
             if (ob.x + ob.w < -70) pl.obstacles.splice(i, 1);
           }
@@ -2505,144 +2828,595 @@
           }
           if (dead) died.push(pl);
         }
-        if (died.length) {
-          died.forEach(function (pl) {
-            pl.alive = false;
-            burst(pl.x, pl.y, 20, pl.char.accent, 180, 0.65);
-          });
-          sfxCrash();
-          if (died.length === 2) {
-            versus.winner = 3;
-            stats.versus.draws += 1;
-          } else {
-            versus.winner = died[0].lane === 0 ? 2 : 1;
-            if (versus.winner === 1) stats.versus.p1 += 1;
-            else stats.versus.p2 += 1;
-          }
-          saveStats();
-          banner = null;
-          versus.endT = 0;
+        if (scoredAny && !died.length) sfxScore();
+        if (died.length) versusEnd(died);
+      }
+      function versusEnd(died) {
+        died.forEach(function (pl) {
+          pl.alive = false;
+          burst(pl.x, pl.y, 20, pl.char.accent, 180, 0.65);
+          burst(pl.x, pl.y, 10, CREAM, 150, 0.6);
+        });
+        sfxCrash();
+        if (died.length === 2) {
+          versus.winner = 3;
+          versus.loser = null;
+          stats.versus.draws += 1;
+        } else {
+          versus.loser = died[0];
+          versus.winner = died[0].lane === 0 ? 2 : 1;
+          if (versus.winner === 1) stats.versus.p1 += 1;
+          else stats.versus.p2 += 1;
         }
+        saveStats();
+        banner = null;
+        countdown = null;
+        versus.endT = 0;
+        bgmUpdate(); /* BGM stops so the death clip lands clean */
       }
       function versusLayout() {
         var landscape = W > playH * 1.15;
-        var bw = Math.min(210, (W - 72) / 2), bh = landscape ? 42 : 50;
-        var by = playH / 2 + (landscape ? 44 : 72);
+        var totalW = Math.min(W - 24, landscape ? 560 : 440);
+        var bw = (totalW - 16) / 3, bh = landscape ? 40 : 48;
+        var by = playH / 2 - bh / 2;
+        var bx = (W - totalW) / 2;
+        function mk(id, i) {
+          return { id: id, x: bx + i * (bw + 8), y: by, w: bw, h: bh,
+                   centerX: bx + i * (bw + 8) + bw / 2,
+                   centerY: by + bh / 2 };
+        }
         return {
+          landscape: landscape,
           menuBtn: { id: 'vmenu', x: W - 98, y: 10, w: 86, h: 38,
                      centerX: W - 55, centerY: 29 },
-          buttons: [
-            { id: 'vulang', x: W / 2 - bw - 6, y: by, w: bw, h: bh,
-              centerX: W / 2 - bw / 2 - 6, centerY: by + bh / 2 },
-            { id: 'vmenu2', x: W / 2 + 6, y: by, w: bw, h: bh,
-              centerX: W / 2 + bw / 2 + 6, centerY: by + bh / 2 }
-          ]
+          buttons: [mk('vulang', 0), mk('vganti', 1), mk('vmenu2', 2)]
         };
       }
+      /* result card rect inside a lane, clear of the center buttons */
+      function versusCardRect(pl) {
+        var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
+        var bh = versusLayout().buttons[0].h;
+        var cw = Math.min(W - 28, 460);
+        var ch = laneH - 10 - (bh / 2 + 12);
+        var cy = pl.lane === 0 ? laneTop + 10
+                               : laneTop + bh / 2 + 12;
+        return { x: (W - cw) / 2, y: cy, w: cw, h: ch };
+      }
       function drawVersusBird(pl) {
-        /* reuse drawBird with swapped identity, restored after */
-        var keepChar = selectedChar, keepBird = bird, keepScale = birdScale;
-        var keepState = state;
-        selectedChar = pl.char;
-        bird = { x: pl.x, y: pl.y, vy: pl.vy, angle: pl.angle,
-                 squash: pl.squash, squashV: 0, spin: 0, landed: false };
-        birdScale = clamp(versusLaneH() / 430, 0.72, 0.90);
-        state = 'playing';
         if (!pl.alive) ctx.globalAlpha = 0.35;
-        drawBird();
+        withVersusPlayer(pl, function () { drawBird(); });
         ctx.globalAlpha = 1;
-        selectedChar = keepChar; bird = keepBird;
-        birdScale = keepScale; state = keepState;
+      }
+      /* one lane = that player's whole world. Background, weather
+         and foreground are drawn lane-local (playH temporarily the
+         lane height, like a short solo screen) so each world keeps
+         its own proportions instead of stretching over both lanes. */
+      function drawVersusLane(pl) {
+        var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
+        var keepChar = selectedChar, keepPlayH = playH;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, laneTop, W, laneH);
+        ctx.clip();
+        selectedChar = pl.char;
+        ctx.save();
+        ctx.translate(0, laneTop);
+        playH = laneH;
+        drawBackground();
+        /* ground shadow in lane space */
+        var localY = pl.y - laneTop;
+        var heightFrac = clamp(1 - (laneH - 5 - localY) /
+                               Math.max(1, laneH), 0.12, 1);
+        var sw = charDrawW() * clamp(laneH / 430, 0.72, 0.90) *
+                 (0.55 + heightFrac * 0.65);
+        ctx.save();
+        ctx.globalAlpha = 0.10 + heightFrac * 0.30;
+        ctx.fillStyle = pl.char.theme === 'ceremony' ||
+                        pl.char.theme === 'mountain'
+                        ? '#2c2416' : '#000000';
+        ctx.beginPath();
+        ctx.ellipse(pl.x + 6, laneH - 5, sw / 2,
+                    Math.max(3, sw * 0.13), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        playH = keepPlayH;
+        ctx.restore();
+        /* themed obstacles (absolute coords, clipped to the lane) */
+        for (var i = 0; i < pl.obstacles.length; i++) {
+          drawObstacle(pl.obstacles[i], true);
+          drawObstacle(pl.obstacles[i], false);
+          drawMovingDressing(pl.obstacles[i], true);
+          drawMovingDressing(pl.obstacles[i], false);
+        }
+        ctx.save();
+        ctx.translate(0, laneTop);
+        playH = laneH;
+        drawForegroundParallax();
+        drawWeather();
+        playH = keepPlayH;
+        ctx.restore();
+        /* trails/particles: shared arrays, but the lane clip keeps
+           each player's effects inside their own world */
+        drawBinaryTrail();
+        drawFxTrail();
+        drawBubbles();
+        drawVersusBird(pl);
+        drawParticles();
+        drawPopups();
+        ctx.restore();
+        selectedChar = keepChar;
+        playH = keepPlayH;
+        /* lane HUD on a dark pill so it reads over bright worlds */
+        var label = 'P' + (pl.lane + 1) + ' · ' + pl.char.name;
+        ctx.font = '700 13px "IBM Plex Mono", monospace';
+        var labelW = ctx.measureText(label).width;
+        var pillW = Math.max(labelW, 44) + 22;
+        ctx.fillStyle = 'rgba(8,18,36,0.55)';
+        rr(8, laneTop + 8, pillW, 58, 12); ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = versusLaneColor(pl.lane);
+        ctx.fillText(label, 19, laneTop + 24);
+        ctx.font = '700 30px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(pl.score), 19, laneTop + 50);
+      }
+      /* death art for any character: Ambalamuse's belt meme,
+         Ambacong's poster, or big sprite + pixel caption — the same
+         art as the solo death panel, fitted into the given box */
+      function drawDeathArt(c, cx, cy, maxW, maxH) {
+        var iwak = c.id === 'iwak-tempe';
+        var artAspect = c.deathAspect ||
+          ((iwak || c.caption) ? c.aspect : 537 / 900);
+        var legendH = c.caption ? clamp(maxH * 0.20, 20, 40) : 0;
+        var availH = Math.max(20, maxH - legendH);
+        var ah = availH, aw = ah * artAspect;
+        if (aw > maxW) { aw = maxW; ah = aw / artAspect; }
+        if (iwak && aw * HELMET_R * 2 > availH) {
+          aw = availH / (HELMET_R * 2);
+          ah = aw / artAspect;
+        }
+        var top = cy - (ah + legendH) / 2;
+        if (iwak) top += (aw * HELMET_R * 2 - ah) / 2;
+        var img = c.deathImg ||
+          ((iwak || c.caption) ? charSprite(c) : meme);
+        var ready = c.deathImg ? c.deathReady
+          : ((iwak || c.caption) ? c.ready : memeReady);
+        ctx.save();
+        if (ready && img) {
+          if (c.pixel && !c.deathImg) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, cx - aw / 2, top, aw, ah);
+          ctx.imageSmoothingEnabled = true;
+        } else if (c.id === 'ambalamuse') {
+          ctx.font = '700 18px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = CREAM;
+          ctx.fillText('klo ngeprompt', cx, cy - 12);
+          ctx.fillText('yang bener!', cx, cy + 12);
+        } else {
+          ctx.fillStyle = c.accent;
+          ctx.beginPath();
+          ctx.arc(cx, top + ah / 2, Math.min(aw, ah) / 2,
+                  0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (iwak) drawIwakHelmet(cx, top + ah / 2, aw * HELMET_R, 0);
+        if (c.caption) {
+          var ls = clamp(legendH * 0.36, 9, 17);
+          ctx.font = ls + 'px "Press Start 2P", "IBM Plex Mono", monospace';
+          var capW = Math.max(ctx.measureText(c.caption[0]).width,
+                              ctx.measureText(c.caption[1]).width);
+          if (capW > maxW) {
+            ls = Math.max(7, ls * maxW / capW);
+            ctx.font = ls + 'px "Press Start 2P", "IBM Plex Mono", monospace';
+          }
+          var artBot = top + ah +
+            (iwak ? (aw * HELMET_R * 2 - ah) / 2 : 0);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(3, ls * 0.22);
+          ctx.strokeStyle = '#000000';
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeText(c.caption[0], cx, artBot + ls * 0.78);
+          ctx.fillText(c.caption[0], cx, artBot + ls * 0.78);
+          ctx.strokeText(c.caption[1], cx, artBot + ls * 2.02);
+          ctx.fillText(c.caption[1], cx, artBot + ls * 2.02);
+        }
+        ctx.restore();
+      }
+      function versusPanelShell(rect, headLabel, accent) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(16,29,56,0.96)';
+        rr(rect.x, rect.y, rect.w, rect.h, 16); ctx.fill();
+        ctx.restore();
+        var headH = 24;
+        ctx.save();
+        rr(rect.x, rect.y, rect.w, rect.h, 16); ctx.clip();
+        ctx.fillStyle = '#1a2c50';
+        ctx.fillRect(rect.x, rect.y, rect.w, headH);
+        ctx.fillStyle = accent;
+        ctx.fillRect(rect.x, rect.y + headH - 1.5, rect.w, 1.5);
+        ctx.restore();
+        var dotColors = ['#ff6b5e', '#f5c86b', '#3ddc84'];
+        for (var d = 0; d < 3; d++) {
+          ctx.fillStyle = dotColors[d];
+          ctx.beginPath();
+          ctx.arc(rect.x + 15 + d * 14, rect.y + headH / 2, 4,
+                  0, Math.PI * 2);
+          ctx.fill();
+        }
+        var labelSize = 10.5;
+        ctx.font = '600 ' + labelSize + 'px "IBM Plex Mono", monospace';
+        while (labelSize > 8 &&
+               ctx.measureText(headLabel).width > rect.w - 110) {
+          labelSize -= 0.5;
+          ctx.font = '600 ' + labelSize + 'px "IBM Plex Mono", monospace';
+        }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(232,242,255,0.95)';
+        ctx.fillText(headLabel, rect.x + 56, rect.y + headH / 2 + 0.5);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255,179,163,0.9)';
+        ctx.fillText('0x503', rect.x + rect.w - 12,
+                     rect.y + headH / 2 + 0.5);
+        ctx.strokeStyle = 'rgba(243,227,194,0.32)';
+        ctx.lineWidth = 1.4;
+        rr(rect.x + 0.7, rect.y + 0.7, rect.w - 1.4, rect.h - 1.4,
+           15); ctx.stroke();
+        return headH;
+      }
+      /* loser's lane: their own death meme panel */
+      function drawVersusDeathPanel(pl, verdict) {
+        var rect = versusCardRect(pl);
+        var pop = clamp(versus.endT / 0.35, 0, 1);
+        var ease = 1 - Math.pow(1 - pop, 3);
+        ctx.save();
+        ctx.globalAlpha = ease;
+        ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+        ctx.scale(0.92 + ease * 0.08, 0.92 + ease * 0.08);
+        ctx.translate(-rect.x - rect.w / 2, -rect.y - rect.h / 2);
+        var headH = versusPanelShell(rect, pl.char.kernelLabel,
+                                     'rgba(255,122,107,0.8)');
+        var bodyY = rect.y + headH, bodyH = rect.h - headH;
+        var artW = Math.min(rect.w * 0.40, 188);
+        drawDeathArt(pl.char, rect.x + 14 + artW / 2,
+                     bodyY + bodyH / 2, artW, bodyH - 16);
+        var tx = rect.x + 28 + artW;
+        var tw = rect.x + rect.w - 16 - tx;
+        var tcx = tx + tw / 2;
+        var compact = bodyH < 130;
+        var nameY = bodyY + (compact ? 13 : bodyH * 0.20);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.fillStyle = versusLaneColor(pl.lane);
+        ctx.fillText('P' + (pl.lane + 1) + ' · ' + pl.char.name,
+                     tcx, nameY);
+        var verdictSize = clamp(Math.min(tw * 0.24, bodyH * 0.30),
+                                20, 40);
+        var verdictY = compact ? bodyY + 37
+                               : nameY + verdictSize * 0.85;
+        ctx.font = '700 ' + verdictSize + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = '#ff9d8a';
+        ctx.fillText(verdict, tcx, verdictY);
+        ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(255,179,163,0.92)';
+        var lines = wrapText(pl.char.deathLine, tw);
+        var maxLines = compact ? 1 : 2;
+        for (var li = 0; li < Math.min(maxLines, lines.length); li++) {
+          ctx.fillText(lines[li], tcx,
+                       (compact ? bodyY + 57
+                                : nameY + verdictSize * 1.55) + li * 15);
+        }
+        ctx.font = '600 14px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(219,230,255,0.95)';
+        ctx.fillText('SKOR ' + pl.score, tcx,
+                     bodyY + bodyH - (compact ? 12 : 18));
+        ctx.restore();
+      }
+      /* winner's lane: celebration card, no death anything */
+      function drawVersusWinnerPanel(pl) {
+        var rect = versusCardRect(pl);
+        var pop = clamp(versus.endT / 0.35, 0, 1);
+        var ease = 1 - Math.pow(1 - pop, 3);
+        ctx.save();
+        ctx.globalAlpha = ease;
+        ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+        ctx.scale(0.92 + ease * 0.08, 0.92 + ease * 0.08);
+        ctx.translate(-rect.x - rect.w / 2, -rect.y - rect.h / 2);
+        var headH = versusPanelShell(rect,
+          'pemenang — ' + pl.char.name + '.vm', pl.char.accent);
+        var bodyY = rect.y + headH, bodyH = rect.h - headH;
+        var artW = Math.min(rect.w * 0.32, 150);
+        var artCx = rect.x + 14 + artW / 2;
+        var artCy = bodyY + bodyH / 2 +
+                    Math.sin(time * 3 + pl.lane) * 3;
+        var iwak = pl.char.id === 'iwak-tempe';
+        var ah = Math.min(bodyH - 18, artW / pl.char.aspect);
+        var aw = ah * pl.char.aspect;
+        if (iwak && aw * HELMET_R * 2 > bodyH - 18) {
+          aw = (bodyH - 18) / (HELMET_R * 2);
+          ah = aw / pl.char.aspect;
+        }
+        if (pl.char.ready) {
+          if (pl.char.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(charSprite(pl.char), artCx - aw / 2,
+                        artCy - ah / 2, aw, ah);
+          ctx.imageSmoothingEnabled = true;
+          if (iwak) drawIwakHelmet(artCx, artCy, aw * HELMET_R, 0);
+        }
+        var tx = rect.x + 28 + artW;
+        var tw = rect.x + rect.w - 16 - tx;
+        var tcx = tx + tw / 2;
+        var compact = bodyH < 130;
+        var nameY = bodyY + (compact ? 13 : bodyH * 0.20);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.fillStyle = versusLaneColor(pl.lane);
+        ctx.fillText('P' + (pl.lane + 1) + ' · ' + pl.char.name,
+                     tcx, nameY);
+        var title = 'MENANG!';
+        var titleSize = clamp(Math.min(tw * 0.26, bodyH * 0.32),
+                              22, 44);
+        var titleY = compact ? bodyY + 37 : nameY + titleSize * 0.85;
+        ctx.font = '700 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(title, tcx, titleY);
+        ctx.font = '600 14px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(219,230,255,0.95)';
+        ctx.fillText('SKOR ' + pl.score, tcx,
+                     compact ? bodyY + 57
+                             : nameY + titleSize * 1.62);
+        ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(190,205,255,0.85)';
+        ctx.fillText('rekor duel: P1 ' + stats.versus.p1 + ' · P2 ' +
+                     stats.versus.p2 + ' · seri ' + stats.versus.draws,
+                     tcx, bodyY + bodyH - (compact ? 12 : 16));
+        ctx.restore();
       }
       function drawVersus() {
         if (!versus) return;
-        var laneH = versusLaneH();
-        var players = [versus.p1, versus.p2];
-        for (var pi = 0; pi < 2; pi++) {
-          var pl = players[pi];
-          var laneTop = versusLaneTop(pl);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, laneTop, W, laneH);
-          ctx.clip();
-          if (pl.lane === 1) {
-            ctx.fillStyle = 'rgba(255,209,102,0.05)';
-            ctx.fillRect(0, laneTop, W, laneH);
-          }
-          /* each lane keeps its own character's themed obstacles */
-          var keepChar = selectedChar;
-          selectedChar = pl.char;
-          for (var i = 0; i < pl.obstacles.length; i++) {
-            drawObstacle(pl.obstacles[i], true);
-            drawObstacle(pl.obstacles[i], false);
-          }
-          selectedChar = keepChar;
-          drawVersusBird(pl);
-          ctx.restore();
-          /* lane HUD: label + score at the lane's top-left */
-          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.font = '700 13px "IBM Plex Mono", monospace';
-          ctx.fillStyle = pl.lane === 0 ? '#8ab4ff' : '#ffd166';
-          ctx.fillText('P' + (pl.lane + 1) + ' · ' + pl.char.name,
-                       14, laneTop + 20);
-          ctx.font = '700 34px Fredoka, system-ui, sans-serif';
-          ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(6,9,20,0.75)';
-          ctx.strokeText(String(pl.score), 14, laneTop + 50);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(String(pl.score), 14, laneTop + 50);
-          if (!pl.alive && !versus.winner) {
-            ctx.textAlign = 'center';
-            ctx.font = '700 17px Fredoka, system-ui, sans-serif';
-            ctx.fillStyle = '#ff9d8a';
-            ctx.fillText('KERNEL PANIC', W / 2, laneTop + laneH * 0.42);
-          }
-        }
-        /* horizontal divider */
-        ctx.fillStyle = 'rgba(243,227,194,0.85)';
+        drawVersusLane(versus.p1);
+        drawVersusLane(versus.p2);
+        /* clean divider between the two worlds */
+        ctx.fillStyle = 'rgba(243,227,194,0.9)';
         ctx.fillRect(0, playH / 2 - 1.5, W, 3);
-        if (!versus.winner) {
-          ctx.fillStyle = 'rgba(8,18,36,0.9)';
-          ctx.beginPath(); ctx.arc(W / 2, playH / 2, 21, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(W / 2, playH / 2, 21, 0, Math.PI * 2); ctx.stroke();
-          ctx.font = '700 15px Fredoka, system-ui, sans-serif';
-          ctx.fillStyle = '#ffd166';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('VS', W / 2, playH / 2 + 1);
-        }
         var page = versusLayout();
         if (!versus.winner) {
-          drawMenuButton(page.menuBtn, '✕ MENU', false);
-          if (versus.t < 3.2) {
-            ctx.font = '700 13px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(255,233,184,0.95)';
+          if (!countdown) {
+            ctx.fillStyle = 'rgba(8,18,36,0.92)';
+            ctx.beginPath();
+            ctx.arc(W / 2, playH / 2, 20, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(W / 2, playH / 2, 20, 0, Math.PI * 2); ctx.stroke();
+            ctx.font = '700 14px Fredoka, system-ui, sans-serif';
+            ctx.fillStyle = '#ffd166';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('P1 TAP ATAS', W / 2, laneH - 24);
-            ctx.fillText('P2 TAP BAWAH', W / 2, playH - 24);
+            ctx.fillText('VS', W / 2, playH / 2 + 1);
+          }
+          drawMenuButton(page.menuBtn, '✕ MENU', false);
+          if (!countdown && versus.t < 5.2) {
+            ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(255,233,184,0.95)';
+            ctx.fillText('P1 TAP ATAS', W / 2, playH / 2 - 22);
+            ctx.fillText('P2 TAP BAWAH', W / 2, playH / 2 + 22);
           }
         } else {
-          ctx.fillStyle = 'rgba(4,8,18,0.55)';
+          ctx.fillStyle = 'rgba(4,8,18,0.42)';
           ctx.fillRect(0, 0, W, playH);
-          var title = versus.winner === 3 ? 'SERI!'
-            : 'PEMAIN ' + versus.winner + ' MENANG!';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = '700 ' + clamp(W * 0.075, 26, 42) +
-                     'px Fredoka, system-ui, sans-serif';
-          ctx.fillStyle = '#ffd166';
-          ctx.fillText(title, W / 2, playH / 2 - 80);
-          ctx.font = '600 15px "IBM Plex Mono", monospace';
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText('P1 ' + versus.p1.char.name + ' ' + versus.p1.score +
-                       '  —  ' + versus.p2.score + ' ' +
-                       versus.p2.char.name + ' P2', W / 2, playH / 2 - 44);
-          ctx.font = '500 12.5px "IBM Plex Mono", monospace';
-          ctx.fillStyle = 'rgba(190,205,255,0.85)';
-          ctx.fillText('rekor duel: P1 ' + stats.versus.p1 + ' · P2 ' +
-                       stats.versus.p2 + ' · seri ' + stats.versus.draws,
-                       W / 2, playH / 2 - 20);
+          if (versus.winner === 3) {
+            drawVersusDeathPanel(versus.p1, 'SERI!');
+            drawVersusDeathPanel(versus.p2, 'SERI!');
+          } else {
+            var winnerPl = versus.winner === 1 ? versus.p1 : versus.p2;
+            drawVersusWinnerPanel(winnerPl);
+            drawVersusDeathPanel(versus.loser, 'KALAH');
+          }
+          var keepChar = selectedChar;
+          selectedChar = versus.winner === 3 ? versus.p1.char
+            : (versus.winner === 1 ? versus.p1.char : versus.p2.char);
           drawMenuButton(page.buttons[0], 'ULANG', true);
-          drawMenuButton(page.buttons[1], 'MENU', false);
+          drawMenuButton(page.buttons[1], 'GANTI KARAKTER', false);
+          drawMenuButton(page.buttons[2], 'MENU', false);
+          selectedChar = keepChar;
         }
+      }
+
+      /* ---- versus character select: P1 picks, then P2 picks ---- */
+      function versusSelectLayout() {
+        var page = charLayout();
+        page.slots = page.skin;
+        return page;
+      }
+      function drawVersusSlot(slot, lane, char, active) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(8,18,36,0.78)';
+        rr(slot.x, slot.y, slot.w, slot.h, 12); ctx.fill();
+        ctx.strokeStyle = active ? versusLaneColor(lane)
+                                 : 'rgba(148,197,255,0.30)';
+        ctx.lineWidth = active ? 2.4 : 1.3;
+        rr(slot.x, slot.y, slot.w, slot.h, 12); ctx.stroke();
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 13px "IBM Plex Mono", monospace';
+        ctx.fillStyle = versusLaneColor(lane);
+        ctx.textAlign = 'left';
+        ctx.fillText('P' + (lane + 1), slot.x + 12, slot.y + slot.h / 2);
+        if (char) {
+          var th = slot.h - 18, tw2 = th * char.aspect;
+          var tx = slot.x + 40;
+          if (char.ready) {
+            if (char.pixel) ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(charSprite(char), tx, slot.y + 9, tw2, th);
+            ctx.imageSmoothingEnabled = true;
+            if (char.id === 'iwak-tempe') {
+              drawIwakHelmet(tx + tw2 / 2, slot.y + slot.h / 2,
+                             tw2 * HELMET_R, 0);
+            }
+          }
+          var nameSize = 13;
+          ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          while (nameSize > 10 &&
+                 ctx.measureText(char.name).width >
+                   slot.w - 48 - tw2) {
+            nameSize -= 0.5;
+            ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
+          }
+          ctx.fillText(char.name, tx + tw2 + 6, slot.y + slot.h / 2);
+        } else {
+          ctx.font = '600 12.5px "IBM Plex Mono", monospace';
+          ctx.fillStyle = active ? 'rgba(255,233,184,0.95)'
+                                 : 'rgba(190,205,255,0.55)';
+          ctx.fillText(active ? 'pilih…' : 'belum milih',
+                       slot.x + 42, slot.y + slot.h / 2);
+        }
+        ctx.restore();
+      }
+      function drawVersusSelect() {
+        dimPage();
+        var page = versusSelectLayout();
+        var turn = versusPick ? versusPick.turn : 1;
+        var cx = W / 2;
+        drawPageTitle('MODE 2 PEMAIN', page.titleY, page.titleSize);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var subY = page.titleY + (page.landscape ? 25 : 34);
+        ctx.font = '700 ' + clamp(W * 0.05, 17, 24) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = versusLaneColor(turn - 1);
+        ctx.fillText('P' + turn + ' PILIH KARAKTER', cx, subY);
+        for (var i = 0; i < page.cards.length; i++) {
+          var card = page.cards[i];
+          var isChar = card.kind === 'character';
+          var c = CHARACTERS[card.charIndex];
+          var isP1Pick = versusPick && versusPick.p1 === c;
+          var wiggle = 0;
+          if (!isChar && card.silIndex === wiggleIdx) {
+            var wt = uiTime - wiggleStart;
+            if (wt < 0.45) wiggle = Math.sin(wt * 42) * 6 * (1 - wt / 0.45);
+          }
+          ctx.save();
+          ctx.translate(card.x + card.w / 2 + wiggle,
+                        card.y + card.h / 2);
+          if (isP1Pick) { ctx.shadowColor = '#8ab4ff'; ctx.shadowBlur = 16; }
+          ctx.fillStyle = isChar ? 'rgba(8,18,36,0.70)'
+                                 : 'rgba(6,12,26,0.72)';
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = isP1Pick ? '#8ab4ff'
+            : (isChar ? 'rgba(148,197,255,0.38)'
+                      : 'rgba(120,140,180,0.28)');
+          ctx.lineWidth = isP1Pick ? 3 : 1.5;
+          if (!isChar) ctx.setLineDash([6, 5]);
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.stroke();
+          ctx.setLineDash([]);
+          var labelH = isChar ? 34 : 56;
+          var boxW = card.w - 20, boxH = card.h - labelH - 12;
+          if (isChar) {
+            var imgH = Math.min(boxH, boxW / c.aspect);
+            var imgW = imgH * c.aspect;
+            if (c.id === 'iwak-tempe') {
+              imgW = Math.min(boxW, boxH) / (HELMET_R * 2);
+              imgH = imgW / c.aspect;
+            }
+            var imgY = -card.h / 2 + 8 + (boxH - imgH) / 2;
+            if (c.ready) {
+              if (c.pixel) ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(charSprite(c), -imgW / 2, imgY, imgW, imgH);
+              ctx.imageSmoothingEnabled = true;
+            } else {
+              ctx.fillStyle = c.accent;
+              ctx.beginPath();
+              ctx.arc(0, imgY + imgH / 2,
+                      Math.min(imgW, imgH) / 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (c.id === 'iwak-tempe') {
+              drawIwakHelmet(0, imgY + imgH / 2, imgW * HELMET_R, 0);
+            }
+            var nameSize = clamp(card.w * 0.115, 11, 18);
+            ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
+            while (nameSize > 9 &&
+                   ctx.measureText(c.name).width > card.w - 12) {
+              nameSize -= 0.5;
+              ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
+            }
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillText(c.name, 0, card.h / 2 - 17);
+            if (isP1Pick) {
+              ctx.fillStyle = '#8ab4ff';
+              ctx.beginPath();
+              ctx.arc(-card.w / 2 + 16, -card.h / 2 + 16, 11,
+                      0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = '700 10px Fredoka, system-ui, sans-serif';
+              ctx.fillStyle = '#081426';
+              ctx.fillText('P1', -card.w / 2 + 16, -card.h / 2 + 16.5);
+            }
+          } else {
+            if (c.silhouette) {
+              var silH = Math.min(boxH, boxW / c.aspect);
+              var silW = silH * c.aspect;
+              var silY = -card.h / 2 + 8 + (boxH - silH) / 2;
+              ctx.save();
+              ctx.shadowColor = c.accent;
+              ctx.shadowBlur = 12;
+              if (c.pixel) ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(c.silhouette, -silW / 2, silY, silW, silH);
+              ctx.restore();
+            } else {
+              drawSilhouette(card.silIndex, 0,
+                             -card.h / 2 + 8 + boxH / 2,
+                             Math.min(boxW, boxH) * 0.92);
+            }
+            var lockNameSize = clamp(card.w * 0.105, 9.5, 14);
+            ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
+            while (lockNameSize > 8.5 &&
+                   ctx.measureText(c.name).width > card.w - 10) {
+              lockNameSize -= 0.5;
+              ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
+            }
+            ctx.fillStyle = 'rgba(219,230,255,0.85)';
+            ctx.fillText(c.name, 0, card.h / 2 - 40);
+            var threshold = c.unlock || 150;
+            var filled = Math.min(lifetime, threshold);
+            ctx.font = '700 ' + clamp(card.w * 0.11, 11, 14) +
+                       'px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(243,227,194,0.92)';
+            ctx.fillText(filled + '/' + threshold, 0, card.h / 2 - 24);
+            var barW = card.w - 28, barH = 6;
+            ctx.fillStyle = 'rgba(148,197,255,0.18)';
+            rr(-barW / 2, card.h / 2 - 13, barW, barH, barH / 2);
+            ctx.fill();
+            if (filled > 0) {
+              ctx.fillStyle = c.accent;
+              rr(-barW / 2, card.h / 2 - 13,
+                 Math.max(barH, barW * filled / threshold), barH,
+                 barH / 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+        /* pick slots where the skin strip sits on the character page */
+        var strip = page.slots;
+        if (strip) {
+          var slotW = (strip.w - 44) / 2;
+          drawVersusSlot({ x: strip.x, y: strip.y, w: slotW,
+                           h: strip.h }, 0,
+                         versusPick ? versusPick.p1 : null, turn === 1);
+          ctx.font = '700 14px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffd166';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('VS', strip.x + slotW + 22,
+                       strip.y + strip.h / 2);
+          drawVersusSlot({ x: strip.x + slotW + 44, y: strip.y,
+                           w: slotW, h: strip.h }, 1,
+                         versusPick ? versusPick.p2 : null, turn === 2);
+        }
+        drawMenuButton(page.back,
+                       turn === 2 ? '← P1 LAGI' : '← KEMBALI', false);
       }
 
       /* ---- PROFIL + STATISTIK ---- */
@@ -3633,7 +4407,16 @@
       var bgm = { busGain: null, busFilter: null, amb: null, theme: null,
                   playing: false, target: 0, nextTime: 0, bar: 0,
                   scheduledBars: 0 };
-      function bgmThemeId() { return selectedChar.theme; }
+      function bgmThemeId() {
+        /* versus: one backsound only — P1's world theme (two themes
+           at once would collide). Character select already previews
+           it once P1 has picked. */
+        if (state === 'versus' && versus) return versus.p1.char.theme;
+        if (state === 'versusselect' && versusPick && versusPick.p1) {
+          return versusPick.p1.theme;
+        }
+        return selectedChar.theme;
+      }
       function bgmBarDur(theme) {
         var dur;
         if (theme === 'lake') dur = 4.0;
@@ -4168,13 +4951,15 @@
          change; it starts, ducks, stops or crossfades as needed */
       function bgmUpdate() {
         if (!audioCtx) return;
-        var want = userGestured && !muted && state !== 'dead' && !document.hidden;
+        var versusEnded = state === 'versus' && !!versus && !!versus.winner;
+        var want = userGestured && !muted && state !== 'dead' &&
+                   !versusEnded && !document.hidden;
         if (!want) {
           bgm.playing = false;
           bgm.target = 0;
           if (bgm.busGain) {
             bgm.busGain.gain.setTargetAtTime(0, audioCtx.currentTime,
-                                             state === 'dead' ? 0.07 : 0.12);
+              (state === 'dead' || versusEnded) ? 0.07 : 0.12);
           }
           return;
         }
@@ -4386,6 +5171,7 @@
 
       /* ---------------- game flow ---------------- */
       function reset(toTitle) {
+        countdown = null;
         score = 0; newBest = false;
         obstacles = []; particles = []; binaryTrail = []; bubbles = []; fxTrail = [];
         collectibles = []; popups = [];
@@ -4433,12 +5219,18 @@
           showBanner('CERITA: STAGE ' + (storyRun.stage + 1),
                      'target skor ' + storyRun.target, '#ffd166');
         }
-        doFlap();
+        /* hover idle at the start line; GO launches the first flap.
+           Covers normal, cerita, ghost and daily runs alike. */
+        bird.x = birdTargetX;
+        bird.y = playH * 0.48;
+        bird.vy = 0; bird.angle = 0;
+        startCountdown();
       }
 
       function goTitle() {
         stopCharacterAudio(); /* menu silences the death backsound */
         storyRun = null; storyLore = null; versus = null;
+        versusPick = null; countdown = null;
         reset(true);
         bgmUpdate();
       }
@@ -4505,6 +5297,7 @@
 
       function die() {
         if (state !== 'playing') return;
+        countdown = null;
         state = 'dead';
         deadT = 0; panelT = 0;
         shakeT = 0.45; flashT = 0.5;
@@ -4876,7 +5669,7 @@
               else if (b.id === 'pencapaian') { sfxSelect(); openAchievements(); }
               else if (b.id === 'ghost') { sfxSelect(); openGhostShare(); }
               else if (b.id === 'cerita') { sfxSelect(); openStory(); }
-              else if (b.id === 'versus') { sfxSelect(); startVersus(); }
+              else if (b.id === 'versus') { sfxSelect(); openVersusSelect(); }
               else if (b.id === 'liga') { sfxSelect(); ligaRollover(); openPage('liga'); }
               else if (b.id === 'trail') { sfxSelect(); openPage('trailshop'); }
               else if (b.id === 'profil') { sfxSelect(); openPage('profile'); }
@@ -5074,6 +5867,10 @@
           return;
         }
         else if (state === 'playing') {
+          if (countdown && !countdown.go) {
+            if (hasXY) spawnRipple(x, y);
+            return; /* tap selama countdown diabaikan */
+          }
           /* clickable VM error windows: closing one banks +1 tempe.
              The tap still flaps, so aiming never costs a life. */
           if (hasXY && selectedChar.theme === 'vm') {
@@ -5129,6 +5926,35 @@
             return;
           }
         }
+        else if (state === 'versusselect') {
+          if (!hasXY) {
+            /* keyboard: pick the menu character for this turn */
+            versusPickChar(selectedChar);
+          } else {
+            var vspage = versusSelectLayout();
+            if (inRect(x, py, vspage.back)) {
+              sfxSelect();
+              if (versusPick && versusPick.turn === 2) {
+                versusPick.turn = 1;
+                versusPick.p2 = null;
+                bgmUpdate();
+              } else {
+                goTitle();
+              }
+              spawnRipple(x, y);
+              return;
+            }
+            for (i = 0; i < vspage.cards.length; i++) {
+              var vcard = vspage.cards[i];
+              if (!inRect(x, py, vcard, 3)) continue;
+              versusPickChar(CHARACTERS[vcard.charIndex]);
+              spawnRipple(x, y);
+              return;
+            }
+            spawnRipple(x, y);
+            return;
+          }
+        }
         else if (state === 'versus') {
           if (!hasXY) {
             if (versus && versus.winner) startVersus();
@@ -5136,10 +5962,19 @@
           } else if (versus) {
             var vpage = versusLayout();
             if (versus.winner) {
-              if (inRect(x, py, vpage.buttons[0])) { sfxSelect(); startVersus(); }
-              else if (inRect(x, py, vpage.buttons[1])) { sfxSelect(); goTitle(); }
+              if (inRect(x, py, vpage.buttons[0])) {
+                sfxSelect(); startVersus(); /* rematch, same picks */
+              } else if (inRect(x, py, vpage.buttons[1])) {
+                sfxSelect(); openVersusSelect();
+              } else if (inRect(x, py, vpage.buttons[2])) {
+                sfxSelect(); goTitle();
+              } else if (deathSoundPending && !muted && versus.loser) {
+                playDeathSound(versus.loser.char);
+              }
             } else if (inRect(x, py, vpage.menuBtn)) {
               sfxSelect(); goTitle();
+            } else if (countdown && !countdown.go) {
+              /* tap selama countdown diabaikan */
             } else {
               versusFlap(py < playH / 2 ? versus.p1 : versus.p2);
             }
@@ -5212,7 +6047,7 @@
             activeToast = toastQueue.length ? toastQueue.shift() : null;
           }
         }
-        if (banner) {
+        if (banner && !countdown) {
           banner.age += dt;
           if (banner.age >= banner.maxLife) banner = null;
         }
@@ -5233,9 +6068,12 @@
           return;
         }
         time += dt;
-        var speed = state === 'playing' ? currentSpeed() : baseSpeed * 0.35;
+        var counting = !!countdown && !countdown.go &&
+                       (state === 'playing' || state === 'versus');
+        var speed = (state === 'playing' && !counting)
+          ? currentSpeed() : baseSpeed * 0.35;
         bgScroll += speed * dt;
-        groundScroll += (state === 'playing' ? speed : baseSpeed * 0.35) * dt;
+        groundScroll += speed * dt;
 
         var i, p;
         for (i = 0; i < bgTokens.length; i++) {
@@ -5317,9 +6155,38 @@
           popups[i].y -= 34 * dt;
           if (popups[i].age >= popups[i].maxLife) popups.splice(i, 1);
         }
-        updateHint(dt);
+        if (!countdown) updateHint(dt);
         updateTrailFx(dt);
         updateReactive(dt, speed);
+
+        /* countdown: characters hover idle, obstacles hold still,
+           taps are ignored (press guards); GO unfreezes play */
+        if (countdown && (state === 'playing' || state === 'versus')) {
+          var frozen = updateCountdown(dt);
+          if (frozen) {
+            if (state === 'playing') {
+              bird.x = lerp(bird.x, birdTargetX, Math.min(1, dt * 5));
+              var bobAmp2 = Math.min(12, playH * 0.02);
+              if (selectedChar.id === 'ambacong') {
+                var hopPhase2 = Math.abs(Math.sin(time * 1.85));
+                bird.y = playH * 0.48 -
+                         Math.pow(hopPhase2, 0.72) * bobAmp2 * 1.5;
+                bird.angle = 0;
+                hopScale = lerp(hopScale, 0.90 + hopPhase2 * 0.22,
+                                Math.min(1, dt * 7));
+              } else {
+                bird.y = playH * 0.48 + Math.sin(time * 2.3) * bobAmp2;
+                bird.angle = Math.sin(time * 2.3 + 0.6) * 0.07;
+              }
+              bird.vy = 0;
+              trailTimer -= dt;
+              if (trailTimer <= 0) { trailTimer = 0.055; emitTrail(); }
+            } else if (versus) {
+              versusIdle(dt);
+            }
+            return;
+          }
+        }
 
         if (state === 'title') {
           var menu = menuLayout();
@@ -5368,7 +6235,7 @@
             state === 'achievements' || state === 'ghostshare' ||
             state === 'story' || state === 'storylore' ||
             state === 'trailshop' || state === 'liga' ||
-            state === 'profile') {
+            state === 'profile' || state === 'versusselect') {
           /* cards/rows carry the show; background keeps drifting */
           bird.angle = 0;
           return;
@@ -10234,6 +11101,25 @@
       }
 
       function drawTaskbar() {
+        /* versus: the floor under the bottom lane is P2's world floor;
+           select: P1's once picked */
+        if (state === 'versus' && versus) {
+          var keepFloorChar = selectedChar;
+          selectedChar = versus.p2.char;
+          drawTaskbarInner();
+          selectedChar = keepFloorChar;
+          return;
+        }
+        if (state === 'versusselect' && versusPick && versusPick.p1) {
+          var keepFloorChar2 = selectedChar;
+          selectedChar = versusPick.p1;
+          drawTaskbarInner();
+          selectedChar = keepFloorChar2;
+          return;
+        }
+        drawTaskbarInner();
+      }
+      function drawTaskbarInner() {
         if (isIwak()) { drawWaterFloor(); return; }
         if (selectedChar.theme !== 'vm') { drawWorldFloor(); return; }
         var y = playTop + playH;
@@ -10331,11 +11217,18 @@
         ctx.font = '600 12px "IBM Plex Mono", monospace';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(232,242,255,0.95)';
-        ctx.fillText(selectedChar.barLabel, 64, cy + 0.5);
+        var barLabel = state === 'versus'
+          ? 'mode 2 pemain — Virtual Machine'
+          : state === 'versusselect'
+            ? 'pilih karakter — Virtual Machine'
+            : selectedChar.barLabel;
+        ctx.fillText(barLabel, 64, cy + 0.5);
 
         if (W >= 420) {
           ctx.textAlign = 'right';
-          ctx.fillStyle = hexA(selectedChar.accent, 0.9);
+          var barAccent = state === 'versus' && versus
+            ? versus.p1.char.accent : selectedChar.accent;
+          ctx.fillStyle = hexA(barAccent, 0.9);
           ctx.fillText('● running', W - 14, cy + 0.5);
         }
         /* VM window frame */
@@ -11126,7 +12019,7 @@
           { head: 'NYARIS! = BONUS',
             body: 'Lewat mepet banget di tepi celah tanpa nabrak ngasih +1 NYARIS. Berani mepet, skor naik lebih cepat.' },
           { head: 'MODE 2 PEMAIN: ATAS vs BAWAH',
-            body: 'Satu HP, layar belah atas-bawah. P1 tap bagian atas, P2 tap bagian bawah. Lane, rintangan, dan skor masing-masing — yang mati duluan kalah!' }
+            body: 'Satu HP, layar belah atas-bawah. P1 dan P2 pilih karakter sendiri dulu (boleh sama), countdown 3-2-1, lalu P1 tap atas, P2 tap bawah — lane dan world masing-masing. Yang mati duluan kalah!' }
         ];
       }
       function drawPanel(page, title) {
@@ -11255,12 +12148,12 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
-            'AMBALANAK MENYAMPING DI SEMUA TEMPAT: menu, kartu, siluet, main, mati',
-          'MODE 2 PEMAIN SEKARANG ATAS vs BAWAH: P1 tap atas, P2 tap bawah',
+          'MODE 2 PEMAIN: P1 & P2 PILIH KARAKTER SENDIRI, WORLD PER LANE',
+          'COUNTDOWN 3-2-1-GO DI SEMUA MODE, GA KAGET LAGI',
+          'YANG KALAH DI 2P: DEATH MEME + SUARA KARAKTERNYA SENDIRI',
+          'AMBALANAK MENYAMPING DI SEMUA TEMPAT: menu, kartu, siluet, main, mati',
           'HUJAN TEMPE: event langka, tangkap tempe 10 detik',
-          'TRAIL SHOP + LIGA RONGAWI mingguan + hadiah tempe',
-          'UI DIPOLES: menu & semua halaman lebih rapi',
-          'PROFIL + STATISTIK, plus easter egg rahasia tiap dunia'
+          'TRAIL SHOP + LIGA RONGAWI mingguan + hadiah tempe'
         ];
         var listTop = p.y + (page.landscape ? 66 : 84);
         var rowH = (page.next.y - 18 - listTop) / items.length;
@@ -12059,6 +12952,55 @@
         ctx.restore();
       }
 
+      function drawBinaryTrail() {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (var i = 0; i < binaryTrail.length; i++) {
+          var bp = binaryTrail[i];
+          var bFrac = bp.age / bp.maxLife;
+          var bFade = bFrac < 0.14 ? bFrac / 0.14
+                                   : 1 - (bFrac - 0.14) / 0.86;
+          ctx.globalAlpha = clamp(bFade, 0, 1) * bp.alpha;
+          ctx.font = '600 ' + bp.size + 'px "IBM Plex Mono", monospace';
+          ctx.fillStyle = bp.color;
+          ctx.save();
+          ctx.translate(bp.x, bp.y);
+          ctx.rotate(bp.rot);
+          ctx.fillText(bp.glyph, 0, 0);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      }
+      function drawParticles() {
+        for (var i = 0; i < particles.length; i++) {
+          var p = particles[i];
+          ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      function drawPopups() {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (var i = 0; i < popups.length; i++) {
+          var pop = popups[i];
+          var popFrac = pop.age / pop.maxLife;
+          var popScale = popFrac < 0.18
+            ? 0.6 + (popFrac / 0.18) * 0.55
+            : 1.15 - popFrac * 0.15;
+          ctx.globalAlpha = clamp(1 - Math.max(0, popFrac - 0.55) / 0.45,
+                                  0, 1);
+          ctx.font = '700 ' + pop.size * popScale +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(6,9,20,0.8)';
+          ctx.lineJoin = 'round';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
       function draw() {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
@@ -12066,9 +13008,23 @@
         ctx.save();
         ctx.translate(0, playTop);
         ctx.beginPath(); ctx.rect(0, 0, W, playH); ctx.clip();
-        drawBackground();
-        drawReactiveBack();
-        drawCharShadow();
+        if (state === 'versus') {
+          /* each lane draws its own world in drawVersus() below;
+             no shared background to mix the two themes */
+        } else if (state === 'versusselect') {
+          var keepSelectChar = selectedChar;
+          if (versusPick && versusPick.p1) {
+            selectedChar = versusPick.p1;
+          }
+          drawBackground();
+          drawForegroundParallax();
+          drawWeather();
+          selectedChar = keepSelectChar;
+        } else {
+          drawBackground();
+          drawReactiveBack();
+          drawCharShadow();
+        }
 
         ctx.save();
         if (shakeT > 0) {
@@ -12077,6 +13033,7 @@
         }
 
         var i;
+        if (state !== 'versus' && state !== 'versusselect') {
         /* Ambalanak KABUT PENYAMARAN: obstacles go translucent */
         var fogOn = state === 'playing' && power.kind === 'fog' && power.t > 0;
         if (fogOn) ctx.globalAlpha = 0.42;
@@ -12097,21 +13054,7 @@
         drawWeather();
 
         /* binary data-stream trail flowing from behind Ambalamuse */
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (i = 0; i < binaryTrail.length; i++) {
-          var bp = binaryTrail[i];
-          var bFrac = bp.age / bp.maxLife;
-          var bFade = bFrac < 0.14 ? bFrac / 0.14 : 1 - (bFrac - 0.14) / 0.86;
-          ctx.globalAlpha = clamp(bFade, 0, 1) * bp.alpha;
-          ctx.font = '600 ' + bp.size + 'px "IBM Plex Mono", monospace';
-          ctx.fillStyle = bp.color;
-          ctx.save();
-          ctx.translate(bp.x, bp.y);
-          ctx.rotate(bp.rot);
-          ctx.fillText(bp.glyph, 0, 0);
-          ctx.restore();
-        }
-        ctx.globalAlpha = 1;
+        drawBinaryTrail();
 
         drawFxTrail();
         drawTrailFx();
@@ -12123,34 +13066,16 @@
             state !== 'achievements' && state !== 'ghostshare' &&
             state !== 'story' && state !== 'storylore' &&
             state !== 'trailshop' && state !== 'liga' &&
-            state !== 'profile' && state !== 'versus') drawBird();
+            state !== 'profile' && state !== 'versus' &&
+            state !== 'versusselect') drawBird();
         drawPowerAura();
         drawExpression();
         drawReactiveFront();
 
-        for (i = 0; i < particles.length; i++) {
-          var p = particles[i];
-          ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
-          ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
+        drawParticles();
         /* NYARIS! / +1 popups float up from the character */
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (i = 0; i < popups.length; i++) {
-          var pop = popups[i];
-          var popFrac = pop.age / pop.maxLife;
-          var popScale = popFrac < 0.18 ? 0.6 + (popFrac / 0.18) * 0.55 : 1.15 - popFrac * 0.15;
-          ctx.globalAlpha = clamp(1 - Math.max(0, popFrac - 0.55) / 0.45, 0, 1);
-          ctx.font = '700 ' + pop.size * popScale + 'px Fredoka, system-ui, sans-serif';
-          ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(6,9,20,0.8)';
-          ctx.lineJoin = 'round';
-          ctx.strokeText(pop.text, pop.x, pop.y);
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+        drawPopups();
         }
-        ctx.globalAlpha = 1;
         ctx.restore();
 
         if (state === 'title') drawTitle();
@@ -12166,11 +13091,13 @@
         else if (state === 'trailshop') drawTrailShop();
         else if (state === 'liga') drawLiga();
         else if (state === 'profile') drawProfile();
+        else if (state === 'versusselect') drawVersusSelect();
         else if (state === 'versus') drawVersus();
         else if (state === 'playing') { drawBossPresence(); drawScore(); drawGhostHud(); drawHintBanner(); }
         else if (state === 'paused') { drawScore(); drawPause(); }
         else drawGameOver();
         if (state === 'playing' || state === 'versus') drawBanner();
+        drawCountdown();
         drawToast();
         ctx.restore();
 
@@ -12298,9 +13225,10 @@
           else if (state === 'changelog') closeChangelog();
           else if (state === 'characters' || state === 'leaderboard' || state === 'daily' ||
                    state === 'achievements' || state === 'ghostshare' ||
-                   state === 'trailshop' || state === 'liga' ||
-                   state === 'profile' || state === 'versus' ||
-                   state === 'story' || state === 'storylore') goTitle();
+                 state === 'trailshop' || state === 'liga' ||
+                 state === 'profile' || state === 'versus' ||
+                 state === 'versusselect' ||
+                 state === 'story' || state === 'storylore') goTitle();
         } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') {
           e.preventDefault();
           if (!e.repeat) press();
@@ -12343,6 +13271,11 @@
           sfxSelect();
           /* turning SUARA back on over the death panel starts its clip */
           if (state === 'dead' && panelT > 0) playDeathSound();
+          else if (state === 'versus' && versus && versus.winner &&
+                   versus.loser) {
+            versus.deathSoundPlayed = true;
+            playDeathSound(versus.loser.char);
+          }
         }
       }
       pauseBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -12590,18 +13523,39 @@
                          ? favoriteChar().char.id : null,
                        dayScores: stats.dayScores,
                        back: toScreen(profileLayout().back) },
+            countdown: countdown ? {
+              label: countdownLabel(), go: countdown.go, t: countdown.t
+            } : null,
+            versusPick: versusPick ? {
+              turn: versusPick.turn,
+              p1: versusPick.p1 ? versusPick.p1.id : null,
+              p2: versusPick.p2 ? versusPick.p2.id : null,
+              cards: versusSelectLayout().cards.map(function (card) {
+                var r = toScreen(card);
+                r.charId = card.id;
+                r.kind = card.kind;
+                return r;
+              }),
+              back: toScreen(versusSelectLayout().back)
+            } : null,
+            deathSoundChar: deathSoundChar ? deathSoundChar.id : null,
             versus: versus ? {
               winner: versus.winner,
+              loser: versus.loser ? versus.loser.lane + 1 : null,
+              loserCharId: versus.loser ? versus.loser.char.id : null,
+              deathSoundPlayed: versus.deathSoundPlayed,
               laneH: playH / 2,
               p1: { score: versus.p1.score, alive: versus.p1.alive,
-                    x: versus.p1.x, y: versus.p1.y, lane: versus.p1.lane,
+                    x: versus.p1.x, y: versus.p1.y, vy: versus.p1.vy,
+                    lane: versus.p1.lane,
                     charId: versus.p1.char.id,
                     obstacles: versus.p1.obstacles.map(function (o) {
                       return { x: o.x, w: o.w, gapTop: o.gapTop,
                                gapBottom: o.gapBottom };
                     }) },
               p2: { score: versus.p2.score, alive: versus.p2.alive,
-                    x: versus.p2.x, y: versus.p2.y, lane: versus.p2.lane,
+                    x: versus.p2.x, y: versus.p2.y, vy: versus.p2.vy,
+                    lane: versus.p2.lane,
                     charId: versus.p2.char.id,
                     obstacles: versus.p2.obstacles.map(function (o) {
                       return { x: o.x, w: o.w, gapTop: o.gapTop,
@@ -12722,7 +13676,19 @@
         debugStartReplay: function () { return startReplay(); },
         debugHujan: function () { return startHujan(); },
         debugTrail: function (id) { return buyOrEquipTrail(id); },
-        debugVersus: function () { startVersus(); return true; },
+        debugVersus: function (p1Id, p2Id) {
+          var c1 = null, c2 = null;
+          CHARACTERS.forEach(function (c) {
+            if (c.id === p1Id) c1 = c;
+            if (c.id === p2Id) c2 = c;
+          });
+          startVersus(c1, c2);
+          return true;
+        },
+        debugVersusSelect: function () {
+          openVersusSelect();
+          return true;
+        },
         debugVersusKill: function (side) {
           if (!versus) return false;
           var pl = side === 2 ? versus.p2 : versus.p1;
