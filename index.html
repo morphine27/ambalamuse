@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi versi emas, PENCAPAIAN. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, dekorasi Base Rongawi, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (9 karakter, Lord Reza Auditore unlock 800 tempe), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, CARA MAIN, SUARA, APA YG BARU. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Aksesoris hidup mengikuti gaya tiap karakter. Tempe berbentuk balok tempe goreng asli.</p>
 
     <script>
     (function () {
@@ -991,7 +991,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.11-aksesoris-rigid-gap-menu-kartu';
+      var BUILD_VERSION = '2026.12.11-shard-karakter-emas';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -2137,25 +2137,86 @@
          Trail Shop all draw through here, so a preview can never
          drift from what the trail actually looks like in flight. */
       function drawTrailParticle(p) {
+          /* p.gold = bentuk PRESTIGE hasil fusion: evolusi unik
+             sesuai tema trail-nya, BUKAN recolor emas generik
+             (Kathleen: salju difusion jangan jadi emas).
+             Renderer yang sama buat gameplay + preview koleksi /
+             gacha / trail shop. */
           var frac = p.age / p.maxLife;
-          if (p.gold && frac < 0.9) {
+          var pres = !!p.gold;
+          var pcol = pres && typeof prestigeDef === 'function' &&
+                     prestigeDef(p.kind)
+            ? prestigeDef(p.kind).color : '#ffd166';
+          if (pres && frac < 0.9 && p.kind !== 'bintang') {
             drawSparkle(p.x, p.y, 5 + Math.sin(uiTime * 9 + p.phase) * 2,
-                        '#ffd166', 0.85 * (1 - frac));
+                        pcol, 0.8 * (1 - frac));
           }
           var a = clamp(frac < 0.15 ? frac / 0.15 : 1 - (frac - 0.15) / 0.85, 0, 1);
           ctx.save();
           ctx.globalAlpha = a * 0.92;
           ctx.translate(p.x, p.y);
-          if (p.kind === 'api') {
-            ctx.fillStyle = frac < 0.3 ? '#fff7e0'
-              : frac < 0.6 ? '#ffd166' : '#ff8c42';
+          function bolt(ox, oy, sc, col) {
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.rotate(0.5);
+            ctx.scale(sc, sc);
+            ctx.fillStyle = col;
             ctx.beginPath();
-            ctx.arc(0, 0, p.r * (1 - frac * 0.55), 0, Math.PI * 2);
+            ctx.moveTo(p.r * 0.5, -p.r * 1.5);
+            ctx.lineTo(-p.r * 0.7, p.r * 0.2);
+            ctx.lineTo(-p.r * 0.05, p.r * 0.2);
+            ctx.lineTo(-p.r * 0.5, p.r * 1.5);
+            ctx.lineTo(p.r * 0.7, -p.r * 0.2);
+            ctx.lineTo(p.r * 0.05, -p.r * 0.2);
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+          }
+          function heart(hs, col) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(0, hs * 0.85);
+            ctx.bezierCurveTo(-hs * 1.25, hs * 0.05, -hs * 0.62,
+                              -hs * 0.95, 0, -hs * 0.38);
+            ctx.bezierCurveTo(hs * 0.62, -hs * 0.95, hs * 1.25,
+                              hs * 0.05, 0, hs * 0.85);
             ctx.fill();
+          }
+          if (p.kind === 'api') {
+            if (pres) {
+              /* API BIRU: lidah api biru berinti putih */
+              ctx.fillStyle = frac < 0.3 ? '#e0f7ff'
+                : frac < 0.6 ? '#38bdf8' : '#2563eb';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 0.95 * (1 - frac * 0.4),
+                          p.r * 1.45 * (1 - frac * 0.4),
+                          Math.sin(p.phase + p.age * 7) * 0.35,
+                          0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,0.9)';
+              ctx.beginPath();
+              ctx.arc(0, p.r * 0.2, p.r * 0.42 * (1 - frac * 0.4),
+                      0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = frac < 0.3 ? '#fff7e0'
+                : frac < 0.6 ? '#ffd166' : '#ff8c42';
+              ctx.beginPath();
+              ctx.arc(0, 0, p.r * (1 - frac * 0.55), 0, Math.PI * 2);
+              ctx.fill();
+            }
           } else if (p.kind === 'bintang') {
             ctx.rotate(p.phase + p.age * 3.2);
-            ctx.fillStyle = '#ffd166';
-            var R = p.r * 1.7, r2 = R * 0.42;
+            var R = p.r * (pres ? 2.3 : 1.7), r2 = R * 0.42;
+            if (pres) {
+              /* SUPERNOVA: cincin shockwave mengembang + inti putih */
+              ctx.strokeStyle = 'rgba(255,243,196,' +
+                (0.75 * (1 - frac)) + ')';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, 0, R * (0.55 + frac * 1.15), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = pres ? '#fff3c4' : '#ffd166';
             ctx.beginPath();
             for (var k = 0; k < 8; k++) {
               var ang = k * Math.PI / 4;
@@ -2164,66 +2225,189 @@
               if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
             ctx.closePath(); ctx.fill();
+            if (pres) {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(0, 0, R * 0.30, 0, Math.PI * 2);
+              ctx.fill();
+            }
           } else if (p.kind === 'daun') {
             ctx.rotate(p.phase + p.age * 4.2);
-            ctx.fillStyle = p.phase > 3.1 ? '#a8c256' : '#5d8a3c';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.r * 1.35, p.r * 0.55, 0, 0, Math.PI * 2);
-            ctx.fill();
+            if (pres) {
+              /* HUTAN HIDUP: daun ganda hijau segar + serbuk sari */
+              ctx.fillStyle = '#4ade80';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.62, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#22c55e';
+              ctx.beginPath();
+              ctx.ellipse(p.r * 0.3, -p.r * 0.55, p.r * 1.0,
+                          p.r * 0.42, -0.7, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#166534'; ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(-p.r * 1.4, 0); ctx.lineTo(p.r * 1.4, 0);
+              ctx.stroke();
+              ctx.fillStyle = '#fef08a';
+              for (var pd = 0; pd < 3; pd++) {
+                ctx.beginPath();
+                ctx.arc(Math.cos(p.phase + pd * 2.1) * p.r * 1.5,
+                        Math.sin(p.phase + pd * 2.1) * p.r * 1.1,
+                        p.r * 0.20, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else {
+              ctx.fillStyle = p.phase > 3.1 ? '#a8c256' : '#5d8a3c';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 1.35, p.r * 0.55, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
           } else if (p.kind.indexOf('trail-') === 0) {
             var gcol = trailDef(p.kind).color;
+            var rainbow = ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84',
+                           '#38bdf8', '#c792ea'];
             if (p.kind === 'trail-pelangi') {
-              gcol = ['#ff5e4d', '#ffb347', '#ffe14d', '#3ddc84',
-                      '#38bdf8', '#c792ea'][Math.floor(p.phase * 2) % 6];
+              gcol = rainbow[Math.floor(p.phase * 2) % 6];
             }
             ctx.fillStyle = gcol;
             if (p.kind === 'trail-petir') {
-              ctx.rotate(0.5);
-              ctx.beginPath();
-              ctx.moveTo(p.r * 0.5, -p.r * 1.5);
-              ctx.lineTo(-p.r * 0.7, p.r * 0.2);
-              ctx.lineTo(-p.r * 0.05, p.r * 0.2);
-              ctx.lineTo(-p.r * 0.5, p.r * 1.5);
-              ctx.lineTo(p.r * 0.7, -p.r * 0.2);
-              ctx.lineTo(p.r * 0.05, -p.r * 0.2);
-              ctx.closePath(); ctx.fill();
+              if (pres) {
+                /* BADAI RONGAWI: sambaran ganda + garis hujan */
+                bolt(-p.r * 0.55, 0, 1.15, '#fde047');
+                bolt(p.r * 0.75, p.r * 0.25, 0.8, '#e0f7ff');
+                ctx.strokeStyle = 'rgba(125,211,252,0.85)';
+                ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+                for (var rn = -1; rn <= 1; rn++) {
+                  ctx.beginPath();
+                  ctx.moveTo(rn * p.r * 1.3, -p.r * 1.5);
+                  ctx.lineTo(rn * p.r * 1.3 - p.r * 0.45, -p.r * 0.55);
+                  ctx.stroke();
+                }
+              } else bolt(0, 0, 1, gcol);
             } else if (p.kind === 'trail-hati') {
-              var hs = p.r * 1.15;
-              ctx.beginPath();
-              ctx.moveTo(0, hs * 0.85);
-              ctx.bezierCurveTo(-hs * 1.25, hs * 0.05, -hs * 0.62,
-                                -hs * 0.95, 0, -hs * 0.38);
-              ctx.bezierCurveTo(hs * 0.62, -hs * 0.95, hs * 1.25,
-                                hs * 0.05, 0, hs * 0.85);
-              ctx.fill();
+              if (pres) {
+                /* HATI MEMBARA: hati api berlapis + lidah api */
+                heart(p.r * 1.35, '#dc2626');
+                heart(p.r * 1.02, '#ff6b35');
+                heart(p.r * 0.62, '#ffd166');
+                ctx.fillStyle = '#ff8c42';
+                ctx.beginPath();
+                ctx.moveTo(-p.r * 0.34, -p.r * 0.95);
+                ctx.quadraticCurveTo(0, -p.r * 2.05,
+                                     p.r * 0.34, -p.r * 0.95);
+                ctx.quadraticCurveTo(0, -p.r * 1.25,
+                                     -p.r * 0.34, -p.r * 0.95);
+                ctx.fill();
+              } else heart(p.r * 1.15, gcol);
             } else if (p.kind === 'trail-sakura') {
               ctx.rotate(p.phase + p.age * 5);
+              var fsc = pres ? 1.5 : 1;
               for (var pk = 0; pk < 5; pk++) {
                 ctx.save();
                 ctx.rotate(pk * Math.PI * 2 / 5);
+                ctx.fillStyle = pres && pk % 2 ? '#ffb7d5' : gcol;
                 ctx.beginPath();
-                ctx.ellipse(0, -p.r * 0.75, p.r * 0.48, p.r * 0.78,
+                ctx.ellipse(0, -p.r * 0.75 * fsc, p.r * 0.48 * fsc,
+                            p.r * 0.78 * fsc, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+              if (pres) {
+                /* MEKAR PENUH: putik emas + kelopak lepas */
+                ctx.fillStyle = '#ffd166';
+                ctx.beginPath();
+                ctx.arc(0, 0, p.r * 0.42, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffb7d5';
+                ctx.beginPath();
+                ctx.ellipse(p.r * 1.65, p.r * 0.9, p.r * 0.34,
+                            p.r * 0.55, 0.8, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else if (p.kind === 'trail-koin') {
+              var squash = 0.35 +
+                Math.abs(Math.sin(p.age * 9 + p.phase)) * 0.75;
+              var csc = pres ? 1.35 : 1;
+              if (pres) {
+                /* JACKPOT: koin utama berbintang + koin pendamping */
+                ctx.fillStyle = '#f5c86b';
+                [-1.55, 1.55].forEach(function (ox) {
+                  ctx.beginPath();
+                  ctx.ellipse(ox * p.r, p.r * 0.55,
+                              p.r * 0.55 * squash, p.r * 0.55,
+                              0, 0, Math.PI * 2);
+                  ctx.fill();
+                });
+              }
+              ctx.fillStyle = gcol;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * csc * squash, p.r * csc,
+                          0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#b57e3e'; ctx.lineWidth = 1.2;
+              ctx.stroke();
+              if (pres && squash > 0.55) {
+                ctx.fillStyle = '#b57e3e';
+                ctx.font = '700 ' + (p.r * 1.25) +
+                           'px Fredoka, system-ui, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('★', 0, 1);
+              }
+            } else if (p.kind === 'trail-salju') {
+              if (pres) {
+                /* AURORA ES: pita aurora teal-violet di belakang
+                   kristal es, bukan salju warna emas */
+                var ag = ctx.createLinearGradient(-p.r * 2.4, 0,
+                                                  p.r * 2.4, 0);
+                ag.addColorStop(0, 'rgba(94,234,212,0)');
+                ag.addColorStop(0.35, 'rgba(94,234,212,0.75)');
+                ag.addColorStop(0.65, 'rgba(167,139,250,0.75)');
+                ag.addColorStop(1, 'rgba(74,222,128,0)');
+                ctx.save();
+                ctx.rotate(Math.sin(p.phase + p.age * 3) * 0.45);
+                ctx.fillStyle = ag;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, p.r * 2.4, p.r * 0.62,
                             0, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
               }
-            } else if (p.kind === 'trail-koin') {
-              ctx.beginPath();
-              ctx.ellipse(0, 0, p.r * (0.35 + Math.abs(Math.sin(p.age * 9 + p.phase)) * 0.75),
-                          p.r, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#b57e3e'; ctx.lineWidth = 1.2;
-              ctx.stroke();
-            } else if (p.kind === 'trail-salju') {
-              ctx.strokeStyle = gcol; ctx.lineWidth = 1.7;
+              ctx.strokeStyle = pres ? '#e0fbff' : gcol;
+              ctx.lineWidth = pres ? 2.1 : 1.7;
               ctx.lineCap = 'round';
+              var cr = p.r * (pres ? 1.3 : 1);
               for (var sk = 0; sk < 3; sk++) {
                 var sa = sk * Math.PI / 3 + p.phase;
                 ctx.beginPath();
-                ctx.moveTo(-Math.cos(sa) * p.r, -Math.sin(sa) * p.r);
-                ctx.lineTo(Math.cos(sa) * p.r, Math.sin(sa) * p.r);
+                ctx.moveTo(-Math.cos(sa) * cr, -Math.sin(sa) * cr);
+                ctx.lineTo(Math.cos(sa) * cr, Math.sin(sa) * cr);
                 ctx.stroke();
+                if (pres) {
+                  ctx.beginPath();
+                  ctx.moveTo(Math.cos(sa) * cr * 0.62,
+                             Math.sin(sa) * cr * 0.62);
+                  ctx.lineTo(Math.cos(sa + 0.6) * cr * 0.92,
+                             Math.sin(sa + 0.6) * cr * 0.92);
+                  ctx.moveTo(Math.cos(sa) * cr * 0.62,
+                             Math.sin(sa) * cr * 0.62);
+                  ctx.lineTo(Math.cos(sa - 0.6) * cr * 0.92,
+                             Math.sin(sa - 0.6) * cr * 0.92);
+                  ctx.stroke();
+                }
               }
+            } else if (p.kind === 'trail-pelangi' && pres) {
+              /* PELANGI GANDA: dua titik spektrum sejajar */
+              var ci = Math.floor(p.phase * 2) % 6;
+              ctx.fillStyle = rainbow[ci];
+              ctx.beginPath();
+              ctx.arc(0, -p.r * 0.85, p.r * (1 - frac * 0.35),
+                      0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = rainbow[(ci + 3) % 6];
+              ctx.beginPath();
+              ctx.arc(0, p.r * 0.85, p.r * (1 - frac * 0.35),
+                      0, Math.PI * 2);
+              ctx.fill();
             } else {
               ctx.beginPath();
               ctx.arc(0, 0, p.r * (1 - frac * 0.4), 0, Math.PI * 2);
@@ -2234,12 +2418,30 @@
             ctx.beginPath();
             ctx.arc(0, 0, p.r * (1 - frac * 0.4), 0, Math.PI * 2);
             ctx.fill();
-          } else { /* biner emas */
+          } else { /* biner */
             ctx.rotate(Math.sin(p.phase) * 0.4);
             ctx.font = '700 ' + (p.r * 3.4) + 'px "IBM Plex Mono", monospace';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#f5c86b';
-            ctx.fillText(p.glyph, 0, 0);
+            if (pres) {
+              /* BINER KUANTUM: superposisi 0+1 cyan-violet
+                 dengan cincin orbit elektron */
+              ctx.strokeStyle = 'rgba(103,232,249,0.8)';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 2.0, p.r * 0.85,
+                          p.phase + p.age * 4, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.globalAlpha = a * 0.55;
+              ctx.fillStyle = '#c792ea';
+              ctx.fillText(p.glyph === '0' ? '1' : '0',
+                           p.r * 0.55, -p.r * 0.3);
+              ctx.globalAlpha = a * 0.95;
+              ctx.fillStyle = '#67e8f9';
+              ctx.fillText(p.glyph, -p.r * 0.3, p.r * 0.15);
+            } else {
+              ctx.fillStyle = '#f5c86b';
+              ctx.fillText(p.glyph, 0, 0);
+            }
           }
           ctx.restore();
           ctx.globalAlpha = 1;
@@ -2323,6 +2525,7 @@
             y: y,
             r: (3 + hash1(k * 4.3 + seed * 3.1) * 4.5) * pScale,
             age: age, maxLife: maxLife, phase: phase,
+            gold: typeof isGold === 'function' && isGold(kind),
             glyph: hash1(k * 6.7 + seed) < 0.5 ? '0' : '1'
           });
         }
@@ -2390,7 +2593,8 @@
             card.w - charSize * 1.15,
             clamp(charSize / 30, 0.8, 1.4), charSize);
           /* rarity pill, same label + color as Gacha / Koleksi */
-          var pill = rdef ? rdef.label : 'KARAKTER';
+          var pill = isGold(def.id) ? '★ PRESTIGE'
+            : rdef ? rdef.label : 'KARAKTER';
           ctx.font = '700 8.5px "IBM Plex Mono", monospace';
           var pillW = ctx.measureText(pill).width + 12;
           ctx.fillStyle = 'rgba(6,12,26,0.78)';
@@ -2405,12 +2609,14 @@
           /* name */
           var ns = clamp(card.w * 0.085, 11, 15);
           ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
-          while (ns > 9.5 && ctx.measureText(def.name).width > card.w - 12) {
+          var trailName = isGold(def.id)
+            ? prestigeName(gachaItem(def.id) || def) : def.name;
+          while (ns > 9.5 && ctx.measureText(trailName).width > card.w - 12) {
             ns -= 0.5;
             ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
           }
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(def.name, card.centerX, card.y + card.h * 0.63);
+          ctx.fillText(trailName, card.centerX, card.y + card.h * 0.63);
           /* status: price, or DIMILIKI when already owned */
           ctx.font = '700 11.5px "IBM Plex Mono", monospace';
           if (equipped) {
@@ -2632,7 +2838,7 @@
             eggReward(hit.id, 5, 'AMBALANAK KETAWA!', 'hi hi hi...');
           } else if (hit.id.indexOf('colek-') === 0) {
             eggReward(hit.id, 2, selectedChar.name.toUpperCase() + '!',
-                      selectedChar.quote);
+                      charQuote(selectedChar));
           } else {
             eggReward(hit.id, 3, 'RAHASIA RONGAWI!', 'easter egg ketemu!');
           }
@@ -3751,7 +3957,7 @@
           if (!isChar) ctx.setLineDash([6, 5]);
           rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.stroke();
           ctx.setLineDash([]);
-          var labelH = isChar ? 34 : 56;
+          var labelH = isChar ? 48 : 56;
           var boxW = card.w - 20, boxH = card.h - labelH - 12;
           if (isChar) {
             var imgH = Math.min(boxH, boxW / c.aspect);
@@ -3809,6 +4015,18 @@
               drawSilhouette(card.silIndex, 0,
                              -card.h / 2 + 8 + boxH / 2,
                              Math.min(boxW, boxH) * 0.92);
+            }
+            if (shardCount(c) > 0) {
+              /* shard tertabung walau masih terkunci */
+              ctx.fillStyle = '#ffd166';
+              ctx.beginPath();
+              ctx.arc(-card.w / 2 + 15, -card.h / 2 + 15, 10,
+                      0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = '700 10px "IBM Plex Mono", monospace';
+              ctx.fillStyle = '#7a5200';
+              ctx.fillText('◆' + Math.min(shardCount(c), SHARD_NEED),
+                           -card.w / 2 + 15, -card.h / 2 + 15.5);
             }
             var lockNameSize = clamp(card.w * 0.105, 9.5, 14);
             ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
@@ -3894,7 +4112,7 @@
         } catch (e) { /* private */ }
         var gelar = equippedItem('title');
         drawPageShell('PROFIL', name + ' · ' + rank.title +
-                      (gelar ? ' · ' + gelar.title : ''),
+                      (gelar ? ' · ' + itemTitleText(gelar) : ''),
                       page.titleY, page.titleSize);
         var top = page.titleY + (page.landscape ? 48 : 60);
         var bot = page.back.y - 12;
@@ -3995,7 +4213,7 @@
          GAS SEMUANYA #2 (Kathleen approved all six + mode identity
          + big gacha collection):
          1) LAWAN BOT  2) TURNAMEN BEST OF 5  3) BOSS RUSH
-         4) GACHA TEMPE + KOLEKSI 34 item  5) KALENDER RONGAWI
+         4) GACHA TEMPE + KOLEKSI 38 item  5) KALENDER RONGAWI
          6) KARTU PEMAIN. Every mode has its own colour/icon
          identity in the menu + HUD and one felt unique rule:
          Normal = tempe+combo+Hujan; Cerita = 3 hearts/stage;
@@ -4024,7 +4242,7 @@
         liga:     { name: 'LIGA',      icon: '♜', color: '#f5c86b',
                     rule: 'papan mingguan · skor 10+ bonus tempe' },
         gacha:    { name: 'GACHA',     icon: '★', color: '#ff8fb3',
-                    rule: 'untung-untungan · koleksi 34 item' },
+                    rule: '38 item · varian karakter = +1 shard' },
         kalender: { name: 'KALENDER',  icon: '▦', color: '#a8d8ea',
                     rule: 'hari spesial · bonus tempe dunia' },
         kartu:    { name: 'KARTU',     icon: '▣', color: '#e3b341',
@@ -4032,7 +4250,7 @@
         ritme:    { name: 'RITME',     icon: '♪', color: '#ff5e8a',
                     rule: 'tap pas ketukan BGM · combo bonus tempe' },
         season:   { name: 'SEASON',    icon: '✿', color: '#9be15d',
-                    rule: '30 level gratis · XP dari main + misi' },
+                    rule: '30 level gratis · shard LV 8/16/24' },
         komunitas:{ name: 'KOMUNITAS', icon: '⚑', color: '#67e8f9',
                     rule: 'target tempe bareng semua pemain' },
         base:     { name: 'BASE',      icon: '⌂', color: '#ffb347',
@@ -4040,7 +4258,7 @@
         foto:     { name: 'FOTO',      icon: '📷', color: '#f3e3c2',
                     rule: 'sembunyikan UI · stiker + frame · simpan' },
         fusion:   { name: 'FUSION',    icon: '⚗', color: '#ffd166',
-                    rule: '3 duplikat → versi emas, ber-rate' }
+                    rule: '3 duplikat → PRESTIGE unik, ber-rate' }
       };
       function modeIdForButton(id) {
         if (id === 'main') return MODE_ID.normal;
@@ -4313,7 +4531,7 @@
          20 tempe/pull. Rarity odds shown honestly on the page:
          umum 55% · langka 30% · epik 12% · legendaris 3%.
          Pity: epik+ guaranteed within 10 pulls. Duplicates turn
-         back into tempe by rarity. 33 collectibles, all visible
+         back into tempe by rarity. 38 collectibles, all visible
          in gameplay/menu when equipped. */
       var GACHA_COST = 20;
       var RARITY = {
@@ -4329,6 +4547,10 @@
         { id: 'trail-sakura', kind: 'trail', name: 'Jejak Sakura', rarity: 'langka', color: '#ffb7d5' },
         { id: 'trail-koin', kind: 'trail', name: 'Jejak Koin', rarity: 'umum', color: '#f5c86b' },
         { id: 'trail-hati', kind: 'trail', name: 'Jejak Hati', rarity: 'umum', color: '#ff8fb3' },
+        { id: 'daun', kind: 'trail', name: 'Jejak Daun', rarity: 'umum', color: '#8bc34a' },
+        { id: 'api', kind: 'trail', name: 'Jejak Api', rarity: 'langka', color: '#ff8c42' },
+        { id: 'bintang', kind: 'trail', name: 'Jejak Bintang', rarity: 'langka', color: '#ffd166' },
+        { id: 'biner', kind: 'trail', name: 'Biner Emas', rarity: 'epik', color: '#f5c86b' },
         { id: 'var-ambalamuse', kind: 'variant', name: 'Ambalamuse Neon', rarity: 'langka', color: '#00e5ff', charId: 'ambalamuse' },
         { id: 'var-iwak-tempe', kind: 'variant', name: 'Iwak Pink', rarity: 'langka', color: '#ff8fb3', charId: 'iwak-tempe' },
         { id: 'var-ambacong', kind: 'variant', name: 'Ambacong Emas', rarity: 'epik', color: '#ffd166', charId: 'ambacong' },
@@ -4366,6 +4588,157 @@
       gachaState.equip = gachaState.equip || {};
       gachaState.equip.variantByChar = gachaState.equip.variantByChar || {};
       function saveGacha() { saveJSON(GACHA_KEY, gachaState); }
+
+      /* ---------- SHARD KARAKTER + VERSI EMAS ----------
+         Kathleen dapat King Fuad lagi dari reward ("gw dapat tadi,
+         si fuad"): karakter yang sudah unlock tidak boleh jadi
+         hadiah kosong. Setiap reward/gacha/season yang memberi
+         karakter yang sudah dimiliki berubah jadi +1 SHARD
+         karakter itu, ditampilkan jelas di reveal
+         (DUPLIKAT -> +1 Shard King Fuad). 5 shard = upgrade ke
+         versi EMAS: rim + glow emas, trail bintang emas, quote
+         baru, toggle EMAS/biasa di halaman KARAKTER. Murni
+         kosmetik: skor, gap, physics tidak berubah. Duplikat
+         setelah EMAS tetap bernilai: +1 shard + 25 tempe. */
+      gachaState.charShards = gachaState.charShards || {};
+      gachaState.charGold = gachaState.charGold || {};
+      gachaState.charGoldOn = gachaState.charGoldOn || {};
+      var SHARD_NEED = 5;
+      var GOLD_QUOTES = {
+        'ambalamuse': '"prompt emas, hasil berkelas!"',
+        'iwak-tempe': '"iwak emas legenda danau!"',
+        'ambacong': '"dendam lunas, kafan emas!"',
+        'king-fuad': '"siap, gerak! pasukan emas~!"',
+        'ambalanak': '"hi hi hi... tawa emas!"',
+        'ambatron': '"sistem emas online!"',
+        'hambatuhan': '"kitab emas rongawi!"',
+        'mas-amba': '"hahaha! puncak emas!"',
+        'lord-reza': '"bang udah bang... sultan emas!"'
+      };
+      function charById(id) {
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          if (CHARACTERS[i].id === id) return CHARACTERS[i];
+        }
+        return null;
+      }
+      function shardCount(c) {
+        var id = typeof c === 'string' ? c : c.id;
+        return gachaState.charShards[id] || 0;
+      }
+      function isCharGold(c) {
+        var id = typeof c === 'string' ? c : c.id;
+        return !!gachaState.charGold[id];
+      }
+      function charGoldOn(c) {
+        var id = typeof c === 'string' ? c : c.id;
+        return isCharGold(id) && gachaState.charGoldOn[id] !== false;
+      }
+      function charQuote(c) {
+        return charGoldOn(c) && GOLD_QUOTES[c.id]
+          ? GOLD_QUOTES[c.id] : c.quote;
+      }
+      /* satu pintu semua reward karakter: belum unlock = unlock,
+         sudah unlock = +1 shard (tidak pernah no-op diam-diam).
+         opts.bankOnly: shard ditabung walau karakter masih
+         terkunci (duplikat skin varian dari gacha). */
+      function grantCharacterReward(charId, source, opts) {
+        var c = charById(charId);
+        if (!c) return null;
+        opts = opts || {};
+        if (!isUnlocked(c) && !opts.bankOnly) {
+          unlockedIds[c.id] = true;
+          try {
+            localStorage.setItem(UNLOCK_KEY,
+              JSON.stringify(Object.keys(unlockedIds)));
+          } catch (e) { /* private mode */ }
+          lifetime = Math.max(lifetime, c.unlock || 0);
+          saveLifetime();
+          refreshUnlocks();
+          return { charId: c.id, charName: c.name, source: source,
+                   dupe: false, unlockedNow: true,
+                   shards: shardCount(c), need: SHARD_NEED,
+                   goldReady: false, goldAlready: isCharGold(c),
+                   tempeBack: 0,
+                   label: 'KARAKTER BARU! ' + c.name };
+        }
+        gachaState.charShards[c.id] = shardCount(c) + 1;
+        var tempeBack = 0;
+        if (isCharGold(c)) {
+          tempeBack = 25;
+          wallet += tempeBack; saveWallet(); refreshUnlocks();
+        }
+        saveGacha();
+        var n = shardCount(c);
+        var ready = !isCharGold(c) && n >= SHARD_NEED;
+        var label = 'DUPLIKAT \u2192 +1 Shard ' + c.name +
+          ' \u25c6' + Math.min(n, SHARD_NEED) + '/' + SHARD_NEED;
+        if (isCharGold(c)) label += ' \u2605 EMAS \u00b7 +25 tempe';
+        else if (ready) label += ' \u2605 UPGRADE EMAS siap!';
+        else if (!isUnlocked(c)) {
+          label += ' tersimpan \u00b7 unlock ' + c.unlock + ' tempe';
+        }
+        return { charId: c.id, charName: c.name, source: source,
+                 dupe: true, unlockedNow: false, shards: n,
+                 need: SHARD_NEED, goldReady: ready,
+                 goldAlready: isCharGold(c), tempeBack: tempeBack,
+                 label: label };
+      }
+      function upgradeCharGold(c) {
+        if (!c || isCharGold(c) || shardCount(c) < SHARD_NEED) {
+          return false;
+        }
+        gachaState.charGold[c.id] = true;
+        gachaState.charGoldOn[c.id] = true;
+        saveGacha();
+        showToast('\u2605 ' + c.name.toUpperCase() + ' EMAS!',
+                  charQuote(c) + ' \u00b7 toggle di KARAKTER');
+        sfxBossWin();
+        burst(W / 2, playH * 0.42, 42, '#ffd166', 230, 0.9);
+        burst(W / 2, playH * 0.42, 18, '#ffffff', 160, 0.7);
+        return true;
+      }
+      function toggleCharGold(c) {
+        if (!c || !isCharGold(c)) return false;
+        gachaState.charGoldOn[c.id] = !charGoldOn(c);
+        saveGacha();
+        sfxSelect();
+        showToast(c.name + (charGoldOn(c) ? ' EMAS \u2605 ON'
+                                          : ' versi biasa'),
+                  charQuote(c));
+        return true;
+      }
+      function shardButtonTap() {
+        var c = selectedChar;
+        if (isCharGold(c)) return toggleCharGold(c);
+        if (shardCount(c) >= SHARD_NEED) return upgradeCharGold(c);
+        tone(170, 115, 0.12, 'triangle', 0.09);
+        showToast('SHARD ' + c.name.toUpperCase() + ' \u25c6' +
+                  shardCount(c) + '/' + SHARD_NEED,
+                  'dapat dari gacha varian karakter \u00b7 season ' +
+                  'LV 8/16/24 \u00b7 komunitas terakhir');
+        return false;
+      }
+      function drawShardPips(cx, cy, c) {
+        var n = Math.min(shardCount(c), SHARD_NEED);
+        for (var i = 0; i < SHARD_NEED; i++) {
+          var px = cx + (i - (SHARD_NEED - 1) / 2) * 14;
+          ctx.save();
+          ctx.translate(px, cy);
+          ctx.rotate(Math.PI / 4);
+          if (i < n || isCharGold(c)) {
+            ctx.fillStyle = '#ffd166';
+            ctx.shadowColor = 'rgba(255,209,102,0.8)';
+            ctx.shadowBlur = 6;
+            ctx.fillRect(-4.2, -4.2, 8.4, 8.4);
+          } else {
+            ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+            ctx.lineWidth = 1.3;
+            ctx.strokeRect(-4.2, -4.2, 8.4, 8.4);
+          }
+          ctx.restore();
+        }
+        ctx.shadowBlur = 0;
+      }
       function gachaItem(id) {
         for (var i = 0; i < GACHA_ITEMS.length; i++) {
           if (GACHA_ITEMS[i].id === id) return GACHA_ITEMS[i];
@@ -4463,10 +4836,22 @@
           gachaState.owned[item.id] = true;
           equipGachaItem(item, true); /* new item goes straight on */
         }
+        /* varian karakter = dapat karakter itu lagi: kalau
+           karakternya sudah unlock (atau skinnya duplikat),
+           +1 shard karakter itu, jelas di reveal. Duplikat
+           fusion tetap disimpan, tidak ada yang hilang. */
+        var charReward = null;
+        if (item.kind === 'variant') {
+          var vc = charById(item.charId);
+          if (vc && (dupe || isUnlocked(vc))) {
+            charReward = grantCharacterReward(vc.id, 'gacha',
+                                              { bankOnly: true });
+          }
+        }
         saveGacha();
         if (typeof seasonAddXP === 'function') seasonAddXP(5);
         gachaLast = { item: item, dupe: dupe, tempeBack: tempeBack,
-                      rarity: rarity };
+                      rarity: rarity, charReward: charReward };
         gachaAnim = { start: uiTime, dur: 1.15, result: gachaLast };
         tone(740, 1180, 0.14, 'triangle', 0.10);
         tone(990, 1480, 0.14, 'triangle', 0.09, 0.16);
@@ -4485,6 +4870,11 @@
           if (res.rarity === 'legendaris' || res.rarity === 'epik') {
             sfxBossWin();
           } else sfxCollect();
+          if (res.charReward && res.charReward.goldReady) {
+            showToast('SHARD PENUH \u25c65/5!',
+                      'upgrade ' + res.charReward.charName +
+                      ' jadi EMAS \u2605 di halaman KARAKTER');
+          }
         }
       }
       function gachaLayout() {
@@ -4548,8 +4938,22 @@
         } else if (item.kind === 'variant') {
           var ch = null;
           CHARACTERS.forEach(function (c) { if (c.id === item.charId) ch = c; });
-          ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+          var vPres = isGold(item.id);
+          ctx.strokeStyle = col; ctx.lineWidth = vPres ? 3.2 : 2.4;
           ctx.beginPath(); ctx.arc(0, 0, s * 0.78, 0, Math.PI * 2); ctx.stroke();
+          if (vPres) {
+            ctx.strokeStyle = prestigeDef(item.id)
+              ? prestigeDef(item.id).color : col;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 5]);
+            ctx.lineDashOffset = -uiTime * 24;
+            ctx.beginPath();
+            ctx.arc(0, 0, s * 0.94, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            drawSparkle(s * 0.72, -s * 0.72, s * 0.22, col, 0.95);
+            drawSparkle(-s * 0.78, s * 0.55, s * 0.17, '#ffffff', 0.9);
+          }
           if (ch && ch.ready) {
             var ih = s * 1.35, iw = ih * ch.aspect;
             if (iw > s * 1.3) { iw = s * 1.3; ih = iw / ch.aspect; }
@@ -4562,37 +4966,99 @@
                              { gold: isGold(item.id),
                                charId: selectedChar.id });
         } else if (item.kind === 'aura') {
-          for (var a = 0; a < 3; a++) {
-            ctx.globalAlpha = 0.85 - a * 0.24;
-            ctx.strokeStyle = col; ctx.lineWidth = 2.6 - a * 0.5;
+          var aPres = isGold(item.id);
+          var aCol = aPres && prestigeDef(item.id)
+            ? prestigeDef(item.id).color : col;
+          for (var a = 0; a < (aPres ? 4 : 3); a++) {
+            ctx.globalAlpha = 0.85 - a * 0.18;
+            ctx.strokeStyle = a % 2 ? col : aCol;
+            ctx.lineWidth = (aPres ? 3.2 : 2.6) - a * 0.5;
+            if (aPres && a === 3) ctx.setLineDash([7, 6]);
             ctx.beginPath();
-            ctx.arc(0, 0, s * (0.42 + a * 0.24) +
+            ctx.arc(0, 0, s * (0.40 + a * 0.22) +
                     Math.sin(uiTime * 4 + a) * 1.5, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.setLineDash([]);
           }
           ctx.globalAlpha = 1;
-          ctx.fillStyle = col;
-          ctx.beginPath(); ctx.arc(0, 0, s * 0.20, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = aCol;
+          ctx.beginPath(); ctx.arc(0, 0, s * (aPres ? 0.26 : 0.20), 0, Math.PI * 2); ctx.fill();
+          if (aPres) {
+            for (var ao2 = 0; ao2 < 4; ao2++) {
+              var aang = uiTime * 2.4 + ao2 * Math.PI / 2;
+              drawSparkle(Math.cos(aang) * s * 0.92,
+                          Math.sin(aang) * s * 0.92,
+                          s * 0.17, aCol, 0.95);
+            }
+          }
         } else if (item.kind === 'frame') {
-          ctx.strokeStyle = col; ctx.lineWidth = 3.4;
+          var fPres = isGold(item.id);
+          var fCol = fPres && prestigeDef(item.id)
+            ? prestigeDef(item.id).color : col;
+          ctx.strokeStyle = fCol; ctx.lineWidth = fPres ? 4.2 : 3.4;
           rr(-s * 0.62, -s * 0.78, s * 1.24, s * 1.56, 7); ctx.stroke();
           ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2;
           rr(-s * 0.48, -s * 0.64, s * 0.96, s * 1.28, 5); ctx.stroke();
+          if (fPres) {
+            /* ornamen sudut prestige sesuai tema frame */
+            [[-0.62, -0.78], [0.62, -0.78], [-0.62, 0.78],
+             [0.62, 0.78]].forEach(function (cn) {
+              if (item.id === 'frame-sakura') {
+                ctx.fillStyle = '#ffb7d5';
+                for (var fp2 = 0; fp2 < 5; fp2++) {
+                  ctx.save();
+                  ctx.translate(cn[0] * s, cn[1] * s);
+                  ctx.rotate(fp2 * Math.PI * 2 / 5);
+                  ctx.beginPath();
+                  ctx.ellipse(0, -s * 0.11, s * 0.06, s * 0.10,
+                              0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                }
+              } else {
+                drawSparkle(cn[0] * s, cn[1] * s, s * 0.20, fCol, 0.98);
+              }
+            });
+          }
         } else if (item.kind === 'title') {
           ctx.font = '700 ' + s * 0.52 + 'px Fredoka, system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = col;
+          var tPres = isGold(item.id);
+          ctx.fillStyle = tPres && prestigeDef(item.id)
+            ? prestigeDef(item.id).color : col;
           ctx.fillText('♛', 0, -s * 0.18);
+          if (tPres) {
+            drawSparkle(-s * 0.55, -s * 0.42, s * 0.20, '#ffffff', 0.95);
+            drawSparkle(s * 0.55, -s * 0.42, s * 0.20,
+                        prestigeDef(item.id).color, 0.95);
+          }
           ctx.font = '700 ' + s * 0.30 + 'px "IBM Plex Mono", monospace';
-          ctx.fillText('GELAR', 0, s * 0.42);
+          ctx.fillText(tPres ? 'PRESTIGE' : 'GELAR', 0, s * 0.42);
         } else if (item.kind === 'pet') {
           drawPetShape(item.id, 0, 0, s * 1.15,
                        { gold: isGold(item.id) });
         } else { /* nyaris */
-          ctx.font = '700 ' + s * 1.05 + 'px Fredoka, system-ui, sans-serif';
+          var nPres = isGold(item.id);
+          if (nPres && item.id === 'nyaris-bintang') {
+            ctx.strokeStyle = 'rgba(255,243,196,0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, s * (0.72 + 0.14 * Math.sin(uiTime * 5)),
+                    0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.font = '700 ' + s * (nPres ? 1.3 : 1.05) +
+                     'px Fredoka, system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = col;
+          ctx.fillStyle = nPres && prestigeDef(item.id)
+            ? prestigeDef(item.id).color : col;
           ctx.fillText(item.id === 'nyaris-petir' ? '⚡' : '★', 0, 0);
+          if (nPres && item.id === 'nyaris-petir') {
+            ctx.font = '700 ' + s * 0.8 +
+                       'px Fredoka, system-ui, sans-serif';
+            ctx.fillStyle = '#e0f7ff';
+            ctx.fillText('⚡', s * 0.55, s * 0.30);
+          }
         }
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -4640,6 +5106,27 @@
         } else if (gachaLast) {
           drawGachaIcon(gachaLast.item, m.x, m.y - m.r * 0.28, m.r * 0.46,
                         m.r * 2 - 36);
+          if (gachaLast.charReward) {
+            /* badge shard emas di kubah: duplikat karakter
+               berubah jadi shard, kelihatan sebelum baca teks */
+            var bdx = m.x + m.r * 0.52, bdy = m.y - m.r * 0.66;
+            ctx.fillStyle = '#ffd166';
+            ctx.shadowColor = 'rgba(255,209,102,0.9)';
+            ctx.shadowBlur = 14;
+            ctx.beginPath(); ctx.arc(bdx, bdy, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(bdx, bdy, 15, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.save();
+            ctx.translate(bdx, bdy); ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = '#7a5200';
+            ctx.fillRect(-4.6, -4.6, 9.2, 9.2);
+            ctx.restore();
+            drawSparkle(bdx - 20, bdy - 12, 7, '#ffd166', 0.95);
+            drawSparkle(bdx + 18, bdy + 14, 5.5, '#ffe9b8', 0.9);
+          }
         } else {
           drawCollectibleIcon(ctx, m.x, m.y - m.r * 0.28, m.r * 0.34, 0.7, true);
         }
@@ -4661,19 +5148,52 @@
                        m.x, m.y + m.r * 0.66);
           ctx.font = '700 16.5px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = '#ffffff';
-          var nm = gachaLast.item.name;
+          var nm = itemDisplayName(gachaLast.item) +
+                       (isGold(gachaLast.item.id) ? ' ★' : '');
           var ns = 16.5;
           while (ns > 11 && ctx.measureText(nm).width > m.r * 2 - 24) {
             ns -= 0.5;
             ctx.font = '700 ' + ns + 'px Fredoka, system-ui, sans-serif';
           }
-          ctx.fillText(nm, m.x, m.y + m.r * 0.86);
-          if (gachaLast.dupe) {
+          ctx.fillText(nm, m.x, m.y + m.r * 0.80);
+          var lineY = m.y + m.r * 0.80 + Math.max(17, m.r * 0.15);
+          if (gachaLast.charReward) {
+            /* REVEAL SHARD: jelas, gede, tidak bisa kelewat */
+            var shardLine = gachaLast.charReward.label;
+            var sls = 13;
+            ctx.font = '700 ' + sls + 'px "IBM Plex Mono", monospace';
+            while (sls > 7.5 &&
+                   ctx.measureText(shardLine).width > m.r * 2 - 14) {
+              sls -= 0.5;
+              ctx.font = '700 ' + sls + 'px "IBM Plex Mono", monospace';
+            }
+            ctx.fillStyle = '#ffd166';
+            ctx.fillText(shardLine, m.x, lineY);
+            lineY += Math.max(12, m.r * 0.11);
+            if (gachaLast.dupe) {
+              ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+              ctx.fillStyle = 'rgba(219,230,255,0.88)';
+              ctx.fillText('duplikat fusion x' +
+                           dupeCount(gachaLast.item.id) +
+                           ' juga tersimpan di Koleksi',
+                           m.x, lineY);
+            }
+          } else if (gachaLast.dupe) {
             ctx.font = '700 12.5px "IBM Plex Mono", monospace';
             ctx.fillStyle = '#ffd166';
             ctx.fillText('duplikat x' + dupeCount(gachaLast.item.id) +
                          ' tersimpan · FUSION di Koleksi',
                          m.x, m.y + m.r * 1.04);
+          } else if (gachaLast.item.kind === 'variant') {
+            /* skin karakter yang belum unlock: bukan karakternya,
+               jangan sampai dikira dapat karakter */
+            var vch = charById(gachaLast.item.charId);
+            if (vch && !isUnlocked(vch)) {
+              ctx.font = '600 11px "IBM Plex Mono", monospace';
+              ctx.fillStyle = 'rgba(219,230,255,0.9)';
+              ctx.fillText('skin ' + vch.name + ' · karakter unlock ' +
+                           vch.unlock + ' tempe', m.x, lineY);
+            }
           }
         } else {
           ctx.font = '600 13px "IBM Plex Mono", monospace';
@@ -4732,9 +5252,9 @@
         var back = pageBackButton(landscape);
         var top = titleY + (landscape ? 48 : 60);
         var bot = back.y - 10;
-        var cols = landscape ? 8 : 4;
+        var cols = landscape ? 10 : 4;
         var rows = Math.ceil(GACHA_ITEMS.length / cols);
-        var pw = Math.min(landscape ? 780 : 440, W - 24);
+        var pw = Math.min(landscape ? 900 : 440, W - 24);
         var cw = (pw - (cols - 1) * 7) / cols;
         var ch = clamp((bot - top - (rows - 1) * 7) / rows,
                        landscape ? 28 : 40, 86);
@@ -4766,8 +5286,10 @@
           ctx.fillStyle = equipped ? 'rgba(58,44,10,0.92)'
                         : owned ? 'rgba(8,18,36,0.82)' : 'rgba(6,12,26,0.66)';
           rr(card.x, card.y, card.w, card.h, 11); ctx.fill();
-          ctx.strokeStyle = equipped || (owned && isGold(item.id))
-                          ? '#ffd166'
+          ctx.strokeStyle = owned && isGold(item.id)
+                          ? (prestigeDef(item.id)
+                             ? prestigeDef(item.id).color : '#ffd166')
+                          : equipped ? '#ffd166'
                           : owned ? rdef.color : 'rgba(120,140,180,0.28)';
           ctx.lineWidth = equipped ? 2.4 : owned ? 1.6 : 1.1;
           if (!owned) ctx.setLineDash([5, 4]);
@@ -4781,7 +5303,7 @@
                           clamp(card.h * 0.26, 12, 20));
           }
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          var nameTxt = owned ? item.name : '???';
+          var nameTxt = owned ? itemDisplayName(item) : '???';
           var nameSize = clamp(card.w * 0.115, 8.5, 11);
           ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
           while (nameSize > 7.5 &&
@@ -4791,12 +5313,12 @@
                        'px Fredoka, system-ui, sans-serif';
           }
           ctx.fillStyle = owned ? '#ffffff' : 'rgba(170,190,225,0.62)';
-          ctx.fillText(nameTxt, card.centerX, card.y + card.h * 0.68);
+          ctx.fillText(nameTxt, card.centerX, card.y + card.h * 0.64);
           ctx.font = '700 8px "IBM Plex Mono", monospace';
           ctx.fillStyle = equipped ? '#ffd166' : rdef.color;
           ctx.globalAlpha = owned ? 1 : 0.65;
           var footTxt = equipped ? 'DIPAKAI ✓' : rdef.label;
-          if (owned && isGold(item.id)) footTxt = '★ EMAS' +
+          if (owned && isGold(item.id)) footTxt = '★ PRESTIGE' +
             (equipped ? ' ✓' : '');
           else if (owned && dupeCount(item.id) > 0) {
             footTxt += ' · DUPE x' + dupeCount(item.id);
@@ -4810,7 +5332,7 @@
             footSize -= 0.5;
             ctx.font = '700 ' + footSize + 'px "IBM Plex Mono", monospace';
           }
-          ctx.fillText(footTxt, card.centerX, card.y + card.h - 8);
+          ctx.fillText(footTxt, card.centerX, card.y + card.h - 7);
           ctx.globalAlpha = 1;
         }
         drawMenuButton(page.back, '← KEMBALI', false);
@@ -4845,7 +5367,33 @@
              beruap panas, motif khas karakter di atasnya */
           drawSteamWisps(0, -w * 0.30, w, st.steam);
           drawTempeSlab(ctx, 0, 0, w * 1.06,
-                        { seed: 13, gold: gold, pale: st.pale && !gold });
+                        { seed: 13, gold: false,
+                          pale: st.pale && !gold });
+          if (gold) {
+            /* TEMPE BAKAR SULTAN: garis panggangan gosong +
+               sambal merah + cabai, tempenya tetap tempe */
+            ctx.strokeStyle = 'rgba(70,38,10,0.85)';
+            ctx.lineWidth = Math.max(2, w * 0.055);
+            ctx.lineCap = 'round';
+            for (var gi = -1; gi <= 1; gi++) {
+              ctx.beginPath();
+              ctx.moveTo(gi * w * 0.30 - w * 0.10, -w * 0.24);
+              ctx.lineTo(gi * w * 0.30 + w * 0.10, w * 0.24);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.ellipse(w * 0.30, -w * 0.20, w * 0.15, w * 0.09,
+                        -0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#991b1b';
+            ctx.lineWidth = Math.max(1.6, w * 0.04);
+            ctx.beginPath();
+            ctx.moveTo(w * 0.40, -w * 0.27);
+            ctx.quadraticCurveTo(w * 0.52, -w * 0.34,
+                                 w * 0.56, -w * 0.24);
+            ctx.stroke();
+          }
           if (st.pin) { /* Fuad: chevron pangkat pink di topi tempe */
             ctx.strokeStyle = '#e84393';
             ctx.lineWidth = Math.max(2, w * 0.06);
@@ -4891,7 +5439,7 @@
           if (gold) {
             drawSparkle(w * 0.48, -w * 0.30,
                         w * 0.13 + Math.sin(uiTime * 7) * w * 0.03,
-                        '#ffd166', 0.95);
+                        '#ffb347', 0.95);
           }
         } else if (id === 'acc-mahkota') {
           var crownTop = gold ? '#ffe08a' : st.crown;
@@ -4917,12 +5465,14 @@
             ctx.lineTo(3 * u, -2.6 * u); ctx.lineTo(3 * u, -0.2 * u);
             ctx.lineTo(4 * u, -0.2 * u); ctx.lineTo(4 * u, 2.2 * u);
           } else {
+            var spikeSide = gold ? -w * 0.36 : -w * 0.22;
+            var spikeMid = gold ? -w * 0.62 : -w * 0.42;
             ctx.moveTo(-w * 0.5, w * 0.28);
-            ctx.lineTo(-w * 0.5, -w * 0.22);
+            ctx.lineTo(-w * 0.5, spikeSide);
             ctx.lineTo(-w * 0.25, w * 0.02);
-            ctx.lineTo(0, -w * 0.42);
+            ctx.lineTo(0, spikeMid);
             ctx.lineTo(w * 0.25, w * 0.02);
-            ctx.lineTo(w * 0.5, -w * 0.22);
+            ctx.lineTo(w * 0.5, spikeSide);
             ctx.lineTo(w * 0.5, w * 0.28);
           }
           ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -4937,9 +5487,16 @@
                       0, Math.PI * 2);
           ctx.fill();
           /* permata khas karakter */
-          var gems = [[0, 0.02, 0.10, st.gem],
-                      [-0.30, 0.06, 0.075, gold ? '#ff5e8a' : '#67e8f9'],
-                      [0.30, 0.06, 0.075, gold ? '#67e8f9' : '#ff8fb3']];
+          var gemSc = gold ? 1.45 : 1;
+          var gems = [[0, 0.02, 0.10 * gemSc, st.gem],
+                      [-0.30, 0.06, 0.075 * gemSc, gold ? '#ff5e8a' : '#67e8f9'],
+                      [0.30, 0.06, 0.075 * gemSc, gold ? '#67e8f9' : '#ff8fb3']];
+          if (gold) {
+            /* permata puncak Mahkota Agung */
+            gems.push([0, -0.50, 0.085, '#ff5e8a']);
+            gems.push([-0.5, -0.42, 0.06, '#67e8f9']);
+            gems.push([0.5, -0.42, 0.06, '#67e8f9']);
+          }
           gems.forEach(function (gm) {
             var gg = ctx.createRadialGradient(
               gm[0] * w - w * 0.03, gm[1] * w - w * 0.03, 1,
@@ -5031,14 +5588,31 @@
             drawSparkle(w * 0.52, -w * 0.20, w * 0.09, '#e84393', 0.95);
           }
           if (gold) {
+            /* KACAMATA SULTAN: berlian di sudut frame + rantai
+               manik menjuntai di kedua sisi */
             drawSparkle(-w * 0.52, -w * 0.24,
-                        w * 0.10 + Math.sin(uiTime * 6) * w * 0.025,
-                        '#ffd166', 0.95);
+                        w * 0.12 + Math.sin(uiTime * 6) * w * 0.03,
+                        '#ffffff', 0.98);
+            drawSparkle(w * 0.52, -w * 0.24,
+                        w * 0.10 + Math.cos(uiTime * 6) * w * 0.03,
+                        '#a5f3fc', 0.95);
+            ctx.fillStyle = '#ffe08a';
+            [-1, 1].forEach(function (side) {
+              for (var bi = 0; bi < 4; bi++) {
+                ctx.beginPath();
+                ctx.arc(side * (w * 0.54 + bi * w * 0.035),
+                        -w * 0.10 + bi * w * 0.11,
+                        w * 0.028, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            });
           }
         } else { /* pita sakura — warna/motif per karakter */
-          var rib = gold ? '#ffd166' : st.ribbon;
-          var ribDark = gold ? '#d99a16' : st.ribbonDark;
-          var ribTail = gold ? '#f5c04e' : st.ribbonTail;
+          /* PITA MEKAR SAKURA: pitanya tetap warna karakter,
+             loop lebih mekar + bunga sakura di simpul */
+          var rib = st.ribbon;
+          var ribDark = st.ribbonDark;
+          var ribTail = st.ribbonTail;
           /* flutter HALUS saja: simpul pita nempel rigid, cuma
              loop + ekor yang bergoyang kecil (rotasi, bukan
              posisi) — tidak ada bounce mengikuti flap */
@@ -5082,7 +5656,8 @@
               ctx.lineTo(-2.2 * u2, 1.1 * u2);
               ctx.closePath();
             } else {
-              ctx.ellipse(0, 0, w * 0.31, w * 0.175, 0, 0, Math.PI * 2);
+              ctx.ellipse(0, 0, w * (gold ? 0.37 : 0.31),
+                          w * (gold ? 0.21 : 0.175), 0, 0, Math.PI * 2);
             }
             ctx.fill(); ctx.stroke();
             /* lipatan kain */
@@ -5125,10 +5700,33 @@
             ctx.fill();
           }
           if (gold) {
-            drawSparkle(w * 0.44, -w * 0.26,
-                        w * 0.11 + Math.sin(uiTime * 7) * w * 0.03,
-                        '#ffd166', 0.95);
-            drawSparkle(-w * 0.46, w * 0.18, w * 0.08, '#ffe9b8', 0.85);
+            /* bunga sakura mekar di simpul + kelopak beterbangan */
+            for (var fp = 0; fp < 5; fp++) {
+              ctx.save();
+              ctx.rotate(fp * Math.PI * 2 / 5 + uiTime * 0.4);
+              ctx.fillStyle = '#ffb7d5';
+              ctx.beginPath();
+              ctx.ellipse(0, -w * 0.13, w * 0.075, w * 0.12,
+                          0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.arc(0, 0, w * 0.055, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,183,213,0.9)';
+            [[0.52, -0.30, 0.7], [-0.54, 0.05, -0.5],
+             [0.40, 0.42, 1.1]].forEach(function (pt, pi) {
+              ctx.save();
+              ctx.translate(pt[0] * w,
+                            pt[1] * w + Math.sin(uiTime * 3 + pi * 2) * w * 0.04);
+              ctx.rotate(pt[2] + Math.sin(uiTime * 2.4 + pi) * 0.3);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, w * 0.055, w * 0.09, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            });
           }
         }
         ctx.restore();
@@ -5271,9 +5869,29 @@
           /* pet tempe = balok tempe goreng kecil berwajah, beruap */
           ctx.rotate(Math.sin(uiTime * 5) * 0.10);
           drawSteamWisps(0, -s * 0.42, s * 0.9, 'rgba(255,244,220,0.8)');
-          drawTempeSlab(ctx, 0, 0, s * 1.02, { seed: 31, gold: gold });
+          if (gold) {
+            /* TEMPE TERBANG: sayap putih mengepak di punggung */
+            var wingFlap = Math.sin(uiTime * 16) * 0.45;
+            [-1, 1].forEach(function (side) {
+              ctx.save();
+              ctx.translate(side * s * 0.42, -s * 0.18);
+              ctx.rotate(side * (-0.55 - wingFlap));
+              ctx.fillStyle = 'rgba(255,255,255,0.95)';
+              ctx.beginPath();
+              ctx.ellipse(side * s * 0.30, 0, s * 0.34, s * 0.13,
+                          0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(219,230,255,0.9)';
+              ctx.beginPath();
+              ctx.ellipse(side * s * 0.22, s * 0.10, s * 0.24,
+                          s * 0.09, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            });
+          }
+          drawTempeSlab(ctx, 0, 0, s * 1.02, { seed: 31, gold: false });
           /* kaki kecil melangkah */
-          ctx.fillStyle = gold ? '#a8741a' : '#6e4514';
+          ctx.fillStyle = '#6e4514';
           var step = Math.sin(uiTime * 11) * s * 0.07;
           ctx.beginPath();
           ctx.ellipse(-s * 0.20, s * 0.40 + Math.max(0, step),
@@ -5284,7 +5902,7 @@
                       s * 0.13, s * 0.07, 0, 0, Math.PI * 2);
           ctx.fill();
           /* tangan melambai */
-          ctx.strokeStyle = gold ? '#a8741a' : '#8a5a24';
+          ctx.strokeStyle = '#8a5a24';
           ctx.lineWidth = Math.max(2, s * 0.09);
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -5322,7 +5940,7 @@
           ctx.arc(0, s * 0.05, s * 0.14, 0.15 * Math.PI, 0.85 * Math.PI);
           ctx.stroke();
           if (gold) {
-            drawSparkle(s * 0.52, -s * 0.38, s * 0.16, '#ffd166', 0.95);
+            drawSparkle(s * 0.52, -s * 0.38, s * 0.16, '#ffb347', 0.95);
           }
         } else if (id === 'pet-kunang') {
           var pulse = 0.75 + 0.25 * Math.sin(uiTime * 4.6);
@@ -5345,8 +5963,8 @@
             ctx.restore();
           });
           var bodyG = ctx.createLinearGradient(0, -s * 0.25, 0, s * 0.25);
-          bodyG.addColorStop(0, gold ? '#8a6a1e' : '#55682e');
-          bodyG.addColorStop(1, gold ? '#5c450c' : '#2e3d16');
+          bodyG.addColorStop(0, '#55682e');
+          bodyG.addColorStop(1, '#2e3d16');
           ctx.fillStyle = bodyG;
           ctx.beginPath();
           ctx.ellipse(0, 0, s * 0.30, s * 0.23, 0, 0, Math.PI * 2);
@@ -5361,7 +5979,7 @@
           /* mata + antena */
           ctx.fillStyle = '#1c2610';
           ctx.beginPath(); ctx.arc(s * 0.20, -s * 0.10, s * 0.05, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = gold ? '#8a6a1e' : '#3a4a1e';
+          ctx.strokeStyle = '#3a4a1e';
           ctx.lineWidth = Math.max(1.4, s * 0.04);
           ctx.lineCap = 'round';
           [-1, 1].forEach(function (side) {
@@ -5372,10 +5990,32 @@
                                  -s * 0.46 + Math.sin(uiTime * 6 + side) * s * 0.03);
             ctx.stroke();
           });
-          if (gold) drawSparkle(-s * 0.45, -s * 0.35, s * 0.14, '#ffd166', 0.9);
+          if (gold) {
+            /* RATU KUNANG: mahkota mungil + kunang pengiring */
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.moveTo(s * 0.02, -s * 0.30);
+            ctx.lineTo(s * 0.02, -s * 0.46);
+            ctx.lineTo(s * 0.13, -s * 0.36);
+            ctx.lineTo(s * 0.22, -s * 0.50);
+            ctx.lineTo(s * 0.31, -s * 0.36);
+            ctx.lineTo(s * 0.40, -s * 0.44);
+            ctx.lineTo(s * 0.40, -s * 0.28);
+            ctx.closePath(); ctx.fill();
+            for (var ko = 0; ko < 3; ko++) {
+              var kang = uiTime * 2.6 + ko * (Math.PI * 2 / 3);
+              ctx.fillStyle = 'rgba(216,247,154,0.95)';
+              ctx.beginPath();
+              ctx.arc(Math.cos(kang) * s * 0.72,
+                      Math.sin(kang) * s * 0.55,
+                      s * 0.07, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            drawSparkle(-s * 0.45, -s * 0.35, s * 0.14, '#d8f79a', 0.9);
+          }
         } else { /* pet kucing */
-          var fur = gold ? '#f5c04e' : '#ffb347';
-          var furDark = gold ? '#c98a1e' : '#e08a2e';
+          var fur = '#ffb347';
+          var furDark = '#e08a2e';
           /* ekor bergelombang */
           ctx.strokeStyle = fur;
           ctx.lineWidth = s * 0.15;
@@ -5413,7 +6053,7 @@
           });
           var headG = ctx.createRadialGradient(-s * 0.14, -s * 0.16, 2,
                                                0, 0, s * 0.46);
-          headG.addColorStop(0, gold ? '#ffe08a' : '#ffc98a');
+          headG.addColorStop(0, '#ffc98a');
           headG.addColorStop(1, fur);
           ctx.fillStyle = headG;
           ctx.beginPath(); ctx.arc(0, 0, s * 0.42, 0, Math.PI * 2); ctx.fill();
@@ -5454,7 +6094,33 @@
               ctx.stroke();
             }
           });
-          if (gold) drawSparkle(s * 0.45, -s * 0.40, s * 0.15, '#ffd166', 0.95);
+          if (gold) {
+            /* KUCING RONGAWI: kalung merah + lonceng emas +
+               jambul telinga */
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = s * 0.09;
+            ctx.beginPath();
+            ctx.arc(0, s * 0.10, s * 0.38, 0.25 * Math.PI,
+                    0.75 * Math.PI);
+            ctx.stroke();
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.arc(0, s * 0.50, s * 0.11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#b57e3e'; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-s * 0.08, s * 0.54); ctx.lineTo(s * 0.08, s * 0.54);
+            ctx.stroke();
+            ctx.strokeStyle = furDark;
+            ctx.lineWidth = Math.max(1.6, s * 0.045);
+            [-1, 1].forEach(function (side) {
+              ctx.beginPath();
+              ctx.moveTo(side * s * 0.30, -s * 0.52);
+              ctx.lineTo(side * s * 0.38, -s * 0.68);
+              ctx.stroke();
+            });
+            drawSparkle(s * 0.45, -s * 0.40, s * 0.15, '#ffb347', 0.95);
+          }
         }
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -5726,14 +6392,81 @@
         accPhys.init = true;
       }
 
-      /* ---------- FUSION DUPLIKAT ---------- */
+      /* ---------- FUSION DUPLIKAT -> PRESTIGE ----------
+         Kathleen: "fusion kasih prestige/tampilan lain, jangan
+         cuma emas, masa salju difusion jadi warna emas." Hasil
+         fusion = bentuk EVOLUSI UNIK sesuai tema item + label
+         PRESTIGE, bukan recolor emas generik. Preview koleksi,
+         gacha, trail shop, dan gameplay semua berubah sesuai
+         evolusinya. (Shard karakter EMAS tetap emas, itu
+         karakter.) Flag simpan tetap gachaState.gold biar save
+         lama tidak rusak; tampilannya yang berevolusi. */
       gachaState.dupes = gachaState.dupes || {};
       gachaState.gold = gachaState.gold || {};
       gachaState.fusionPity = gachaState.fusionPity || {};
+      var PRESTIGE = {
+        'trail-salju': { name: 'Aurora Es', color: '#5eead4' },
+        'trail-petir': { name: 'Badai Rongawi', color: '#fde047' },
+        'trail-sakura': { name: 'Mekar Penuh', color: '#ff8fb3' },
+        'trail-koin': { name: 'Jackpot', color: '#f5c86b' },
+        'trail-hati': { name: 'Hati Membara', color: '#ff6b35' },
+        'trail-pelangi': { name: 'Pelangi Ganda', color: '#c792ea' },
+        'api': { name: 'Api Biru', color: '#38bdf8' },
+        'bintang': { name: 'Supernova', color: '#fff3c4' },
+        'daun': { name: 'Hutan Hidup', color: '#4ade80' },
+        'biner': { name: 'Biner Kuantum', color: '#67e8f9' },
+        'acc-topi-tempe': { name: 'Tempe Bakar Sultan', color: '#ffb347' },
+        'acc-mahkota': { name: 'Mahkota Agung', color: '#ffd166' },
+        'acc-kacamata-emas': { name: 'Kacamata Sultan', color: '#ffe08a' },
+        'acc-pita': { name: 'Pita Mekar Sakura', color: '#ff8fb3' },
+        'aura-emas': { name: 'Aura Matahari', color: '#ffb347' },
+        'aura-ungu': { name: 'Aura Nebula', color: '#c792ea' },
+        'aura-api': { name: 'Aura Phoenix', color: '#ff6b35' },
+        'aura-es': { name: 'Aura Aurora', color: '#5eead4' },
+        'frame-emas': { name: 'Frame Sultan', color: '#ffd166' },
+        'frame-neon': { name: 'Frame Cyber', color: '#00e5ff' },
+        'frame-sakura': { name: 'Frame Mekar Penuh', color: '#ffb7d5' },
+        'title-juragan': { name: 'Juragan Legendaris',
+                           title: 'JURAGAN LEGENDARIS', color: '#f5c86b' },
+        'title-sultan': { name: 'Sultan Agung',
+                          title: 'SULTAN AGUNG', color: '#ffd166' },
+        'title-mesin': { name: 'Dewa Mesin',
+                         title: 'DEWA MESIN', color: '#ff8fb3' },
+        'pet-tempe': { name: 'Tempe Terbang', color: '#ffb347' },
+        'pet-kunang': { name: 'Ratu Kunang', color: '#d8f79a' },
+        'pet-kucing': { name: 'Kucing Rongawi', color: '#ffb347' },
+        'nyaris-petir': { name: 'NYARIS Badai', color: '#fde047' },
+        'nyaris-bintang': { name: 'NYARIS Supernova', color: '#fff3c4' },
+        'var-ambalamuse': { name: 'Ambalamuse Cyber', color: '#00e5ff' },
+        'var-iwak-tempe': { name: 'Iwak Sakura', color: '#ff8fb3' },
+        'var-ambacong': { name: 'Pocong Agung', color: '#ffd166' },
+        'var-king-fuad': { name: 'Jenderal Fuad Ungu', color: '#c792ea' },
+        'var-ambalanak': { name: 'Ratu Kuntilanak', color: '#ff5e4d' },
+        'var-ambatron': { name: 'Ambatron Overclock', color: '#3ddc84' },
+        'var-hambatuhan': { name: 'HambaTuhan Langit', color: '#8ab4ff' },
+        'var-mas-amba': { name: 'Mas Amba Senja', color: '#ff9f43' },
+        'var-lord-reza': { name: 'Lord Reza RGB Max', color: '#c084fc' }
+      };
+      function prestigeDef(id) {
+        return (typeof PRESTIGE !== 'undefined' && PRESTIGE[id]) || null;
+      }
+      function prestigeName(item) {
+        var d = item && prestigeDef(item.id);
+        return d ? d.name : (item ? item.name : '');
+      }
+      function itemDisplayName(item) {
+        return item && isGold(item.id) ? prestigeName(item)
+                                       : (item ? item.name : '');
+      }
+      function itemTitleText(item) {
+        var d = item && prestigeDef(item.id);
+        return item && isGold(item.id) && d && d.title
+          ? d.title : (item ? item.title : '');
+      }
       var FUSION_RATES = { umum: 0.70, langka: 0.50, epik: 0.35,
                            legendaris: 0.20 };
       function dupeCount(id) { return gachaState.dupes[id] || 0; }
-      function isGold(id) { return !!gachaState.gold[id]; }
+      function isGold(id) { return !!(gachaState.gold && gachaState.gold[id]); }
       function fusionOdds(item) {
         var base = FUSION_RATES[item.rarity];
         var pity = (gachaState.fusionPity[item.id] || 0) * 0.10;
@@ -5750,7 +6483,7 @@
         var item = gachaItem(fusionItemId);
         if (!item || fusionAnim) return null;
         if (isGold(item.id)) {
-          fusionMsg = 'sudah versi EMAS ★';
+          fusionMsg = 'sudah PRESTIGE ★ ' + prestigeName(item);
           tone(170, 115, 0.10, 'triangle', 0.08);
           return null;
         }
@@ -5767,7 +6500,8 @@
           gachaState.dupes[item.id] -= 3;
           gachaState.gold[item.id] = true;
           gachaState.fusionPity[item.id] = 0;
-          fusionMsg = 'BERHASIL! ' + item.name + ' jadi versi EMAS ★';
+          fusionMsg = 'BERHASIL! ' + item.name + ' berevolusi jadi ' +
+            prestigeName(item) + ' ★ PRESTIGE';
         } else {
           gachaState.dupes[item.id] -= 1; /* gagal: hilang 1 duplikat */
           gachaState.fusionPity[item.id] =
@@ -5846,8 +6580,8 @@
         var page = fusionLayout();
         var odds = fusionOdds(item);
         var dupes = dupeCount(item.id);
-        drawPageShell('⚗ FUSION DUPLIKAT',
-          '3 duplikat → versi EMAS ★ · gagal hilang 1 + pity naik',
+        drawPageShell('⚗ FUSION PRESTIGE',
+          '3 duplikat → evolusi PRESTIGE unik · gagal hilang 1 + pity',
           page.titleY, page.titleSize);
         var cx = page.landscape ? W * 0.30 : W / 2;
         var cy = page.landscape ? playH * 0.44 : playH * 0.30;
@@ -5856,7 +6590,8 @@
           var ft = (uiTime - fusionAnim.start) / fusionAnim.dur;
           if (ft >= 1) {
             if (fusionAnim.success) {
-              burst(cx, cy, 42, '#ffd166', 230, 0.9);
+              burst(cx, cy, 42, prestigeDef(item.id)
+                    ? prestigeDef(item.id).color : '#ffd166', 230, 0.9);
               burst(cx, cy, 18, '#ffffff', 160, 0.7);
               sfxBossWin();
             } else {
@@ -5870,7 +6605,9 @@
         }
         /* lingkaran fusion + item */
         ctx.save();
-        ctx.strokeStyle = isGold(item.id) ? '#ffd166'
+        ctx.strokeStyle = isGold(item.id)
+                        ? (prestigeDef(item.id)
+                           ? prestigeDef(item.id).color : '#ffd166')
                         : RARITY[item.rarity].color;
         ctx.lineWidth = 2.4;
         ctx.setLineDash([10, 8]);
@@ -5883,28 +6620,41 @@
         drawGachaIcon(item, cx + shake, cy, clamp(playH * 0.075, 38, 60),
                       clamp(playH * 0.30, 150, 240));
         if (isGold(item.id)) {
+          var pcol = prestigeDef(item.id)
+            ? prestigeDef(item.id).color : '#ffd166';
           drawSparkle(cx + 44, cy - 40, 9 + Math.sin(uiTime * 6) * 2.5,
-                      '#ffd166', 0.95);
+                      pcol, 0.95);
           drawSparkle(cx - 48, cy + 30, 7 + Math.cos(uiTime * 5) * 2,
-                      '#ffe9b8', 0.9);
+                      pcol, 0.9);
         }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var nameY = cy + clamp(playH * 0.115, 58, 92) + 26;
         ctx.font = '700 19px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(item.name + (isGold(item.id) ? ' ★ EMAS' : ''), cx, nameY);
+        ctx.fillText(itemDisplayName(item) +
+                     (isGold(item.id) ? ' ★ PRESTIGE' : ''), cx, nameY);
         ctx.font = '700 12.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = RARITY[item.rarity].color;
         ctx.fillText(RARITY[item.rarity].label + ' · duplikat x' + dupes +
                      ' · tukar = ' + RARITY[item.rarity].dupe + ' tempe/dupe',
                      cx, nameY + 24);
+        if (!isGold(item.id)) {
+          ctx.font = '700 13px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = prestigeDef(item.id)
+            ? prestigeDef(item.id).color : '#ffd166';
+          ctx.fillText('PRESTIGE → ' + prestigeName(item),
+                       cx, nameY + 45);
+        }
         /* odds jujur, gede */
         var oddsY = page.landscape ? playH * 0.20 : nameY + 58;
         var oddsX = page.landscape ? W * 0.70 : W / 2;
         ctx.font = '700 ' + (page.landscape ? 30 : 27) +
                    'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = isGold(item.id) ? '#ffd166' : '#ffe9b8';
-        ctx.fillText(isGold(item.id) ? 'SUDAH EMAS ★'
+        ctx.fillStyle = isGold(item.id)
+          ? (prestigeDef(item.id) ? prestigeDef(item.id).color
+                                  : '#ffd166')
+          : '#ffe9b8';
+        ctx.fillText(isGold(item.id) ? 'SUDAH PRESTIGE ★'
                      : 'PELUANG ' + Math.round(odds.total * 100) + '%',
                      oddsX, oddsY);
         ctx.font = '600 12px "IBM Plex Mono", monospace';
@@ -5930,8 +6680,8 @@
         var canFuse = dupes >= 3 && !isGold(item.id) && !fusionAnim;
         if (!canFuse) ctx.globalAlpha = 0.55;
         drawMenuButton(page.buttons[0],
-          isGold(item.id) ? '★ SUDAH EMAS'
-            : 'FUSION 3 DUPLIKAT · ' + Math.round(odds.total * 100) + '%',
+          isGold(item.id) ? '★ SUDAH PRESTIGE'
+            : 'FUSION PRESTIGE · ' + Math.round(odds.total * 100) + '%',
           true);
         ctx.globalAlpha = dupes > 0 ? 1 : 0.55;
         drawMenuButton(page.buttons[1],
@@ -5993,8 +6743,14 @@
         var items = { 5: 'trail-salju', 10: 'acc-pita', 15: 'pet-kunang',
                       20: 'trail-sakura', 25: 'aura-es',
                       30: 'title-sultan' };
-        if (items[lv]) return { itemId: items[lv], tempe: lv === 30 ? 100 : 0 };
-        return { itemId: null,
+        /* LV 8/16/24: +1 shard karakter yang sedang dipilih,
+           biar pemain bisa milih siapa yang difarm ke EMAS */
+        var shard = (lv === 8 || lv === 16 || lv === 24);
+        if (items[lv]) {
+          return { itemId: items[lv], tempe: lv === 30 ? 100 : 0,
+                   shard: shard };
+        }
+        return { itemId: null, shard: shard,
                  tempe: 5 + Math.floor(lv / 2) * 2 + (lv % 5 === 0 ? 15 : 0) };
       }
       function seasonClaimable() {
@@ -6028,6 +6784,10 @@
         if (rw.tempe > 0) {
           wallet += rw.tempe; saveWallet(); refreshUnlocks();
           parts.push('+' + rw.tempe + ' tempe');
+        }
+        if (rw.shard) {
+          var cr = grantCharacterReward(selectedChar.id, 'season');
+          if (cr) parts.push(cr.label);
         }
         showToast('HADIAH SEASON LV ' + lv + '!', parts.join(' · '));
         sfxCollect();
@@ -6064,7 +6824,8 @@
         var info = seasonLevel();
         drawPageShell('✿ SEASON RONGAWI ' + seasonState.num,
           'gratis · level ' + info.level + '/30 · sisa ' +
-          Math.max(0, seasonDaysLeft()) + ' hari · XP dari main + misi',
+          Math.max(0, seasonDaysLeft()) +
+          ' hari · LV 8/16/24 shard karakter terpilih',
           page.titleY, page.titleSize);
         /* bar XP */
         var barW = Math.min(440, W - 48), barX = (W - barW) / 2;
@@ -6116,6 +6877,7 @@
                      'px "IBM Plex Mono", monospace';
           ctx.fillStyle = claimed ? '#9be15d' : '#ffffff';
           var label = claimed ? 'DIKLAIM ✓'
+                    : rw.shard ? '◆ SHARD'
                     : rw.itemId ? gachaItem(rw.itemId).name.split(' ').slice(-1)[0].toUpperCase()
                     : '+' + rw.tempe;
           var ls = clamp(cell.w * 0.13, 8.5, 11);
@@ -6188,8 +6950,12 @@
         komunitasState.claimed[i] = true;
         saveKomunitas();
         wallet += t.reward; saveWallet(); refreshUnlocks();
-        showToast('TARGET KOMUNITAS TERCAPAI!',
-                  '+' + t.reward + ' tempe buat semua yang ikut');
+        var sub = '+' + t.reward + ' tempe buat semua yang ikut';
+        if (i === KOMUNITAS_TARGETS.length - 1) {
+          var cr2 = grantCharacterReward(selectedChar.id, 'komunitas');
+          if (cr2) sub += ' · ' + cr2.label;
+        }
+        showToast('TARGET KOMUNITAS TERCAPAI!', sub);
         sfxCollect();
         burst(W / 2, playH * 0.4, 30, '#67e8f9', 210, 0.85);
         return true;
@@ -6283,8 +7049,10 @@
           ctx.font = '700 13px "IBM Plex Mono", monospace';
           ctx.fillStyle = claimed ? '#9be15d' : '#ffd166';
           ctx.fillText(claimed ? 'DIKLAIM ✓'
-                       : reached ? 'KLAIM +' + t.reward
-                       : 'hadiah +' + t.reward,
+                       : reached ? 'KLAIM +' + t.reward +
+                         (i === KOMUNITAS_TARGETS.length - 1 ? ' ◆' : '')
+                       : 'hadiah +' + t.reward +
+                         (i === KOMUNITAS_TARGETS.length - 1 ? ' ◆ shard' : ''),
                        row.x + row.w - 16, row.centerY);
           ctx.textAlign = 'center';
         }
@@ -6550,7 +7318,7 @@
           ctx.fillText('MARKAS RONGAWI', W / 2, midY + 17);
           ctx.font = 'italic 600 15px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = hexA('#ffffff', 0.92);
-          ctx.fillText(selectedChar.quote, W / 2,
+          ctx.fillText(charQuote(selectedChar), W / 2,
                        midY + posterH * 0.58);
           ctx.font = '600 11px "IBM Plex Mono", monospace';
           ctx.fillStyle = hexA('#ffffff', 0.55);
@@ -6747,7 +7515,7 @@
         } else { /* quote */
           ctx.font = '700 ' + clamp(r * 0.52, 13, 22) +
                      'px Fredoka, system-ui, sans-serif';
-          var text = selectedChar.quote;
+          var text = charQuote(selectedChar);
           var tw = ctx.measureText(text).width + 30;
           ctx.fillStyle = 'rgba(255,255,255,0.94)';
           rr(-tw / 2, -r * 0.55, tw, r * 1.1, r * 0.4); ctx.fill();
@@ -7303,6 +8071,23 @@
           rrOn(c, x + w * 0.035, y + w * 0.035, w * 0.93, h - w * 0.07,
                w * 0.04); c.stroke();
         }
+        if (frame && isGold(frame.id)) {
+          /* frame PRESTIGE di kartu: garis dalam + ornamen sudut */
+          c.strokeStyle = prestigeDef(frame.id)
+            ? prestigeDef(frame.id).color : frame.color;
+          c.lineWidth = Math.max(1.8, w * 0.007);
+          rrOn(c, x + w * 0.028, y + w * 0.028, w * 0.944,
+               h - w * 0.056, w * 0.045); c.stroke();
+          c.fillStyle = prestigeDef(frame.id)
+            ? prestigeDef(frame.id).color : frame.color;
+          [[x + w * 0.045, y + w * 0.045], [x + w * 0.955, y + w * 0.045],
+           [x + w * 0.045, y + h - w * 0.045],
+           [x + w * 0.955, y + h - w * 0.045]].forEach(function (cn) {
+            c.beginPath();
+            c.arc(cn[0], cn[1], w * 0.016, 0, Math.PI * 2);
+            c.fill();
+          });
+        }
         if (frame && frame.id === 'frame-sakura') {
           c.fillStyle = 'rgba(255,183,213,0.85)';
           for (var fi = 0; fi < 10; fi++) {
@@ -7339,7 +8124,7 @@
         }
         c.font = '700 ' + face.rankFont + 'px "IBM Plex Mono", monospace';
         c.fillStyle = '#ffd166';
-        c.fillText(rank.title + (title ? ' · ' + title.title : ''),
+        c.fillText(rank.title + (title ? ' · ' + itemTitleText(title) : ''),
                    x + w / 2, y + face.rankCy);
         /* favourite character art: slot antara rank dan favorit,
            dengan ruang aksesoris di atas kepala */
@@ -7815,7 +8600,10 @@
             sub: 'peringkat global · best kamu ' + best };
           case 'karakter': return { label: 'KARAKTER', icon: '☺',
             color: selectedChar.accent,
-            sub: 'pakai ' + selectedChar.name + ' · 9 karakter' };
+            sub: 'pakai ' + selectedChar.name + (charGoldOn(selectedChar)
+              ? ' ★ EMAS' : ' · ◆' +
+                Math.min(shardCount(selectedChar), SHARD_NEED) +
+                '/' + SHARD_NEED + ' shard') };
           case 'trail': return { label: 'TRAIL SHOP', icon: '✦',
             color: '#2dd4bf',
             sub: 'jejak kosmetik · bayar pakai tempe' };
@@ -8016,12 +8804,20 @@
           for (i = 0; i < CHARACTERS.length; i++) {
             cards.push({ x: (W - totalW) / 2 + i * (cw + 10), y: cy - ch / 2, w: cw, h: ch });
           }
-          var stripY = playH - 56;
-          var stripW = Math.min(520, W - backW - 64);
-          g.skin = { x: 20, y: stripY, w: stripW, h: 48,
-                     button: { id: 'skin', x: 20 + stripW - 138, y: stripY + 5,
-                               w: 130, h: 38, centerX: 20 + stripW - 73,
-                               centerY: stripY + 24 } };
+          var stripY = playH - 64;
+          var stripW = Math.min(560, W - backW - 64);
+          var hasSkinL = !!skinFor(selectedChar);
+          var shardBtnL = { id: 'shard', x: 20 + stripW - 136,
+                            y: stripY + 9, w: 128, h: 38,
+                            centerX: 20 + stripW - 72,
+                            centerY: stripY + 28 };
+          var skinBtnL = hasSkinL
+            ? { id: 'skin', x: shardBtnL.x - 118, y: stripY + 9,
+                w: 110, h: 38, centerX: shardBtnL.x - 63,
+                centerY: stripY + 28 }
+            : null;
+          g.skin = { x: 20, y: stripY, w: stripW, h: 56,
+                     button: skinBtnL, shardButton: shardBtnL };
           g.back = { id: 'back', x: W - backW - 20, y: stripY + 4, w: backW, h: backH,
                      centerX: W - backW / 2 - 20, centerY: stripY + 4 + backH / 2 };
         } else {
@@ -8030,13 +8826,23 @@
           var backY = playH - backH - 16;
           g.back = { id: 'back', x: (W - backW) / 2, y: backY, w: backW, h: backH,
                      centerX: W / 2, centerY: backY + backH / 2 };
-          var stripH = 60;
+          var stripH = 78;
           var stripW2 = Math.min(440, W - 28);
           var stripY2 = backY - stripH - 10;
-          g.skin = { x: (W - stripW2) / 2, y: stripY2, w: stripW2, h: stripH,
-                     button: { id: 'skin', x: (W + stripW2) / 2 - 132, y: stripY2 + 11,
-                               w: 124, h: 38, centerX: (W + stripW2) / 2 - 70,
-                               centerY: stripY2 + stripH / 2 } };
+          var hasSkinP = !!skinFor(selectedChar);
+          var btnXP = (W + stripW2) / 2 - 132;
+          var shardBtnP = hasSkinP
+            ? { id: 'shard', x: btnXP, y: stripY2 + 4, w: 124, h: 33,
+                centerX: btnXP + 62, centerY: stripY2 + 20.5 }
+            : { id: 'shard', x: btnXP, y: stripY2 + 8, w: 124, h: 62,
+                centerX: btnXP + 62, centerY: stripY2 + stripH / 2 };
+          var skinBtnP = hasSkinP
+            ? { id: 'skin', x: btnXP, y: stripY2 + 41, w: 124, h: 33,
+                centerX: btnXP + 62, centerY: stripY2 + 57.5 }
+            : null;
+          g.skin = { x: (W - stripW2) / 2, y: stripY2, w: stripW2,
+                     h: stripH, button: skinBtnP,
+                     shardButton: shardBtnP };
           cw = Math.min(114, (W - 44) / 3);
           var availTop = playH * 0.145;
           var availBot = stripY2 - 10;
@@ -9901,6 +10707,22 @@
         else if (selectedChar.theme === 'vm') emitBinary();
         else emitFxTrail();
         emitShopTrail(); /* equipped cosmetic trail rides on top */
+        if (charGoldOn(selectedChar)) {
+          /* trail khusus versi EMAS: bintang emas selalu ikut,
+             di atas trail kosmetik apa pun yang terpasang */
+          if (trailFx.length >= 80) trailFx.shift();
+          trailFx.push({
+            x: bird.x - charDrawW() * birdScale * 0.40,
+            y: bird.y + (Math.random() - 0.5) *
+               charDrawH() * birdScale * 0.55,
+            vx: -(currentSpeed() * 0.60 + Math.random() * 36),
+            vy: (Math.random() - 0.5) * 40,
+            r: 3.4 + Math.random() * 3.6, age: 0,
+            maxLife: 0.70 + Math.random() * 0.45,
+            phase: Math.random() * Math.PI * 2, kind: 'bintang',
+            gold: true, glyph: '0'
+          });
+        }
       }
       function emitBurst() {
         if (isIwak()) bubbleBurst();
@@ -10022,7 +10844,14 @@
           if (!hasXY) { startPlaying(); } /* keyboard: MAIN */
           else {
             var page = charLayout();
-            if (page.skin && inRect(x, py, page.skin.button)) {
+            if (page.skin && page.skin.shardButton &&
+                inRect(x, py, page.skin.shardButton)) {
+              shardButtonTap();
+              spawnRipple(x, y);
+              return;
+            }
+            if (page.skin && page.skin.button &&
+                inRect(x, py, page.skin.button)) {
               buyOrToggleSkin();
               spawnRipple(x, y);
               return;
@@ -10415,7 +11244,7 @@
                              0, unlockedBase.length - 1);
               if (unlockedBase[bi]) {
                 showToast(unlockedBase[bi].name,
-                          unlockedBase[bi].quote);
+                          charQuote(unlockedBase[bi]));
                 sfxSelect();
               }
             }
@@ -10984,14 +11813,23 @@
                 sfxNyaris();
                 var nyFx = equippedItem('nyaris');
                 popups.push({ x: bird.x, y: bird.y - charDrawH() * 0.75,
-                              text: nyFx && nyFx.id === 'nyaris-petir'
+                              text: nyFx && isGold(nyFx.id)
+                                ? prestigeName(nyFx).toUpperCase() + '! +1'
+                                : nyFx && nyFx.id === 'nyaris-petir'
                                 ? '⚡ NYARIS PETIR! +1'
                                 : nyFx ? '★ NYARIS BINTANG! +1'
                                 : 'NYARIS! +1',
-                              color: nyFx ? nyFx.color : '#ffd166',
-                              age: 0, maxLife: 0.95, size: 21 });
-                burst(bird.x, bird.y, nyFx ? 22 : 10,
-                      nyFx ? nyFx.color : '#ffd166', 150, 0.55);
+                              color: nyFx && isGold(nyFx.id) &&
+                                     prestigeDef(nyFx.id)
+                                ? prestigeDef(nyFx.id).color
+                                : nyFx ? nyFx.color : '#ffd166',
+                              age: 0, maxLife: 0.95,
+                              size: nyFx && isGold(nyFx.id) ? 23 : 21 });
+                burst(bird.x, bird.y,
+                      nyFx && isGold(nyFx.id) ? 36 : nyFx ? 22 : 10,
+                      nyFx && isGold(nyFx.id) && prestigeDef(nyFx.id)
+                        ? prestigeDef(nyFx.id).color
+                        : nyFx ? nyFx.color : '#ffd166', 150, 0.55);
               }
               if (Math.floor(score / 10) > Math.floor(prevScore / 10)) {
                 setExpression('proud', 1.25);
@@ -11609,7 +12447,7 @@
         c.fillText('AMBALAMUSE', cw / 2, 190);
         c.font = '600 40px "IBM Plex Mono", monospace';
         c.fillStyle = 'rgba(219,230,255,0.92)';
-        c.fillText(selectedChar.quote, cw / 2, 268);
+        c.fillText(charQuote(selectedChar), cw / 2, 268);
 
         /* character art */
         var artCx = cw / 2, artCy = 590;
@@ -11641,9 +12479,10 @@
         }
         c.font = '600 36px "IBM Plex Mono", monospace';
         c.fillStyle = 'rgba(219,230,255,0.85)';
-        c.fillText(skinEquipped(selectedChar)
+        c.fillText((skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
-          : selectedChar.name, artCx, 918);
+          : selectedChar.name) +
+          (charGoldOn(selectedChar) ? ' ★ EMAS' : ''), artCx, 918);
 
         c.font = '700 190px Fredoka, system-ui, sans-serif';
         c.lineWidth = 14; c.strokeStyle = 'rgba(6,9,20,0.75)';
@@ -11701,7 +12540,7 @@
             navigator.share({
               files: [file],
               title: 'AMBALAMUSE',
-              text: 'Skor ' + score + ' di AMBALAMUSE! ' + selectedChar.quote
+              text: 'Skor ' + score + ' di AMBALAMUSE! ' + charQuote(selectedChar)
             }).then(function () {
               lastShare = { w: card.width, h: card.height, size: blob.size, method: 'share' };
               lbSubmitMsg = 'kartu skor dibagikan ✓';
@@ -12446,6 +13285,9 @@
       /* shadow on the ground / water + per-world rim light */
       function rimColor() {
         if (kliwonWorld()) return '#ff4a3a';
+        /* versi EMAS karakter: rim emas mengalahkan varian */
+        if (!inVersusDraw && typeof charGoldOn === 'function' &&
+            charGoldOn(selectedChar)) return '#ffd166';
         var variant = typeof variantFor === 'function'
           ? variantFor(selectedChar) : null;
         if (variant && !inVersusDraw) return variant.color;
@@ -13975,15 +14817,56 @@
         var variantItem = !inVersusDraw && typeof variantFor === 'function'
           ? variantFor(selectedChar) : null;
         var glow = ctx.createRadialGradient(bird.x, bird.y, 4, bird.x, bird.y, glowR);
-        glow.addColorStop(0, auraItem ? hexA(auraItem.color, 0.42)
+        var charGold = !inVersusDraw && charGoldOn(selectedChar);
+        glow.addColorStop(0, charGold ? 'rgba(255,209,102,0.44)'
+                          : auraItem ? hexA(auraItem.color, 0.42)
                           : variantItem ? hexA(variantItem.color, 0.34)
                           : selectedChar.glow);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(bird.x, bird.y, glowR, 0, Math.PI * 2); ctx.fill();
+        if (charGold) {
+          /* aksen EMAS karakter: cincin emas berputar + sparkle
+             mengorbit (kosmetik saja, physics/score sama) */
+          var gpulse = 1 + Math.sin(time * 4.2) * 0.05;
+          ctx.save();
+          ctx.strokeStyle = '#ffd166';
+          ctx.globalAlpha = 0.55 + 0.25 * Math.sin(time * 5);
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([10, 8]);
+          ctx.lineDashOffset = -time * 36;
+          ctx.beginPath();
+          ctx.arc(bird.x, bird.y,
+                  Math.max(dw, dh) * birdScale * 0.64 * gpulse,
+                  0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+          for (var go = 0; go < 5; go++) {
+            var gang = time * 2.1 + go * (Math.PI * 2 / 5);
+            var grad2 = Math.max(dw, dh) * birdScale * 0.68 * gpulse;
+            drawSparkle(bird.x + Math.cos(gang) * grad2,
+                        bird.y + Math.sin(gang) * grad2 * 0.92,
+                        5 + Math.sin(time * 6 + go * 2) * 1.8,
+                        go % 2 ? '#ffe9b8' : '#ffd166', 0.9);
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (variantItem && isGold(variantItem.id) && !charGold) {
+          /* varian PRESTIGE: sparkle mengorbit warna evolusinya */
+          for (var vo = 0; vo < 4; vo++) {
+            var vang = time * 2.3 + vo * (Math.PI * 2 / 4);
+            var vrad = Math.max(dw, dh) * birdScale * 0.66;
+            drawSparkle(bird.x + Math.cos(vang) * vrad,
+                        bird.y + Math.sin(vang) * vrad * 0.92,
+                        4.5 + Math.sin(time * 6 + vo * 2) * 1.5,
+                        variantItem.color, 0.9);
+          }
+        }
         if (auraItem) {
           var auraGold = isGold(auraItem.id);
-          var auraCol = auraGold ? '#ffd166' : auraItem.color;
+          var auraCol = auraGold && prestigeDef(auraItem.id)
+            ? prestigeDef(auraItem.id).color : auraItem.color;
           var pulse = 1 + Math.sin(time * 4.2) * 0.07;
           ctx.save();
           ctx.strokeStyle = auraCol;
@@ -14007,8 +14890,8 @@
           ctx.setLineDash([]);
           ctx.restore();
           /* partikel aura mengorbit */
-          for (var ao = 0; ao < (auraGold ? 7 : 5); ao++) {
-            var ang = time * 1.9 + ao * (Math.PI * 2 / (auraGold ? 7 : 5));
+          for (var ao = 0; ao < (auraGold ? 9 : 5); ao++) {
+            var ang = time * 1.9 + ao * (Math.PI * 2 / (auraGold ? 9 : 5));
             var orad = Math.max(dw, dh) * birdScale * 0.66 * pulse;
             drawSparkle(bird.x + Math.cos(ang) * orad,
                         bird.y + Math.sin(ang) * orad * 0.92,
@@ -16453,16 +17336,18 @@
         ctx.font = '600 ' + geom.quoteFont +
                    'px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
-        ctx.fillText(selectedChar.quote, geom.titleX, geom.quoteY);
+        ctx.fillText(charQuote(selectedChar), geom.titleX, geom.quoteY);
 
         /* nama karakter: posisi tetap di slot nama (heroBottom
            + gap), tidak lagi nempel kaki karakter yang bob */
         ctx.font = '600 13px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.85)';
         var nameY = geom.nameY;
-        ctx.fillText(skinEquipped(selectedChar)
+        ctx.fillText((skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
-          : selectedChar.name, geom.previewX, nameY);
+          : selectedChar.name) +
+          (charGoldOn(selectedChar) ? ' ★ EMAS' : ''),
+          geom.previewX, nameY);
 
         drawMenuStats(geom);
 
@@ -16632,9 +17517,10 @@
             : (isChar ? 'rgba(8,18,36,0.66)' : 'rgba(6,12,26,0.72)');
           rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.fill();
           ctx.shadowBlur = 0;
-          ctx.strokeStyle = sel ? c.accent
+          ctx.strokeStyle = isChar && charGoldOn(c) ? '#ffd166'
+            : sel ? c.accent
             : (isChar ? 'rgba(148,197,255,0.32)' : 'rgba(120,140,180,0.28)');
-          ctx.lineWidth = sel ? 3 : 1.5;
+          ctx.lineWidth = sel || (isChar && charGoldOn(c)) ? 3 : 1.5;
           if (!isChar) ctx.setLineDash([6, 5]);
           rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.stroke();
           ctx.setLineDash([]);
@@ -16652,6 +17538,18 @@
               imgH = imgW / c.aspect;
             }
             var imgY = -card.h / 2 + 8 + (boxH - imgH) / 2 + (sel ? Math.sin(time * 3) * 2 : 0);
+            if (charGoldOn(c)) {
+              var gg2 = ctx.createRadialGradient(
+                0, imgY + imgH / 2, 4, 0, imgY + imgH / 2,
+                Math.max(imgW, imgH) * 0.72);
+              gg2.addColorStop(0, 'rgba(255,209,102,0.38)');
+              gg2.addColorStop(1, 'rgba(255,209,102,0)');
+              ctx.fillStyle = gg2;
+              ctx.beginPath();
+              ctx.arc(0, imgY + imgH / 2,
+                      Math.max(imgW, imgH) * 0.72, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.globalAlpha = sel ? 1 : 0.75;
             if (c.ready) {
               if (c.pixel) ctx.imageSmoothingEnabled = false;
@@ -16672,7 +17570,17 @@
               ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
             }
             ctx.fillStyle = sel ? '#ffffff' : 'rgba(219,230,255,0.75)';
-            ctx.fillText(c.name, 0, card.h / 2 - 17);
+            ctx.fillText(c.name + (charGoldOn(c) ? ' ★' : ''),
+                         0, card.h / 2 - 30);
+            /* progres shard per karakter: 5 berlian, penuh = EMAS */
+            drawShardPips(isCharGold(c) ? -12 : 0, card.h / 2 - 12, c);
+            if (isCharGold(c)) {
+              ctx.font = '700 10px "IBM Plex Mono", monospace';
+              ctx.fillStyle = '#ffd166';
+              ctx.textAlign = 'left';
+              ctx.fillText('EMAS', 28, card.h / 2 - 11);
+              ctx.textAlign = 'center';
+            }
             if (sel) {
               ctx.fillStyle = c.accent;
               ctx.beginPath(); ctx.arc(card.w / 2 - 15, -card.h / 2 + 15, 10, 0, Math.PI * 2); ctx.fill();
@@ -16728,62 +17636,116 @@
         drawMenuButton(page.back, '← KEMBALI', false);
       }
 
-      /* lore skin strip on the character page: acts on the selected
-         character. Utility is progression-only, shown on the strip. */
+      /* strip bawah halaman KARAKTER: SHARD + versi EMAS
+         karakter terpilih (progres, upgrade, toggle), plus
+         skin lore kalau karakter ini punya. Skin utility
+         progression-only, tetap ditampilkan. */
       function drawSkinStrip(page) {
         var strip = page.skin;
         if (!strip) return;
-        ctx.fillStyle = 'rgba(8,18,36,0.78)';
+        var c = selectedChar;
+        var gold = isCharGold(c), goldOn = charGoldOn(c);
+        var shards = shardCount(c);
+        var ready = !gold && shards >= SHARD_NEED;
+        ctx.fillStyle = 'rgba(8,18,36,0.82)';
         rr(strip.x, strip.y, strip.w, strip.h, 14); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,209,102,0.45)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = goldOn || ready
+          ? 'rgba(255,209,102,' +
+            (0.65 + 0.35 * Math.sin(uiTime * 5)) + ')'
+          : 'rgba(255,209,102,0.45)';
+        ctx.lineWidth = goldOn || ready ? 2.2 : 1.4;
         rr(strip.x, strip.y, strip.w, strip.h, 14); ctx.stroke();
-        var sk = skinFor(selectedChar);
-        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        if (!sk) {
-          ctx.font = '600 12.5px "IBM Plex Mono", monospace';
-          ctx.fillStyle = 'rgba(190,205,255,0.75)';
-          var hintText = 'SKIN LORE: Ambalamuse · Iwak Tempe · Ambacong';
-          var hintSize = 12.5;
-          var hintW = ctx.measureText(hintText).width;
-          if (hintW > strip.w - 24) {
-            hintSize = Math.max(9.5, 12.5 * (strip.w - 24) / hintW);
-            ctx.font = '600 ' + hintSize + 'px "IBM Plex Mono", monospace';
-          }
-          ctx.fillText(hintText, strip.x + 14, strip.y + strip.h / 2);
-          ctx.textAlign = 'center';
-          return;
+        /* mini preview karakter terpilih */
+        var prevH = strip.h - 14;
+        var prevW = Math.min(prevH * c.aspect, 66);
+        prevH = prevW / c.aspect;
+        var prevX = strip.x + 10;
+        var prevY = strip.y + (strip.h - prevH) / 2;
+        if (goldOn) {
+          var pg = ctx.createRadialGradient(
+            prevX + prevW / 2, strip.y + strip.h / 2, 3,
+            prevX + prevW / 2, strip.y + strip.h / 2, prevH * 0.75);
+          pg.addColorStop(0, 'rgba(255,209,102,0.45)');
+          pg.addColorStop(1, 'rgba(255,209,102,0)');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(prevX + prevW / 2, strip.y + strip.h / 2,
+                  prevH * 0.75, 0, Math.PI * 2);
+          ctx.fill();
         }
-        /* mini preview of the skin variant */
-        var prevH = strip.h - 12;
-        var prevW = prevH * selectedChar.aspect;
-        if (selectedChar.ready) {
-          var prevImg = selectedChar.skinCanvas || charSprite(selectedChar);
-          if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(prevImg, strip.x + 10, strip.y + 6, prevW, prevH);
+        if (c.ready) {
+          if (c.pixel) ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(charSprite(c), prevX, prevY, prevW, prevH);
           ctx.imageSmoothingEnabled = true;
         }
-        var textX = strip.x + 16 + prevW;
-        var textMaxW = strip.button.x - textX - 10;
-        ctx.fillStyle = '#ffe9b8';
-        var skinTitle = 'SKIN: ' + sk.name;
-        var skinTitleSize = 14.5;
-        ctx.font = '700 ' + skinTitleSize + 'px Fredoka, system-ui, sans-serif';
-        while (skinTitleSize > 10 && ctx.measureText(skinTitle).width > textMaxW) {
-          skinTitleSize -= 0.5;
-          ctx.font = '700 ' + skinTitleSize + 'px Fredoka, system-ui, sans-serif';
+        if (goldOn) {
+          drawSparkle(prevX + prevW + 2, strip.y + 12, 6,
+                      '#ffd166', 0.95);
+          drawSparkle(prevX - 2, strip.y + strip.h - 12, 5,
+                      '#ffe9b8', 0.9);
         }
-        ctx.fillText(skinTitle, textX, strip.y + strip.h / 2 - 11);
-        ctx.font = '500 11px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(219,230,255,0.85)';
-        var utilLines = wrapText(sk.utility, textMaxW);
-        ctx.fillText(utilLines[0] || '', textX, strip.y + strip.h / 2 + 9);
-        if (utilLines[1]) ctx.fillText(utilLines[1], textX, strip.y + strip.h / 2 + 22);
-        var owned = !!ownedSkins[sk.id];
-        var equipped = skinEquipped(selectedChar);
-        var label = equipped ? 'DIPAKAI ✓' : owned ? 'PAKAI' : 'BELI ' + sk.price;
-        drawMenuButton(strip.button, label, equipped || (!owned && wallet >= sk.price),
-                       !owned && wallet < sk.price);
+        var sk = skinFor(c);
+        var btnLeft = strip.button
+          ? Math.min(strip.button.x, strip.shardButton.x)
+          : strip.shardButton.x;
+        var textX = prevX + prevW + 10;
+        var textMaxW = btnLeft - textX - 8;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        var title = gold
+          ? '★ ' + c.name.toUpperCase() + ' EMAS' +
+            (goldOn ? '' : ' (OFF)')
+          : '◆ SHARD ' + c.name.toUpperCase() + ' ' +
+            Math.min(shards, SHARD_NEED) + '/' + SHARD_NEED;
+        var titleSize = 14.5;
+        ctx.font = '700 ' + titleSize +
+                   'px Fredoka, system-ui, sans-serif';
+        while (titleSize > 10 &&
+               ctx.measureText(title).width > textMaxW) {
+          titleSize -= 0.5;
+          ctx.font = '700 ' + titleSize +
+                     'px Fredoka, system-ui, sans-serif';
+        }
+        ctx.fillStyle = '#ffe9b8';
+        ctx.fillText(title, textX,
+                     strip.y + (strip.h > 64 ? 15 : 13));
+        ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(219,230,255,0.88)';
+        var sub = gold ? charQuote(c)
+          : ready ? 'shard penuh! upgrade jadi versi EMAS ★'
+          : 'duplikat karakter → +1 shard · 5 = EMAS ★';
+        var subLines = wrapText(sub, textMaxW);
+        ctx.fillText(subLines[0] || '', textX,
+                     strip.y + (strip.h > 64 ? 32 : 29));
+        if (sk && strip.h > 64) {
+          ctx.fillStyle = 'rgba(190,205,255,0.78)';
+          var skinLine = 'skin ' + sk.name + ': ' + sk.utility;
+          var skLines = wrapText(skinLine, textMaxW);
+          ctx.fillText(skLines[0] || '', textX, strip.y + 47);
+          drawShardPips(textX + 30, strip.y + 64, c);
+        } else {
+          if (subLines[1]) {
+            ctx.fillText(subLines[1], textX, strip.y + 45);
+          }
+          drawShardPips(textX + 30,
+                        strip.y + strip.h - (strip.h > 64 ? 11 : 9), c);
+        }
+        /* tombol shard: upgrade / toggle / cara dapat */
+        var shardLabel = gold
+          ? (goldOn ? 'EMAS: ON ★' : 'EMAS: OFF')
+          : ready ? 'UPGRADE ★'
+          : '◆ ' + Math.min(shards, SHARD_NEED) + '/' +
+            SHARD_NEED + ' SHARD';
+        drawMenuButton(strip.shardButton, shardLabel,
+                       ready || goldOn, false);
+        if (sk && strip.button) {
+          var owned = !!ownedSkins[sk.id];
+          var equipped = skinEquipped(c);
+          var label = 'SKIN ' + (equipped ? 'DIPAKAI ✓'
+                        : owned ? 'PAKAI' : 'BELI ' + sk.price);
+          drawMenuButton(strip.button, label,
+                         equipped || (!owned && wallet >= sk.price),
+                         !owned && wallet < sk.price);
+        }
         ctx.textAlign = 'center';
       }
 
@@ -17059,7 +18021,7 @@
           { head: 'DUEL, BOT & TURNAMEN',
             body: 'LAWAN BOT: duel lawan AI (Pemula/Penjaga/Legenda). TURNAMEN: best of 5, duluan 3 ronde juara. Di duel ada tempe rebut di tengah divider: terbang mepet tengah buat ngambil +2.' },
           { head: 'GHOST, MISI, LIGA, GACHA',
-            body: 'GHOST: tempe dobel kalau di depan ghost. MISI: progres tempe dobel. LIGA: skor 10+ bonus tempe. GACHA: 20 tempe/pull, 34 item koleksi + pity. Duplikat disimpan buat FUSION jadi versi emas (rate jujur di Koleksi).' },
+            body: 'GHOST: tempe dobel kalau di depan ghost. MISI: progres tempe dobel. LIGA: skor 10+ bonus tempe. GACHA: 20 tempe/pull, 38 item koleksi + pity. Duplikat disimpan buat FUSION jadi bentuk PRESTIGE unik sesuai tema item (rate jujur di Koleksi). Varian karakter yang sudah unlock berubah jadi +1 shard karakter itu; 5 shard upgrade karakter ke versi EMAS.' },
           { head: 'RITME, SEASON, KOMUNITAS',
             body: 'MODE RITME: tap pas ketukan BGM dunia ini, combo x8 bonus tempe. SEASON: 30 level gratis dari XP main + misi. TARGET KOMUNITAS: tempe terkumpul bareng semua pemain. BASE + FOTO MODE ada di tab PROFIL.' }
         ];
@@ -17210,6 +18172,8 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'SHARD KARAKTER: duplikat → +1 shard, 5 = EMAS ★',
+          'FUSION PRESTIGE: evolusi unik tiap item, bukan emas',
           'LORD REZA AUDITORE: unlock 800, ruang stream',
           'FUSION DUPLIKAT: rate 70/50/35/20% + pity',
           'SEASON RONGAWI: 30 level gratis',
@@ -17222,7 +18186,7 @@
           'IKON TROFI PALSU DIBUANG dari menu',
           'TEMPE ASLI: balok berpori, bukan telur',
           'AKSESORIS SUIT gaya tiap karakter'
-        ];
+        ].slice(0, 12);
         /* landscape 2 kolom x 6 baris, portrait 1 kolom;
            font + line-height ikut tinggi baris biar teks
            2 baris tidak nabrak item sebelahnya */
@@ -18582,7 +19546,17 @@
                      selectedSkin: skinFor(selectedChar) ? skinFor(selectedChar).id : null,
                      selectedEquipped: skinEquipped(selectedChar),
                      skinCanvasReady: !!selectedChar.skinCanvas },
-            skinButton: charLayout().skin ? toScreen(charLayout().skin.button) : null,
+            skinButton: charLayout().skin && charLayout().skin.button
+              ? toScreen(charLayout().skin.button) : null,
+            shardButton: charLayout().skin && charLayout().skin.shardButton
+              ? toScreen(charLayout().skin.shardButton) : null,
+            charShards: Object.assign({}, gachaState.charShards),
+            charGold: Object.keys(gachaState.charGold),
+            charGoldOn: Object.assign({}, gachaState.charGoldOn),
+            selectedShard: shardCount(selectedChar),
+            selectedGold: isCharGold(selectedChar),
+            selectedGoldOn: charGoldOn(selectedChar),
+            selectedQuote: charQuote(selectedChar),
             achievements: {
               unlocked: Object.keys(unlockedAch),
               progress: ACHIEVEMENTS.map(function (a) {
@@ -18735,7 +19709,13 @@
                      last: gachaLast ? { id: gachaLast.item.id,
                                          rarity: gachaLast.rarity,
                                          dupe: gachaLast.dupe,
-                                         tempeBack: gachaLast.tempeBack }
+                                         tempeBack: gachaLast.tempeBack,
+                                         charReward: gachaLast.charReward
+                                           ? { charId: gachaLast.charReward.charId,
+                                               shards: gachaLast.charReward.shards,
+                                               goldReady: gachaLast.charReward.goldReady,
+                                               label: gachaLast.charReward.label }
+                                           : null }
                                       : null,
                      pull: toScreen(gachaLayout().pull),
                      koleksi: toScreen(gachaLayout().koleksi),
@@ -18765,6 +19745,11 @@
             fusion: { itemId: fusionItemId,
                       dupes: Object.assign({}, gachaState.dupes),
                       gold: Object.keys(gachaState.gold),
+                      prestige: Object.keys(gachaState.gold).map(
+                        function (id) {
+                          return { id: id,
+                                   name: prestigeName(gachaItem(id)) };
+                        }),
                       pity: Object.assign({}, gachaState.fusionPity),
                       msg: fusionMsg, anim: !!fusionAnim,
                       buttons: fusionLayout().buttons.map(toScreen),
@@ -18822,6 +19807,9 @@
               r.unlock = CHARACTERS[card.charIndex].unlock || 0;
               r.unlocked = card.kind === 'character';
               r.selected = card.kind === 'character' && card.id === selectedChar.id;
+              r.shards = shardCount(card.id);
+              r.gold = isCharGold(card.id);
+              r.goldOn = charGoldOn(card.id);
               return r;
             }),
             unlocked: CHARACTERS.filter(isUnlocked).map(function (c) { return c.id; }),
@@ -18979,8 +19967,56 @@
           var res = gachaPull(rarity || null);
           return res ? { id: res.item.id, rarity: res.rarity,
                          dupe: res.dupe, tempeBack: res.tempeBack,
+                         charReward: res.charReward || null,
                          wallet: wallet, lifetime: lifetime,
                          pity: gachaState.pity } : null;
+        },
+        debugOpenPage: function (name) {
+          if (name === 'title') { goTitle(); return state; }
+          openPage(name); return state;
+        },
+        debugForceGachaItem: function (id) {
+          /* seeded pull of one exact item (play-testing) */
+          var item = gachaItem(id);
+          if (!item) return null;
+          var dupe = !!gachaState.owned[item.id];
+          if (dupe) {
+            gachaState.dupes = gachaState.dupes || {};
+            gachaState.dupes[item.id] =
+              (gachaState.dupes[item.id] || 0) + 1;
+          } else {
+            gachaState.owned[item.id] = true;
+            equipGachaItem(item, true);
+          }
+          var charReward = null;
+          if (item.kind === 'variant') {
+            var vc = charById(item.charId);
+            if (vc && (dupe || isUnlocked(vc))) {
+              charReward = grantCharacterReward(vc.id, 'gacha',
+                                                { bankOnly: true });
+            }
+          }
+          saveGacha();
+          gachaLast = { item: item, dupe: dupe, tempeBack: 0,
+                        rarity: item.rarity, charReward: charReward };
+          gachaAnim = null;
+          return { id: item.id, dupe: dupe,
+                   charReward: charReward };
+        },
+        debugGrantCharacter: function (id, source) {
+          return grantCharacterReward(id, source || 'debug');
+        },
+        debugSetShards: function (id, n) {
+          gachaState.charShards[id] = n; saveGacha();
+          return shardCount(id);
+        },
+        debugUpgradeGold: function (id) {
+          var c = charById(id);
+          return c ? upgradeCharGold(c) : false;
+        },
+        debugToggleGold: function (id) {
+          var c = charById(id);
+          return c ? toggleCharGold(c) : false;
         },
         debugGrantItem: function (id) {
           var item = gachaItem(id);
@@ -18989,6 +20025,17 @@
           saveGacha();
           equipGachaItem(item, true);
           return true;
+        },
+        debugSetPrestige: function (id, on) {
+          var item = gachaItem(id);
+          if (!item) return false;
+          gachaState.owned[id] = true;
+          if (on === false) delete gachaState.gold[id];
+          else gachaState.gold[id] = true;
+          saveGacha();
+          equipGachaItem(item, true);
+          return { id: id, prestige: prestigeName(item),
+                   gold: isGold(id) };
         },
         debugSetPity: function (n) {
           gachaState.pity = n; saveGacha(); return gachaState.pity;
