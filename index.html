@@ -98,7 +98,7 @@
     <textarea id="ghostInput" rows="3" autocomplete="off" autocapitalize="off"
               spellcheck="false" placeholder="tempel kode ghost teman di sini"
               aria-label="Kode ghost untuk dibagikan atau dilawan"></textarea>
-    <p class="sr-only">Animasi pembuka enam detik bisa dilewati dengan ketukan. Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, SUARA, TANTANGAN HARIAN, PENCAPAIAN, GHOST, CERITA, CARA MAIN, dan APA YG BARU. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, dan Mas Amba Pendaki yang terbuka setelah mengumpulkan total 25, 75, 150, 300, 450, dan 600 tempe goreng. Jumat malam pukul 18.00-24.00 event Jumat Kliwon: tempe di dunia kuburan dobel. Menu GHOST bisa membagikan kode ghost dan melawan ghost teman. Skin lore bisa dibeli pakai tempe di halaman karakter. Tiap skor kelipatan 50 boss khas tiap dunia menyerang. Tempe emas memberi power-up khas dunia, tempe beruntun membangun combo, dan panel mati punya replay 5 detik terakhir. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai. Dunia tiap karakter bereaksi dan rintangannya bergerak pelan; di dunia Ambalamuse jendela error bisa diklik untuk bonus tempe.</p>
+    <p class="sr-only">Menu utama berisi tombol MAIN, KARAKTER, PAPAN SKOR, SUARA, TANTANGAN HARIAN, PENCAPAIAN, GHOST, CERITA, CARA MAIN, dan APA YG BARU. Di halaman karakter ada Ambalamuse dan Iwak Tempe, plus Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, dan Mas Amba Pendaki yang terbuka setelah mengumpulkan total 25, 75, 150, 300, 450, dan 600 tempe goreng. Jumat malam pukul 18.00-24.00 event Jumat Kliwon: tempe di dunia kuburan dobel. Menu GHOST bisa membagikan kode ghost dan melawan ghost teman. Skin lore bisa dibeli pakai tempe di halaman karakter. Tiap skor kelipatan 50 boss khas tiap dunia menyerang. Tempe emas memberi power-up khas dunia, tempe beruntun membangun combo, dan panel mati punya replay 5 detik terakhir. Saat bermain, ketuk di mana saja, klik, atau tekan spasi untuk mengepak; Esc atau P untuk jeda. Hindari rintangan bertema tiap dunia dan lantai. Dunia tiap karakter bereaksi dan rintangannya bergerak pelan; di dunia Ambalamuse jendela error bisa diklik untuk bonus tempe.</p>
 
     <script>
     (function () {
@@ -268,20 +268,8 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'intro'; // intro | title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | playing | paused | dead
+      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | playing | paused | dead
       var uiTime = 0; /* menu/wiggle clock: keeps running while gameplay is paused */
-      /* OPENING: ~6s short-story intro on every game open, tap to skip.
-         Desktop VM -> cursor clicks AMBALAMUSE.exe -> he jumps out of
-         the window, belt snagged -> tempe flies, friends peek ->
-         logo drops, everyone poses -> fade to menu. Real sprites. */
-      var introT = 0, INTRO_DUR = 6.0;
-      function finishIntro() {
-        if (state !== 'intro') return;
-        if (!tutorialSeen) { tutorialStep = 0; state = 'tutorial'; }
-        else if (pendingChangelog) state = 'changelog';
-        else reset(true);
-        bgmUpdate();
-      }
       var wiggleIdx = -1, wiggleStart = -10; /* silhouette tap feedback */
       var score = 0, best = 0, newBest = false;
       var obstacles = [];
@@ -3854,12 +3842,7 @@
         var py = hasXY ? y - playTop : 0;
         var i, b;
 
-        if (state === 'intro') {
-          finishIntro(); /* tap anywhere skips the opening */
-          if (hasXY) spawnRipple(x, y);
-          return;
-        }
-        else if (state === 'title') {
+        if (state === 'title') {
           if (!hasXY) { startPlaying(); } /* keyboard: MAIN */
           else {
             var menu = menuLayout();
@@ -4263,11 +4246,6 @@
         updateHint(dt);
         updateReactive(dt, speed);
 
-        if (state === 'intro') {
-          introT += dt;
-          if (introT >= INTRO_DUR) finishIntro();
-          return;
-        }
         if (state === 'title') {
           var menu = menuLayout();
           bird.x = lerp(bird.x, menu.previewX, Math.min(1, dt * 5));
@@ -9412,470 +9390,17 @@
         ctx.restore();
       }
 
-      /* LOGO (Kathleen direction, no AI logo): pixel wordmark drawn
-         on canvas — AMBALAMUSE in hand-drawn pixel glyphs, first A
-         replaced by a tempe goreng glyph — plus the laughing face
-         in a teal rounded box as the small logo / splash icon.
-         Vector-crisp at every size. */
-      function drawTempeGlyph(cx, cy, size) {
-        var w = size * 0.94, h = size * 0.80;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.fillStyle = '#8a5a14';
-        rr(-w / 2, -h / 2 + 3, w, h, size * 0.16); ctx.fill();
-        ctx.fillStyle = '#e8b45a';
-        rr(-w / 2, -h / 2, w, h, size * 0.16); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        rr(-w / 2, -h / 2, w, h * 0.42, size * 0.16); ctx.fill();
-        ctx.strokeStyle = 'rgba(90,52,10,0.9)';
-        ctx.lineWidth = Math.max(2, size * 0.07);
-        rr(-w / 2, -h / 2, w, h, size * 0.16); ctx.stroke();
-        ctx.fillStyle = 'rgba(120,72,20,0.95)';
-        var dots = [[-0.28, -0.12], [0.02, 0.16], [0.30, -0.16],
-                    [-0.05, -0.28], [0.24, 0.22], [-0.32, 0.24]];
-        for (var i = 0; i < dots.length; i++) {
-          ctx.beginPath();
-          ctx.arc(dots[i][0] * size, dots[i][1] * size,
-                  size * 0.075, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-      /* hand-drawn 5x7 pixel glyphs: sharp at any size, no font
-         dependency. First A is the tempe glyph, not a letter. */
-      var PIXEL_GLYPHS = {
-        A: ['01110','10001','10001','11111','10001','10001','10001'],
-        M: ['10001','11011','10101','10101','10001','10001','10001'],
-        B: ['11110','10001','10001','11110','10001','10001','11110'],
-        L: ['10000','10000','10000','10000','10000','10000','11111'],
-        U: ['10001','10001','10001','10001','10001','10001','01110'],
-        S: ['01111','10000','10000','01110','00001','00001','11110'],
-        E: ['11111','10000','10000','11110','10000','10000','11111']
-      };
-      function drawWordmark(cx, cy, size) {
-        var word = 'AMBALAMUSE';
-        /* 10 glyphs x (5px + 1px gap) - 1 = 59 units wide, 7 tall */
-        var unit = Math.min(size / 7, (W - 20) / 59);
-        var totalW = unit * 59, totalH = unit * 7;
-        var x0 = cx - totalW / 2, y0 = cy - totalH / 2;
-        function drawLetters(dx, dy, color) {
-          ctx.fillStyle = color;
-          for (var li = 1; li < word.length; li++) {
-            var glyph = PIXEL_GLYPHS[word[li]];
-            var gx = x0 + li * unit * 6 + dx;
-            for (var r = 0; r < 7; r++) {
-              for (var c = 0; c < 5; c++) {
-                if (glyph[r][c] === '1') {
-                  ctx.fillRect(gx + c * unit, y0 + r * unit + dy,
-                               unit + 0.5, unit + 0.5);
-                }
-              }
-            }
-          }
-        }
-        ctx.save();
-        ctx.globalAlpha = 0.9;
-        drawLetters(unit * 0.45, unit * 0.45, TEAL);
-        ctx.globalAlpha = 1;
-        drawLetters(0, 0, CREAM);
-        ctx.restore();
-        drawTempeGlyph(x0 + unit * 2.5, cy, totalH * 1.02);
-        return totalH;
-      }
-      function drawFaceLogo(x, y, size) {
-        ctx.save();
-        var grad = ctx.createLinearGradient(x, y, x + size, y + size);
-        grad.addColorStop(0, '#14b8a6');
-        grad.addColorStop(1, '#0f766e');
-        ctx.fillStyle = grad;
-        rr(x, y, size, size, size * 0.24); ctx.fill();
-        ctx.save();
-        rr(x, y, size, size, size * 0.24); ctx.clip();
-        var img = CHARACTERS[0].img;
-        if (CHARACTERS[0].ready && img.naturalWidth) {
-          /* crop straight to the laughing face + hood */
-          var nw = img.naturalWidth, nh = img.naturalHeight;
-          ctx.drawImage(img, nw * 0.295, nh * 0.015, nw * 0.52, nw * 0.52,
-                        x + size * 0.04, y + size * 0.03,
-                        size * 0.92, size * 0.92);
-        }
-        ctx.restore();
-        ctx.strokeStyle = 'rgba(243,227,194,0.85)';
-        ctx.lineWidth = Math.max(1.6, size * 0.045);
-        rr(x, y, size, size, size * 0.24); ctx.stroke();
-        ctx.restore();
-      }
-      /* menu lockup: face icon + pixel wordmark, centered as one */
-      function drawLogoLockup(cx, cy, size) {
-        var iconS = size * 0.98;
-        /* wordmark is 59/7 x its height wide */
-        var wordH = Math.min(size, (W - 36 - iconS - 10) * 7 / 59);
-        var wordW = wordH * 59 / 7;
-        var totalW = iconS + 10 + wordW;
-        var x0 = cx - totalW / 2;
-        drawFaceLogo(x0, cy - iconS / 2, iconS);
-        drawWordmark(x0 + iconS + 10 + wordW / 2, cy, wordH);
-      }
-
-      /* OPENING animation (Kathleen): 6s short story, real sprites.
-         1) dark VM desktop, cursor clicks AMBALAMUSE.exe
-         2) window opens, Ambalamuse jumps out, belt snagged
-         3) he falls, tempe flies, Ambacong/Iwak/Fuad peek in
-         4) logo drops, all eight pose, the quote lands
-         5) fade to menu. Tap anywhere skips (see press()). */
-      function drawIntro() {
-        var t = introT;
-        var landscape = W > playH * 1.15;
-        var cx = W / 2, cy = playH * 0.47;
-        function cl01(v) { return clamp(v, 0, 1); }
-        function easeOut(v) { v = cl01(v); return 1 - Math.pow(1 - v, 3); }
-        function easeIn(v) { v = cl01(v); return v * v; }
-        function bounceOut(v) {
-          v = cl01(v);
-          if (v < 1 / 2.75) return 7.5625 * v * v;
-          if (v < 2 / 2.75) { v -= 1.5 / 2.75; return 7.5625 * v * v + 0.75; }
-          if (v < 2.5 / 2.75) { v -= 2.25 / 2.75; return 7.5625 * v * v + 0.9375; }
-          v -= 2.625 / 2.75; return 7.5625 * v * v + 0.984375;
-        }
-        function spr(c, x, y, h, rot, alpha) {
-          if (!c || !c.ready) return;
-          var w = h * c.aspect;
-          ctx.save();
-          ctx.globalAlpha = alpha == null ? 1 : alpha;
-          ctx.translate(x, y);
-          if (rot) ctx.rotate(rot);
-          if (c.pixel) ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(c.img, -w / 2, -h / 2, w, h);
-          ctx.imageSmoothingEnabled = true;
-          ctx.restore();
-        }
-        function charById(id) {
-          for (var i = 0; i < CHARACTERS.length; i++) {
-            if (CHARACTERS[i].id === id) return CHARACTERS[i];
-          }
-          return CHARACTERS[0];
-        }
-
-        /* --- dark VM desktop --- */
-        var bg = ctx.createLinearGradient(0, 0, W * 0.4, playH);
-        bg.addColorStop(0, '#060d1f');
-        bg.addColorStop(0.6, '#0a1a38');
-        bg.addColorStop(1, '#07272e');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, playH);
-        ctx.fillStyle = 'rgba(148,197,255,0.05)';
-        for (var gx = 18; gx < W; gx += 34) {
-          for (var gy = 16; gy < playH; gy += 34) {
-            ctx.fillRect(gx, gy, 2, 2);
-          }
-        }
-        /* side desktop icons */
-        var sideIcons = ['tempe/', 'rongawi.vm', 'prompt.txt'];
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (var si = 0; si < sideIcons.length; si++) {
-          var six = 40, siy = 52 + si * 82;
-          ctx.fillStyle = 'rgba(18,38,70,0.85)';
-          rr(six - 21, siy - 21, 42, 42, 9); ctx.fill();
-          ctx.strokeStyle = 'rgba(148,197,255,0.35)';
-          ctx.lineWidth = 1.2;
-          rr(six - 21, siy - 21, 42, 42, 9); ctx.stroke();
-          ctx.fillStyle = si === 0 ? '#f5c86b' : '#8ab4ff';
-          ctx.beginPath();
-          ctx.arc(six, siy - 2, 9, 0, Math.PI * 2); ctx.fill();
-          ctx.font = '600 9.5px "IBM Plex Mono", monospace';
-          ctx.fillStyle = 'rgba(219,230,255,0.75)';
-          ctx.fillText(sideIcons[si], six, siy + 32);
-        }
-
-        /* --- beat 1: the AMBALAMUSE.exe icon + cursor click --- */
-        var iconS = clamp(Math.min(W, playH) * 0.25, 78, 126);
-        var iconCx = landscape ? cx - W * 0.21 : cx;
-        var iconCy = cy - 8;
-        var clicked = t >= 1.0;
-        var pressScale = (t >= 1.0 && t < 1.18) ? 0.93 : 1;
-        iconS = iconS * pressScale;
-        if (t < 1.5) {
-          ctx.save();
-          ctx.translate(iconCx, iconCy);
-          ctx.scale(pressScale, pressScale);
-          if (clicked) {
-            ctx.fillStyle = 'rgba(45,212,191,0.20)';
-            rr(-iconS * 0.62, -iconS * 0.62, iconS * 1.24, iconS * 1.24, 16);
-            ctx.fill();
-          }
-          ctx.restore();
-          /* splash icon: laughing face in the teal rounded box */
-          drawFaceLogo(iconCx - iconS / 2, iconCy - iconS / 2, iconS);
-          if (clicked) {
-            ctx.strokeStyle = TEAL;
-            ctx.lineWidth = 2.5;
-            rr(iconCx - iconS / 2, iconCy - iconS / 2, iconS, iconS, 16);
-            ctx.stroke();
-          }
-          ctx.font = '700 13px "IBM Plex Mono", monospace';
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText('AMBALAMUSE.exe', iconCx, iconCy + iconS / 2 + 20);
-          if (clicked && t < 1.45) {
-            var ringP = cl01((t - 1.0) / 0.45);
-            ctx.strokeStyle = 'rgba(103,232,249,' + (0.9 * (1 - ringP)) + ')';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(iconCx + iconS * 0.16, iconCy + iconS * 0.20,
-                    8 + ringP * 34, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          /* cursor glides in and clicks */
-          var curP = easeOut((t - 0.12) / 0.83);
-          var curX = lerp(iconCx + W * 0.30, iconCx + iconS * 0.16, curP);
-          var curY = lerp(iconCy + playH * 0.27, iconCy + iconS * 0.20, curP);
-          ctx.save();
-          ctx.translate(curX, curY);
-          if (t >= 1.0 && t < 1.18) ctx.scale(0.85, 0.85);
-          ctx.beginPath();
-          ctx.moveTo(0, 0); ctx.lineTo(0, 26); ctx.lineTo(7, 20);
-          ctx.lineTo(11, 30); ctx.lineTo(15, 28); ctx.lineTo(11, 18);
-          ctx.lineTo(19, 18); ctx.closePath();
-          ctx.fillStyle = '#ffffff'; ctx.fill();
-          ctx.strokeStyle = 'rgba(6,9,20,0.9)';
-          ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
-          ctx.restore();
-        }
-
-        /* --- beat 2: window opens, he jumps out, belt snagged --- */
-        var winP = easeOut((t - 1.15) / 0.38);
-        var winW = lerp(iconS, Math.min(W * 0.76, 540), winP);
-        var winH = lerp(iconS, Math.min(playH * 0.60, 380), winP);
-        var winCx = lerp(iconCx, cx, winP);
-        var winCy = lerp(iconCy, cy, winP);
-        if (t >= 1.15 && t < 4.4) {
-          ctx.save();
-          ctx.globalAlpha = t > 3.8 ? clamp(1 - (t - 3.8) / 0.6, 0, 1) : 1;
-          ctx.shadowColor = 'rgba(0,0,0,0.6)';
-          ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
-          ctx.fillStyle = '#0d1a33';
-          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.fill();
-          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-          ctx.save();
-          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.clip();
-          ctx.fillStyle = '#1a2c50';
-          ctx.fillRect(winCx - winW / 2, winCy - winH / 2, winW, 30);
-          var bodyGrad = ctx.createLinearGradient(0, winCy - winH / 2,
-                                                  0, winCy + winH / 2);
-          bodyGrad.addColorStop(0, '#0b2748');
-          bodyGrad.addColorStop(1, '#06333a');
-          ctx.fillStyle = bodyGrad;
-          ctx.fillRect(winCx - winW / 2, winCy - winH / 2 + 30,
-                       winW, winH - 30);
-          ctx.font = '600 12px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'left';
-          ctx.fillStyle = 'rgba(103,232,249,0.55)';
-          var codeLines = ['> boot ambalamuse.exe', '> prompt: yang bener!',
-                           '> tempe: beterbangan', '> gas...'];
-          for (var li = 0; li < codeLines.length; li++) {
-            ctx.fillText(codeLines[li], winCx - winW / 2 + 18,
-                         winCy - winH / 2 + 58 + li * 22);
-          }
-          ctx.restore();
-          var dotC = ['#ff6b5e', '#f5c86b', '#3ddc84'];
-          for (var d = 0; d < 3; d++) {
-            ctx.fillStyle = dotC[d];
-            ctx.beginPath();
-            ctx.arc(winCx - winW / 2 + 18 + d * 17, winCy - winH / 2 + 15,
-                    5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.font = '600 11.5px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'left';
-          ctx.fillStyle = 'rgba(232,242,255,0.95)';
-          ctx.fillText('AMBALAMUSE.exe', winCx - winW / 2 + 70,
-                       winCy - winH / 2 + 16);
-          ctx.strokeStyle = 'rgba(45,212,191,0.65)';
-          ctx.lineWidth = 2;
-          rr(winCx - winW / 2, winCy - winH / 2, winW, winH, 14); ctx.stroke();
-          ctx.restore();
-        }
-
-        /* Ambalamuse: jump out (2) then fall (3) */
-        var heroH = clamp(playH * 0.34, 94, 170);
-        var heroX = cx, heroY = cy, heroRot = 0;
-        var jumpP = cl01((t - 1.4) / 1.05);
-        if (t >= 1.4 && t < 2.45) {
-          heroX = lerp(cx - winW * 0.16, cx + winW * 0.30, easeOut(jumpP));
-          heroY = cy + 6 - Math.sin(jumpP * Math.PI) * playH * 0.20 +
-                  jumpP * playH * 0.08;
-          heroRot = -Math.sin(jumpP * Math.PI) * 0.20;
-        } else if (t >= 2.45 && t < 4.3) {
-          var fallP = cl01((t - 2.45) / 1.35);
-          heroX = lerp(cx + winW * 0.30, cx, easeOut(fallP));
-          heroY = lerp(cy + playH * 0.08, playH - heroH * 0.58,
-                       easeIn(fallP));
-          if (fallP > 0.8) {
-            heroY -= Math.sin((fallP - 0.8) / 0.2 * Math.PI) * 20;
-          }
-          heroRot = Math.sin(fallP * Math.PI) * 0.14;
-        }
-        if (t >= 1.4 && t < 4.3) {
-          /* belt strap snagged on the window edge */
-          if (t < 3.1) {
-            ctx.save();
-            ctx.strokeStyle = '#8a5a2b';
-            ctx.lineWidth = 7;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(heroX - heroH * 0.18, heroY + heroH * 0.20);
-            ctx.quadraticCurveTo((heroX + cx + winW / 2) / 2,
-                                 heroY + heroH * 0.34,
-                                 cx + winW / 2 - 4, cy - winH * 0.10);
-            ctx.stroke();
-            ctx.restore();
-          }
-          spr(CHARACTERS[0], heroX, heroY, heroH, heroRot,
-              t > 3.9 ? clamp(1 - (t - 3.9) / 0.4, 0, 1) : 1);
-          /* the belt itself across his waist + gold buckle */
-          ctx.save();
-          ctx.translate(heroX, heroY);
-          ctx.rotate(heroRot);
-          ctx.globalAlpha = t > 3.9 ? clamp(1 - (t - 3.9) / 0.4, 0, 1) : 1;
-          ctx.fillStyle = '#6d4420';
-          ctx.fillRect(-heroH * 0.30, heroH * 0.15, heroH * 0.60, 11);
-          ctx.fillStyle = '#ffd166';
-          ctx.fillRect(-9, heroH * 0.15 - 1, 18, 13);
-          ctx.fillStyle = '#6d4420';
-          ctx.fillRect(-5, heroH * 0.15 + 2, 10, 7);
-          ctx.restore();
-        }
-
-        /* --- beat 3: tempe flies, friends peek in --- */
-        if (t >= 2.45 && t < 4.4) {
-          var p3 = cl01((t - 2.45) / 1.35);
-          for (var ti2 = 0; ti2 < 14; ti2++) {
-            var ang = ti2 / 14 * Math.PI * 2 + hash1(ti2 * 7) * 0.5;
-            var dist = easeOut(p3) * (90 + hash1(ti2 * 13) * 190);
-            var tx2 = cx + Math.cos(ang) * dist;
-            var ty2 = cy + Math.sin(ang) * dist * 0.72 +
-                      easeIn(p3) * 60;
-            drawCollectibleIcon(ctx, tx2, ty2, 10 + hash1(ti2 * 3) * 7,
-                                ti2 * 1.3, ti2 % 4 === 0);
-          }
-          /* Ambacong hops in from the left */
-          var cong = charById('ambacong');
-          var congX = lerp(-34, 46, easeOut(p3 * 1.5));
-          var congY = playH - 86 - Math.abs(Math.sin(t * 5.2)) * 48;
-          spr(cong, congX, congY, clamp(playH * 0.30, 96, 160), 0, 1);
-          /* Iwak Tempe splashes at the right */
-          var iwak = charById('iwak-tempe');
-          var iwakX = lerp(W + 50, W - 62, easeOut(p3 * 1.5));
-          var iwakY = playH - 66 + Math.sin(t * 4.2) * 7;
-          ctx.save();
-          ctx.strokeStyle = 'rgba(103,232,249,0.8)';
-          ctx.lineWidth = 2.4;
-          for (var sp2 = -2; sp2 <= 2; sp2++) {
-            ctx.beginPath();
-            ctx.arc(iwakX + sp2 * 18, playH - 26,
-                    12 + Math.abs(sp2) * 5, Math.PI * 1.08, Math.PI * 1.92);
-            ctx.stroke();
-          }
-          ctx.fillStyle = 'rgba(165,243,252,0.9)';
-          for (var dr = 0; dr < 8; dr++) {
-            var da = hash1(dr * 17) * Math.PI;
-            ctx.beginPath();
-            ctx.arc(iwakX + Math.cos(da) * 44,
-                    playH - 30 - Math.sin(da) * (26 + hash1(dr * 5) * 30),
-                    2.6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-          spr(iwak, iwakX, iwakY, clamp(playH * 0.16, 58, 86),
-              Math.sin(t * 3.4) * 0.10, 1);
-          /* King Fuad jetpacks across the top */
-          var fuad = charById('king-fuad');
-          var fuadX = lerp(-100, W + 100, easeIn(p3) * 0.4 + p3 * 0.6);
-          var fuadY = playH * 0.17 + Math.sin(t * 6) * 5;
-          ctx.save();
-          var flameLen = 54 + Math.sin(t * 34) * 12;
-          var fg = ctx.createLinearGradient(fuadX - 46, fuadY,
-                                            fuadX - 46 - flameLen, fuadY);
-          fg.addColorStop(0, 'rgba(255,244,214,0.95)');
-          fg.addColorStop(0.4, 'rgba(255,160,60,0.85)');
-          fg.addColorStop(1, 'rgba(255,80,40,0)');
-          ctx.fillStyle = fg;
-          ctx.beginPath();
-          ctx.moveTo(fuadX - 44, fuadY - 9);
-          ctx.lineTo(fuadX - 46 - flameLen, fuadY);
-          ctx.lineTo(fuadX - 44, fuadY + 9);
-          ctx.closePath(); ctx.fill();
-          ctx.restore();
-          spr(fuad, fuadX, fuadY, clamp(playH * 0.15, 52, 78), 0, 1);
-        }
-
-        /* --- beat 4: logo drops, everyone poses --- */
-        if (t >= 3.8) {
-          var p4 = cl01((t - 3.8) / 0.75);
-          ctx.fillStyle = 'rgba(4,8,18,' + (0.55 * easeOut(p4)) + ')';
-          ctx.fillRect(0, 0, W, playH);
-          var logoSize = clamp(W * 0.105, 34, 74);
-          var logoY = lerp(-60, playH * (landscape ? 0.25 : 0.22),
-                           bounceOut(p4));
-          logoSize = drawWordmark(cx, logoY, logoSize);
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          var quoteA = cl01((t - 4.35) / 0.4);
-          if (quoteA > 0) {
-            ctx.globalAlpha = quoteA;
-            ctx.font = '600 ' + clamp(logoSize * 0.36, 14, 26) +
-                       'px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(219,230,255,0.95)';
-            ctx.fillText('"klo ngeprompt yang bener!"',
-                         cx, logoY + logoSize * 0.78);
-            ctx.globalAlpha = 1;
-          }
-          /* all eight pose: one row landscape, 4x2 portrait */
-          var poseA = cl01((t - 4.15) / 0.45);
-          if (poseA > 0) {
-            var cols = landscape ? 8 : 4;
-            var slot = W / cols;
-            for (var ci = 0; ci < CHARACTERS.length; ci++) {
-              var c = CHARACTERS[ci];
-              var col = ci % cols, row = Math.floor(ci / cols);
-              var baseY = landscape ? playH - 14
-                : playH * (row === 0 ? 0.66 : 0.97);
-              var ph = landscape ? clamp(playH * 0.36, 76, 110)
-                                 : clamp(playH * 0.20, 92, 132);
-              ph = Math.min(ph, slot * 1.18 / c.aspect);
-              var px2 = slot * col + slot / 2;
-              var py2 = baseY - ph / 2 + (1 - easeOut(poseA)) * 36 +
-                        Math.sin(t * 3 + ci * 1.4) * 3;
-              spr(c, px2, py2, ph, Math.sin(t * 2.2 + ci) * 0.03, poseA);
-            }
-          }
-        }
-
-        /* skip hint */
-        if (t > 0.35 && t < 5.3) {
-          ctx.font = '600 11.5px "IBM Plex Mono", monospace';
-          var skipText = 'tap buat skip';
-          var skipW = ctx.measureText(skipText).width + 26;
-          ctx.fillStyle = 'rgba(8,18,36,0.72)';
-          rr(W - skipW - 12, 12, skipW, 27, 13); ctx.fill();
-          ctx.strokeStyle = 'rgba(148,197,255,0.5)';
-          ctx.lineWidth = 1.2;
-          rr(W - skipW - 12, 12, skipW, 27, 13); ctx.stroke();
-          ctx.fillStyle = 'rgba(219,230,255,0.92)';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(skipText, W - skipW / 2 - 12, 26);
-        }
-
-        /* --- beat 5: fade out to the menu --- */
-        if (t >= 5.3) {
-          ctx.fillStyle = 'rgba(5,7,15,' + cl01((t - 5.3) / 0.7) + ')';
-          ctx.fillRect(0, 0, W, playH);
-        }
-      }
-
       function drawTitle() {
         var geom = menuLayout();
         var cx = W / 2;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        drawLogoLockup(cx, geom.titleY, geom.titleSize);
+        ctx.font = '700 ' + geom.titleSize + 'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = selectedChar.accent;
+        ctx.globalAlpha = 0.9;
+        ctx.fillText('AMBALAMUSE', cx + 2, geom.titleY + 3);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = CREAM;
+        ctx.fillText('AMBALAMUSE', cx, geom.titleY);
 
         ctx.font = '600 ' + clamp(geom.titleSize * 0.34, 13, 24) + 'px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
@@ -10568,7 +10093,6 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
-          'OPENING: animasi pembuka 6 detik — tap buat skip',
           'POWER-UP: tempe emas = efek khas tiap dunia',
           'COMBO TEMPE: ambil beruntun, ke-5 bayar dobel',
           'BOSS PER WORLD tiap skor 50, hadiah +10 tempe',
@@ -11429,8 +10953,7 @@
         if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
             state !== 'achievements' && state !== 'ghostshare' &&
-            state !== 'story' && state !== 'storylore' &&
-            state !== 'intro') drawBird();
+            state !== 'story' && state !== 'storylore') drawBird();
         drawPowerAura();
         drawExpression();
         drawReactiveFront();
@@ -11460,8 +10983,7 @@
         ctx.globalAlpha = 1;
         ctx.restore();
 
-        if (state === 'intro') drawIntro();
-        else if (state === 'title') drawTitle();
+        if (state === 'title') drawTitle();
         else if (state === 'characters') drawCharacters();
         else if (state === 'leaderboard') drawLeaderboard();
         else if (state === 'daily') drawDaily();
@@ -11678,11 +11200,10 @@
       layout();
       reset(true);
       checkAchievements(!achStored); /* veteran progress seeds silently */
-      /* opening first (every open, tap to skip); then first-run
-         tutorial / changelog-once / menu, via finishIntro() */
-      if (!tutorialSeen) tutorialStep = 0;
-      introT = 0;
-      state = 'intro';
+      /* launch straight in: first-run tutorial, changelog-once for a
+         returning player, otherwise the menu (reset(true) above) */
+      if (!tutorialSeen) { tutorialStep = 0; state = 'tutorial'; }
+      else if (pendingChangelog) state = 'changelog';
       requestAnimationFrame(frame);
 
       /* small handle for automated play-testing */
@@ -11804,9 +11325,6 @@
                      back: toScreen(storyLayout().back),
                      loreButtons: { main: toScreen(storyLoreLayout().main),
                                     back: toScreen(storyLoreLayout().back) } },
-            intro: { t: introT, dur: INTRO_DUR,
-                     beat: introT < 1.2 ? 1 : introT < 2.45 ? 2
-                           : introT < 3.8 ? 3 : introT < 5.3 ? 4 : 5 },
             replay: { frames: replayFrames.length, playing: replay.playing,
                       t: replay.t, dur: replay.dur,
                       frameScore: replay.frame ? replay.frame.score : null },
@@ -11960,8 +11478,6 @@
         debugTriggerUpdate: function () { spawnUpdatePopup(); },
         debugTriggerPacket: function () { packetT = 0.6; reactiveSeen.packetLoss = true; },
         debugSetExpression: function (kind) { setExpression(kind, 1.2); },
-        debugSetIntro: function (t) { state = 'intro'; introT = t; },
-        debugFinishIntro: function () { finishIntro(); },
         debugActivatePower: function () { activatePower(); return power.kind; },
         debugSetCombo: function (n) { combo = n; },
         debugStartBoss: function () { startBoss(); return bossDef().name; },
