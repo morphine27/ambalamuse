@@ -104,7 +104,7 @@
     </style>
   </head>
   <body>
-    <canvas id="game" role="img" aria-label="AMBALAMUSE — game terbang. Menu utama: MAIN untuk bermain, KARAKTER untuk memilih Ambalamuse, Iwak Tempe, Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, Mas Amba Pendaki, Lord Reza Auditore, PENCAPAIAN untuk misi jangka panjang, GHOST untuk balapan melawan bayangan run terbaik dan berbagi kode ghost, CERITA untuk Mode Cerita Rongawi, SUARA untuk menyalakan atau mematikan suara. Saat bermain, ketuk layar atau tekan spasi untuk mengepak melewati celah di antara rintangan sesuai tema dunia karakternya, dan ketuk tombol pause atau tekan Esc untuk jeda."></canvas>
+    <canvas id="game" role="img" aria-label="AMBALAMUSE — game terbang. Menu utama: MAIN untuk bermain, KARAKTER untuk memilih Ambalamuse, Iwak Tempe, Ambacong, King Fuad, Ambalanak, Ambatron, HambaTuhan, Mas Amba Pendaki, Lord Reza Auditore, PENCAPAIAN untuk misi jangka panjang, GHOST untuk balapan melawan bayangan run terbaik dan berbagi kode ghost, CERITA untuk Mode Cerita Rongawi, SUARA untuk menyalakan atau mematikan suara. Saat bermain, ketuk layar atau tekan spasi untuk mengepak melewati celah di antara rintangan berbentuk khas dunia karakternya (pohon berkanopi di hutan Suki, speaker bertumpuk di disco Milos, jendela cascade di VM, dan seterusnya di semua world, hitbox mengikuti bentuknya, rintangan bereaksi pas didekati dan meledakkan efek khas world pas celah dilewati), dan ketuk tombol pause atau tekan Esc untuk jeda."></canvas>
     <div id="safeProbe" aria-hidden="true"></div>
     <button id="pauseBtn" type="button" aria-label="Jeda">❚❚</button>
     <input id="nameInput" type="text" maxlength="14" autocomplete="nickname"
@@ -1788,7 +1788,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-font-overflow-fix';
+      var BUILD_VERSION = '2026.12.12-rintangan-bersiluet';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -4517,6 +4517,7 @@
               pl.score += 1;
               if (pl.afterburnerT > 0) pl.score += 1;
               scoredAny = true;
+              obstaclePassFx(pl.char.theme, ob, false);
               burst(pl.x + 18, pl.y - 14, 6, pl.char.accent, 80, 0.4);
             }
             if (ob.x + ob.w < -70) pl.obstacles.splice(i, 1);
@@ -4530,10 +4531,8 @@
           if (!dead) {
             for (var j = 0; j < pl.obstacles.length; j++) {
               var o = pl.obstacles[j];
-              if (circleRect(pl.x, pl.y, hitR, o.x + 5, laneTop - 40,
-                             o.w - 10, o.gapTop - laneTop + 35) ||
-                  circleRect(pl.x, pl.y, hitR, o.x + 5, o.gapBottom + 5,
-                             o.w - 10, laneBot - o.gapBottom + 35)) {
+              if (obstacleHit(pl.char.theme, o, true, pl.x, pl.y, hitR) ||
+                  obstacleHit(pl.char.theme, o, false, pl.x, pl.y, hitR)) {
                 dead = true;
                 break;
               }
@@ -4670,6 +4669,7 @@
         playH = keepPlayH;
         ctx.restore();
         /* themed obstacles (absolute coords, clipped to the lane) */
+        obFocus.x = pl.x; obFocus.y = pl.y;
         for (var i = 0; i < pl.obstacles.length; i++) {
           drawObstacle(pl.obstacles[i], true);
           drawObstacle(pl.obstacles[i], false);
@@ -4685,6 +4685,7 @@
         ctx.restore();
         /* trails/particles: shared arrays, but the lane clip keeps
            each player's effects inside their own world */
+        drawGapRings();
         drawBinaryTrail();
         drawFxTrail();
         drawBubbles();
@@ -11463,9 +11464,12 @@
             ctx.strokeStyle = hexA(def.color, pulse);
             ctx.lineWidth = 2;
             ctx.setLineDash([7, 6]);
-            rr(ob.x - 4, 6, ob.w + 8, ob.gapTop - 2, 8); ctx.stroke();
-            rr(ob.x - 4, ob.gapBottom + 4, ob.w + 8,
-               playH - ob.gapBottom - 10, 8); ctx.stroke();
+            [true, false].forEach(function (isTop) {
+              silhouettePath(ob, isTop,
+                obstacleProfile('stream', obstacleVariantOf(ob, isTop),
+                                isTop, obstacleSeedOf(ob, isTop)), 4);
+              ctx.stroke();
+            });
             ctx.setLineDash([]);
             drawGhostLabel('✕ DIMUTE', ob.x + ob.w / 2,
                            (ob.gapTop + ob.gapBottom) / 2,
@@ -12728,80 +12732,132 @@
         ctx.globalAlpha = 1;
       }
       function drawStreamObstacle(ob, isTop) {
-        /* rintangan = tumpukan pop-up alert donasi / mediashare */
+        /* rintangan = tumpukan pop-up alert donasi / mediashare,
+           kartu-kartu beda lebar bergeser mengikuti profil,
+           memantul halus; makin dekat pemain makin heboh */
         var x = ob.x, w = ob.w;
-        var edgeY = isTop ? ob.gapTop : ob.gapBottom;
-        var y0 = isTop ? -26 : edgeY;
-        var y1 = isTop ? edgeY : playH + 26;
-        var h = Math.max(6, y1 - y0);
-        var variant = isTop ? (ob.topVariant || 0) : (ob.botVariant || 0);
-        ctx.fillStyle = 'rgba(0,0,0,0.38)';
-        ctx.fillRect(x + 4, y0 + 5, w, h);
-        ctx.save();
-        ctx.beginPath(); ctx.rect(x, y0, w, h); ctx.clip();
-        ctx.fillStyle = '#1b1033';
-        ctx.fillRect(x, y0, w, h);
-        var cardH = 64;
-        var startY = isTop ? edgeY - cardH : edgeY;
+        var edgeY = obstacleEdgeY(ob, isTop);
         var dir = isTop ? -1 : 1;
-        for (var i = 0; i * cardH < h + cardH; i++) {
-          var cy = startY + dir * i * cardH;
-          var top = isTop ? cy : cy;
-          ctx.fillStyle = i % 2 ? 'rgba(56,32,96,0.96)'
-                                : 'rgba(42,24,78,0.96)';
-          rr(x + 4, top + 3, w - 8, cardH - 6, 10); ctx.fill();
+        var h = obstacleH(ob, isTop);
+        var seed = obstacleSeedOf(ob, isTop);
+        var prof = obstacleProfile('stream',
+                                   obstacleVariantOf(ob, isTop),
+                                   isTop, seed);
+        var prox = obstacleProx(ob);
+        var variant = obstacleVariantOf(ob, isTop);
+        function at(d) { return edgeY + dir * d; }
+
+        ctx.save();
+        ctx.globalAlpha = 0.05 + prox * 0.09;
+        ctx.fillStyle = '#c084fc';
+        silhouettePath(ob, isTop, prof, 5 + prox * 5);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(5, 7);
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.fill();
+        ctx.restore();
+
+        var cardH = 64;
+        var cardCount = Math.ceil(h / cardH);
+        for (var band = cardCount - 1; band >= 0; band--) {
+          var d0 = band * cardH;
+          var d1 = Math.min(h, d0 + cardH);
+          var p = profileAt(prof, d0 + 1);
+          var bounce = Math.sin(time * (3 + prox * 5) + band * 1.4 + seed) *
+                       (1 + prox * 2.6) * (band === 0 ? 1 : 0.5);
+          var cardCx = x + w / 2 + p.center * w;
+          var cardHalf = p.half * w / 2;
+          var cardX = cardCx - cardHalf;
+          var cardW = cardHalf * 2;
+          var cardY = Math.min(at(d0), at(d1)) + bounce * dir * 0.4;
+          var thisH = Math.abs(at(d1) - at(d0));
+          if (thisH < 20) continue;
+          var top = cardY;
+          var dim = band === 0 ? 1 : Math.max(0.6, 1 - band * 0.13);
+          ctx.save();
+          ctx.globalAlpha = dim;
+          ctx.fillStyle = band % 2 ? 'rgba(56,32,96,0.97)'
+                                   : 'rgba(42,24,78,0.97)';
+          rr(cardX + 2, top + 3, cardW - 4, thisH - 6, 10); ctx.fill();
           ctx.strokeStyle = variant === 0 ? 'rgba(192,132,252,0.85)'
                                           : 'rgba(103,232,249,0.8)';
           ctx.lineWidth = 1.6;
-          rr(x + 4, top + 3, w - 8, cardH - 6, 10); ctx.stroke();
+          rr(cardX + 2, top + 3, cardW - 4, thisH - 6, 10); ctx.stroke();
+          /* strip RGB di sisi kartu */
+          var hueC = (uiTime * 60 + seed + band * 40) % 360;
+          ctx.fillStyle = 'hsl(' + hueC + ',95%,62%)';
+          ctx.fillRect(cardX + 2, top + 8, 3.4, thisH - 16);
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           if (variant === 0) {
+            /* lonceng donasi bergetar pas dekat */
+            var bellShake = Math.sin(time * (8 + prox * 14) + seed) *
+                            prox * 0.35;
+            ctx.save();
+            ctx.translate(cardX + 20, top + 19);
+            ctx.rotate(bellShake);
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(0, -2, 6, Math.PI, 0);
+            ctx.lineTo(7, 5); ctx.lineTo(-7, 5);
+            ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 7.5, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
             ctx.font = '700 12px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = '#ffffff';
-            ctx.fillText('🔔 DONASI', x + 14, top + 19);
+            ctx.fillText('DONASI', cardX + 32, top + 19);
             ctx.font = '600 10px "IBM Plex Mono", monospace';
             ctx.fillStyle = '#e9d5ff';
-            ctx.fillText('"bang udah…"', x + 14, top + 38);
+            ctx.fillText('"bang udah…"', cardX + 14, top + 38);
             ctx.fillStyle = '#fbbf24';
-            ctx.fillText('+' + (10 + ((ob.seed + i * 37) % 90)) + 'rb',
-                         x + 14, top + 52);
+            ctx.fillText('+' + (10 + ((seed + band * 37) % 90)) + 'rb',
+                         cardX + 14, top + 52);
           } else {
-            /* mediashare: tombol play + progress bar */
             ctx.fillStyle = '#67e8f9';
             ctx.beginPath();
-            ctx.arc(x + 22, top + 24, 11, 0, Math.PI * 2);
+            ctx.arc(cardX + 22, top + 24, 11, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = '#0b0718';
             ctx.beginPath();
-            ctx.moveTo(x + 18, top + 17);
-            ctx.lineTo(x + 18, top + 31);
-            ctx.lineTo(x + 29, top + 24);
+            ctx.moveTo(cardX + 18, top + 17);
+            ctx.lineTo(cardX + 18, top + 31);
+            ctx.lineTo(cardX + 29, top + 24);
             ctx.closePath(); ctx.fill();
-            ctx.font = '700 ' + clamp((w - 48) / 6.4, 7.5, 11.5) +
+            ctx.font = '700 ' + clamp((cardW - 48) / 6.4, 7.5, 11.5) +
                        'px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = '#ffffff';
-            ctx.fillText('MEDIASHARE', x + 40, top + 19);
+            ctx.fillText('MEDIASHARE', cardX + 40, top + 19);
             ctx.font = '600 9.5px "IBM Plex Mono", monospace';
             ctx.fillStyle = 'rgba(190,230,255,0.85)';
-            ctx.fillText('antrian #' + (3 + ((ob.seed + i * 13) % 40)),
-                         x + 40, top + 34);
+            ctx.fillText('antrian #' + (3 + ((seed + band * 13) % 40)),
+                         cardX + 40, top + 34);
             ctx.fillStyle = 'rgba(255,255,255,0.18)';
-            rr(x + 14, top + 46, w - 28, 6, 3); ctx.fill();
+            rr(cardX + 14, top + 46, cardW - 28, 6, 3); ctx.fill();
             ctx.fillStyle = '#67e8f9';
-            var prog = 0.25 + hash1(ob.seed + i * 3.3) * 0.65;
-            rr(x + 14, top + 46, (w - 28) * prog, 6, 3); ctx.fill();
+            var prog = 0.25 + hash1(seed + band * 3.3) * 0.65;
+            rr(cardX + 14, top + 46, (cardW - 28) * prog, 6, 3); ctx.fill();
           }
+          ctx.restore();
         }
-        ctx.restore();
-        /* cap RGB di tepi celah */
-        var hue2 = (uiTime * 40 + ob.seed) % 360;
+
+        drawObstacleOverhang('stream', ob, isTop, prof, prox);
+        /* cap RGB di tepi celah selebar kartu terdepan */
+        var p0 = profileAt(prof, 7);
+        var capCx = x + w / 2 + p0.center * w;
+        var capHalf = p0.half * w / 2;
+        var hue2 = (uiTime * 40 + seed) % 360;
         ctx.save();
         ctx.shadowColor = 'hsl(' + hue2 + ',95%,65%)';
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 12 + prox * 10;
         ctx.fillStyle = 'hsl(' + hue2 + ',95%,62%)';
-        ctx.fillRect(x - 2, isTop ? edgeY - 5 : edgeY, w + 4, 5);
+        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 5 : edgeY,
+                     capHalf * 2, 5);
         ctx.restore();
       }
+
       function playLordRezaDeath() {
         /* "bang udah bang" procedural: tiga suku kata capek menurun
            + ding alert donasi + blip chat spam. Tanpa klip asli. */
@@ -17442,34 +17498,51 @@
         ctx.fillStyle = hg;
         ctx.fillRect(0, playH - 90, W, 90);
       }
-      /* pilar kristal rune bermahkota emas (rintangan LEGEND) */
+      /* pilar kristal rune bermahkota emas (rintangan LEGEND):
+         pecahan kristal meruncing di ujung celah, melebar di
+         badan, pecahan kecil melayang + ring rune berputar */
       function drawLegendObstacle(ob, isTop) {
         var x = ob.x, w = ob.w;
-        var edgeY = isTop ? ob.gapTop : ob.gapBottom;
-        var y0 = isTop ? -26 : edgeY;
-        var y1 = isTop ? edgeY : playH + 26;
-        var h = Math.max(6, y1 - y0);
-        var seed = (ob.seed || 0) + (isTop ? 0 : 7919);
-        var variant = isTop ? (ob.topVariant || 0) : (ob.botVariant || 0);
+        var edgeY = obstacleEdgeY(ob, isTop);
         var dir = isTop ? -1 : 1;
+        var h = obstacleH(ob, isTop);
+        var seed = obstacleSeedOf(ob, isTop);
+        var variant = obstacleVariantOf(ob, isTop);
+        var prof = obstacleProfile('legend', variant, isTop, seed);
+        var prox = obstacleProx(ob);
         function at(d) { return edgeY + dir * d; }
         function rnd(k) { return hash1(seed * 0.137 + k * 17.31); }
+        function cxAt(d) { return x + w / 2 + profileAt(prof, d).center * w; }
+        function halfAt(d) { return profileAt(prof, d).half * w / 2; }
         var cols = variant === 0
           ? { deep: '#1e063d', mid: '#4c1d95', lite: '#8b5cf6',
               core: '#c084fc', gem: '#f0abfc' }
           : { deep: '#2a0a2e', mid: '#701a75', lite: '#b83ac4',
               core: '#67e8f9', gem: '#ffd166' };
-        ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        ctx.fillRect(x + 5, y0 + 6, w, h);
+
         ctx.save();
-        ctx.beginPath(); ctx.rect(x, y0, w, h); ctx.clip();
+        ctx.globalAlpha = 0.06 + prox * 0.10;
+        ctx.fillStyle = cols.core;
+        silhouettePath(ob, isTop, prof, 6 + prox * 6);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(5, 7);
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.clip();
         var bg2 = ctx.createLinearGradient(x, 0, x + w, 0);
         bg2.addColorStop(0, cols.deep);
         bg2.addColorStop(0.38, cols.mid);
         bg2.addColorStop(0.62, cols.lite);
         bg2.addColorStop(1, cols.deep);
         ctx.fillStyle = bg2;
-        ctx.fillRect(x, y0, w, h);
+        ctx.fillRect(x - 14, Math.min(edgeY, at(h)), w + 28, h);
         /* faset kristal: segitiga berselang terang/gelap */
         var fh = 52;
         for (var fy2 = -fh; fy2 < h + fh; fy2 += fh) {
@@ -17479,54 +17552,49 @@
                                   : 'rgba(0,0,0,0.20)';
           ctx.beginPath();
           if (seg % 2) {
-            ctx.moveTo(x, yy); ctx.lineTo(x + w, yy + fh);
-            ctx.lineTo(x, yy + fh);
+            ctx.moveTo(x - 14, yy); ctx.lineTo(x + w + 14, yy + fh);
+            ctx.lineTo(x - 14, yy + fh);
           } else {
-            ctx.moveTo(x + w, yy); ctx.lineTo(x + w, yy + fh);
-            ctx.lineTo(x, yy + fh);
+            ctx.moveTo(x + w + 14, yy); ctx.lineTo(x + w + 14, yy + fh);
+            ctx.lineTo(x - 14, yy + fh);
           }
           ctx.closePath(); ctx.fill();
           ctx.strokeStyle = 'rgba(255,255,255,0.13)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(x, yy + fh); ctx.lineTo(x + w, yy + fh);
+          ctx.moveTo(x - 14, yy + fh); ctx.lineTo(x + w + 14, yy + fh);
           ctx.stroke();
         }
-        /* inti energi vertikal berdenyut */
-        var corePulse = 0.55 + 0.45 * Math.sin(time * 3 + seed);
+        /* inti energi vertikal berdenyut, makin terang pas dekat */
+        var corePulse = 0.55 + 0.45 * Math.sin(time * (3 + prox * 3) + seed);
         var cg = ctx.createLinearGradient(x + w * 0.30, 0, x + w * 0.70, 0);
         cg.addColorStop(0, 'rgba(255,255,255,0)');
-        cg.addColorStop(0.5, hexA(cols.core, 0.34 * corePulse + 0.12));
+        cg.addColorStop(0.5, hexA(cols.core,
+          0.34 * corePulse + 0.12 + prox * 0.18));
         cg.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = cg;
-        ctx.fillRect(x + w * 0.30, y0, w * 0.40, h);
+        ctx.fillRect(x + w * 0.30, Math.min(edgeY, at(h)), w * 0.40, h);
         /* kolom rune prompt + berlian kecil di sisi */
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var glyphs = ['>_', '_', '>', '>_'];
-        for (var gy = 58; gy < h - 18; gy += 56) {
+        for (var gy = 72; gy < h - 18; gy += 56) {
           var gi = Math.floor(gy / 56);
           var gAlpha = 0.38 + 0.30 * Math.abs(Math.sin(time * 2 + seed + gi));
           ctx.font = '700 13px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(255,209,102,' + gAlpha + ')';
           ctx.fillText(glyphs[(gi + Math.floor(rnd(gi) * 4)) % 4],
-                       x + w / 2, at(gy));
-          legendDiamond(x + w * 0.20, at(gy + 26), 7, 11,
+                       cxAt(gy), at(gy));
+          legendDiamond(cxAt(gy) - halfAt(gy) * 0.62, at(gy + 26), 7, 11,
                         cols.gem, gAlpha * 0.9);
-          legendDiamond(x + w * 0.80, at(gy + 26), 7, 11,
+          legendDiamond(cxAt(gy) + halfAt(gy) * 0.62, at(gy + 26), 7, 11,
                         cols.core, gAlpha * 0.9);
         }
-        /* trim emas tepi pilar */
-        ctx.fillStyle = 'rgba(255,209,102,0.85)';
-        ctx.fillRect(x, y0, 2.6, h);
-        ctx.fillRect(x + w - 2.6, y0, 2.6, h);
-        ctx.fillStyle = hexA(cols.core, 0.55);
-        ctx.fillRect(x + 4.6, y0, 1.6, h);
-        ctx.fillRect(x + w - 6.2, y0, 1.6, h);
-        /* mahkota kristal di ujung celah: band emas + gigi kristal
-           menunjuk ke dalam + permata tengah (semua di dalam rect) */
-        var capH = Math.min(30, h);
-        var capY = Math.min(edgeY, at(capH));
-        var capG = ctx.createLinearGradient(0, capY, 0, capY + capH);
+        /* mahkota emas dekat ujung kristal: band mengikuti lebar
+           profil + permata tengah berdenyut */
+        var capD = 30;
+        var capCx = cxAt(capD), capHalf = halfAt(capD);
+        var capY = Math.min(at(capD - 14), at(capD + 14));
+        var capG = ctx.createLinearGradient(0, capY, 0, capY + 28);
         if (isTop) {
           capG.addColorStop(0, '#7c2d12');
           capG.addColorStop(0.55, '#b45309');
@@ -17537,48 +17605,41 @@
           capG.addColorStop(1, '#7c2d12');
         }
         ctx.fillStyle = capG;
-        ctx.fillRect(x, capY, w, capH);
+        ctx.fillRect(capCx - capHalf, capY, capHalf * 2, 28);
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(x, isTop ? capY + capH - 3 : capY, w, 3);
-        var teeth = 5, toothW = w / teeth;
-        for (var ti = 0; ti < teeth; ti++) {
-          var tx3 = x + ti * toothW;
-          ctx.fillStyle = ti % 2 ? cols.lite : cols.core;
-          ctx.beginPath();
-          ctx.moveTo(tx3 + 2, at(capH));
-          ctx.lineTo(tx3 + toothW / 2, at(capH + 17));
-          ctx.lineTo(tx3 + toothW - 2, at(capH));
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.40)';
-          ctx.beginPath();
-          ctx.moveTo(tx3 + toothW / 2, at(capH + 17));
-          ctx.lineTo(tx3 + toothW - 2, at(capH));
-          ctx.lineTo(tx3 + toothW / 2, at(capH));
-          ctx.closePath(); ctx.fill();
-        }
-        /* permata tengah mahkota berdenyut */
-        var gemPulse = 0.6 + 0.4 * Math.sin(time * 3.4 + seed);
-        var gemY = at(capH * 0.52);
-        var gemGlow = ctx.createRadialGradient(x + w / 2, gemY, 2,
-                                               x + w / 2, gemY, 30);
+        ctx.fillRect(capCx - capHalf, isTop ? capY + 25 : capY,
+                     capHalf * 2, 3);
+        var gemPulse = 0.6 + 0.4 * Math.sin(time * (3.4 + prox * 3) + seed);
+        var gemY = at(capD);
+        var gemGlow = ctx.createRadialGradient(capCx, gemY, 2,
+                                               capCx, gemY, 30);
         gemGlow.addColorStop(0, hexA(cols.gem, 0.55 * gemPulse));
         gemGlow.addColorStop(1, hexA(cols.gem, 0));
         ctx.fillStyle = gemGlow;
-        ctx.fillRect(x + w / 2 - 30, gemY - 30, 60, 60);
-        legendDiamond(x + w / 2, gemY, 17, 24, cols.gem, 0.95);
-        legendDiamond(x + w / 2, gemY, 8, 13, '#ffffff', 0.9);
-        legendSparkle(x + w * 0.22, at(capH * 0.5), 6 + gemPulse * 3,
-                      '#ffffff', gemPulse * 0.8);
-        legendSparkle(x + w * 0.78, at(capH * 0.5), 5 + gemPulse * 3,
-                      '#ffd166', gemPulse * 0.8);
-        /* garis cahaya persis di tepi celah: batas hitbox terbaca */
-        ctx.fillStyle = 'rgba(255,246,220,0.95)';
-        ctx.fillRect(x, isTop ? edgeY - 3 : edgeY, w, 3);
+        ctx.fillRect(capCx - 30, gemY - 30, 60, 60);
+        legendDiamond(capCx, gemY, 17, 24, cols.gem, 0.95);
+        legendDiamond(capCx, gemY, 8, 13, '#ffffff', 0.9);
+        legendSparkle(capCx - capHalf * 0.62, gemY,
+                      6 + gemPulse * 3, '#ffffff', gemPulse * 0.8);
+        legendSparkle(capCx + capHalf * 0.62, gemY,
+                      5 + gemPulse * 3, '#ffd166', gemPulse * 0.8);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(255,209,102,0.40)';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(x + 0.7, y0 + 0.7, w - 1.4, h - 1.4);
+
+        drawObstacleOverhang('legend', ob, isTop, prof, prox);
+
+        /* garis tepi siluet emas + rim terang di ujung celah */
+        ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+        ctx.lineWidth = 1.6;
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.stroke();
+        var p0 = profileAt(prof, 4);
+        var rimCx = x + w / 2 + p0.center * w;
+        var rimHalf = Math.max(6, p0.half * w / 2);
+        ctx.fillStyle = 'rgba(255,246,220,0.95)';
+        ctx.fillRect(rimCx - rimHalf, isTop ? edgeY - 3 : edgeY,
+                     rimHalf * 2, 3);
       }
+
       /* lantai marmer kosmik di bawah playfield */
       function drawLegendFloor() {
         var y = playTop + playH;
@@ -19133,7 +19194,17 @@
           p.life -= dt;
           if (p.life <= 0) { particles.splice(i, 1); continue; }
           p.x += p.vx * dt; p.y += p.vy * dt;
-          p.vy += 420 * dt; p.vx *= (1 - 1.6 * dt);
+          if (p.sway) {
+            p.x += Math.sin(time * 3.1 + (p.phase || 0)) * p.sway * dt;
+          }
+          if (p.vr) p.rot = (p.rot || 0) + p.vr * dt;
+          p.vy += (p.grav != null ? p.grav : 420) * dt;
+          p.vx *= (1 - (p.shape ? 0.7 : 1.6) * dt);
+        }
+        for (i = gapRings.length - 1; i >= 0; i--) {
+          gapRings[i].life -= dt;
+          gapRings[i].r += gapRings[i].vr * dt;
+          if (gapRings[i].life <= 0) gapRings.splice(i, 1);
         }
         for (i = binaryTrail.length - 1; i >= 0; i--) {
           p = binaryTrail[i];
@@ -19543,6 +19614,7 @@
 
           trailTimer -= dt;
           if (trailTimer <= 0) { trailTimer = 0.045; emitTrail(); }
+          obstacleAmbientFx(dt);
 
           /* obstacles */
           for (i = obstacles.length - 1; i >= 0; i--) {
@@ -19576,6 +19648,7 @@
               dailyProgress('charScore', score, 'max', selectedChar.id);
               popT = 1;
               sfxScore();
+              obstaclePassFx(obstacleThemeNow(), ob, true);
               burst(bird.x + charDrawW() * 0.4, bird.y - charDrawH() * 0.3, 7, selectedChar.accent, 90, 0.45);
               /* threaded the edge without touching it: +1 bonus, once */
               if (ob.minClear <= clamp(hitR * 0.55, 8, 15) *
@@ -19810,9 +19883,10 @@
             for (i = 0; i < obstacles.length; i++) {
               var o = obstacles[i];
               if (o.destroyedT > 0) continue; /* sudah hancur */
-              var inset = 5;
-              if (circleRect(bird.x, bird.y, hitR, o.x + inset, -40, o.w - inset * 2, o.gapTop + 40 - inset) ||
-                  circleRect(bird.x, bird.y, hitR, o.x + inset, o.gapBottom + inset, o.w - inset * 2, playH - o.gapBottom + 40)) {
+              /* collision mengikuti siluet bentuk rintangan */
+              var hitTheme = obstacleThemeNow();
+              if (obstacleHit(hitTheme, o, true, bird.x, bird.y, hitR) ||
+                  obstacleHit(hitTheme, o, false, bird.x, bird.y, hitR)) {
                 if (!shieldSave(o) && !storyHeartSave(o) &&
                     !rogueShieldSave(o) && !abilityShieldSave(o) &&
                     !legendPetShieldSave(o)) {
@@ -20455,104 +20529,174 @@
       }
 
       function drawAppWindow(ob, isTop) {
+        /* jendela app CASCADE: tumpukan jendela bergeser kiri-kanan
+           beda lebar mengikuti profil — bukan satu kotak panjang.
+           Jendela terdepan (di tepi celah) yang paling besar &
+           jelas; makin jauh makin kecil/geser seperti desktop
+           beneran. Collision mengikuti tiap jendela. */
         var x = ob.x, w = ob.w;
-        var y = isTop ? -26 : ob.gapBottom;
-        var h = isTop ? ob.gapTop + 26 : playH - ob.gapBottom + 26;
-        if (h < 30) h = 30;
-        var type = isTop ? ob.topType : ob.botType;
+        var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
+        var h = obstacleH(ob, isTop);
+        var seed = obstacleSeedOf(ob, isTop);
+        var prof = obstacleProfile('vm', obstacleVariantOf(ob, isTop),
+                                   isTop, seed);
+        var prox = obstacleProx(ob);
+        var baseType = isTop ? ob.topType : ob.botType;
+        var baseIdx = APP_KEYS.indexOf(baseType);
         var lines = isTop ? ob.topLines : ob.botLines;
-        var cfg = APP_TYPES[type];
-        var radius = 10;
-        var headH = 21;
-        var headerY = isTop ? y + h - headH : y;
+        var glitchX = prox > 0.45
+          ? Math.sin(time * 47 + seed) * prox * 2.4 : 0;
+        function at(d) { return edgeY + dir * d; }
 
-        /* shadow */
-        ctx.fillStyle = 'rgba(0,0,0,0.38)';
-        rr(x + 4, y + 5, w, h, radius); ctx.fill();
-
+        /* aura + bayangan siluet cascade */
         ctx.save();
-        rr(x, y, w, h, radius); ctx.clip();
-
-        /* window body */
-        ctx.fillStyle = cfg.body;
-        ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = 'rgba(255,255,255,0.035)';
-        ctx.fillRect(x, y, w, h * 0.45);
-
-        /* content lines, anchored near the gap-facing header */
-        var fontSize = clamp(w * 0.125, 9, 11.5);
-        ctx.font = '600 ' + fontSize + 'px "IBM Plex Mono", monospace';
-        var textX = x + (type === 'files' ? 21 : 9);
-        var avail = w - (type === 'files' ? 28 : 16);
-        var wrapped = [];
-        for (var li = 0; li < lines.length; li++) {
-          var parts = wrapText(lines[li], avail);
-          for (var pi = 0; pi < parts.length; pi++) wrapped.push(parts[pi]);
-        }
-        wrapped = wrapped.slice(0, 14);
-        var lineH = fontSize * 1.45;
-        var barExtra = type === 'monitor' ? 20 : 0;
-        var blockH = wrapped.length * lineH + barExtra;
-        var cy = isTop ? headerY - 8 - blockH : y + headH + 8;
-        var palette = {
-          terminal: ['#7ef0c9', '#d9fff2', '#7ef0c9', '#5b8f83'],
-          editor: ['#8ab4ff', '#7ef0c9', '#8ab4ff', '#ff9d8a', '#8ab4ff'],
-          files: ['#f5e3bb', '#f5e3bb', '#f5e3bb', '#ffd9a0', '#f5e3bb'],
-          browser: ['#e4d7ff', '#f3e9ff', '#b9a5e8', '#ff9d8a'],
-          monitor: ['#ffb3a3', '#ffd9a0', '#f3e9e2']
-        }[type];
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        for (var i = 0; i < wrapped.length; i++) {
-          if (type === 'browser' && i === 0) {
-            ctx.fillStyle = 'rgba(255,255,255,0.07)';
-            rr(x + 6, cy - 2, w - 12, lineH + 3, 7); ctx.fill();
-            ctx.strokeStyle = 'rgba(199,146,234,0.55)'; ctx.lineWidth = 1;
-            rr(x + 6, cy - 2, w - 12, lineH + 3, 7); ctx.stroke();
-          }
-          if (type === 'files') {
-            ctx.fillStyle = 'rgba(245,200,107,0.9)';
-            rr(x + 8, cy + 2, 9, 7, 2); ctx.fill();
-            ctx.fillRect(x + 8, cy, 5, 3);
-          }
-          ctx.fillStyle = palette[i % palette.length];
-          ctx.fillText(wrapped[i], textX, cy);
-          cy += lineH;
-          if (type === 'monitor' && i < 2) {
-            var frac = i === 0 ? 0.99 : 0.92;
-            ctx.fillStyle = 'rgba(255,255,255,0.14)';
-            rr(x + 9, cy - 3, w - 18, 5, 2.5); ctx.fill();
-            ctx.fillStyle = i === 0 ? CORAL : '#f5c86b';
-            rr(x + 9, cy - 3, (w - 18) * frac, 5, 2.5); ctx.fill();
-            cy += 10;
-          }
-        }
-
-        /* mini title bar on the gap edge */
-        ctx.fillStyle = cfg.head;
-        ctx.fillRect(x, headerY, w, headH);
-        ctx.fillStyle = cfg.accent;
-        ctx.fillRect(x, isTop ? y + h - 2.5 : y, w, 2.5);
-        ctx.fillStyle = 'rgba(255,255,255,0.14)';
-        ctx.fillRect(x, isTop ? headerY : headerY + headH - 1, w, 1);
-        var dotColors = ['#ff6b5e', '#f5c86b', '#3ddc84'];
-        for (var d = 0; d < 3; d++) {
-          ctx.fillStyle = dotColors[d];
-          ctx.beginPath();
-          ctx.arc(x + 8 + d * 9, headerY + headH / 2, 2.7, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.font = '600 ' + clamp(w * 0.108, 8, 10) + 'px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(240,246,255,0.92)';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(cfg.title, x + 31, headerY + headH / 2 + 0.5);
-
+        ctx.globalAlpha = 0.05 + prox * 0.09;
+        ctx.fillStyle = '#2dd4bf';
+        silhouettePath(ob, isTop, prof, 5 + prox * 5);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(5, 7);
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.fill();
         ctx.restore();
 
-        ctx.globalAlpha = 0.8;
-        ctx.strokeStyle = cfg.accent;
-        ctx.lineWidth = 1.6;
-        rr(x + 0.8, y + 0.8, w - 1.6, h - 1.6, radius - 1); ctx.stroke();
-        ctx.globalAlpha = 1;
+        var bandH = 96;
+        var bandCount = Math.ceil(h / bandH);
+        /* gambar dari yang terjauh dulu, terdepan terakhir (di atas) */
+        for (var band = bandCount - 1; band >= 0; band--) {
+          var d0 = band * bandH;
+          var d1 = Math.min(h, d0 + bandH);
+          var p = profileAt(prof, d0 + 1);
+          var winCx = x + w / 2 + p.center * w + glitchX *
+                      (band === 0 ? 1 : 0.4);
+          var winHalf = p.half * w / 2;
+          var winX = winCx - winHalf;
+          var winW = winHalf * 2;
+          var winY = Math.min(at(d0), at(d1));
+          var winH = Math.abs(at(d1) - at(d0));
+          if (winH < 18) continue;
+          var type = APP_KEYS[(baseIdx + band) % APP_KEYS.length];
+          var cfg = APP_TYPES[type];
+          var radius = 10;
+          var headH = 21;
+          var headerY = isTop ? winY + winH - headH : winY;
+          var dim = band === 0 ? 1 : Math.max(0.55, 1 - band * 0.14);
+
+          ctx.save();
+          ctx.globalAlpha = dim;
+          rr(winX, winY, winW, winH, radius); ctx.clip();
+          ctx.fillStyle = cfg.body;
+          ctx.fillRect(winX, winY, winW, winH);
+          ctx.fillStyle = 'rgba(255,255,255,0.035)';
+          ctx.fillRect(winX, winY, winW, winH * 0.45);
+
+          /* content lines per jendela */
+          var fontSize = clamp(winW * 0.125, 9, 11.5);
+          ctx.font = '600 ' + fontSize + 'px "IBM Plex Mono", monospace';
+          var textX = winX + (type === 'files' ? 21 : 9);
+          var avail = winW - (type === 'files' ? 28 : 16);
+          var bandLines = [];
+          for (var li = 0; li < lines.length; li++) {
+            var parts = wrapText(lines[li], avail);
+            for (var pi = 0; pi < parts.length; pi++) bandLines.push(parts[pi]);
+          }
+          var perBand = 4;
+          bandLines = bandLines.slice(band * perBand,
+                                      band * perBand + perBand);
+          if (!bandLines.length && band > 0) {
+            bandLines = bandLines.concat(lines.slice(0, 2));
+          }
+          var lineH = fontSize * 1.45;
+          var barExtra = type === 'monitor' ? 20 : 0;
+          var blockH = bandLines.length * lineH + barExtra;
+          var cy = isTop ? headerY - 8 - blockH : winY + headH + 8;
+          var palette = {
+            terminal: ['#7ef0c9', '#d9fff2', '#7ef0c9', '#5b8f83'],
+            editor: ['#8ab4ff', '#7ef0c9', '#8ab4ff', '#ff9d8a', '#8ab4ff'],
+            files: ['#f5e3bb', '#f5e3bb', '#f5e3bb', '#ffd9a0', '#f5e3bb'],
+            browser: ['#e4d7ff', '#f3e9ff', '#b9a5e8', '#ff9d8a'],
+            monitor: ['#ffb3a3', '#ffd9a0', '#f3e9e2']
+          }[type];
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          for (var i = 0; i < bandLines.length; i++) {
+            if (cy + lineH > winY + winH - 4 || cy < winY + 2) {
+              cy += lineH; continue;
+            }
+            if (type === 'browser' && i === 0) {
+              ctx.fillStyle = 'rgba(255,255,255,0.07)';
+              rr(winX + 6, cy - 2, winW - 12, lineH + 3, 7); ctx.fill();
+              ctx.strokeStyle = 'rgba(199,146,234,0.55)'; ctx.lineWidth = 1;
+              rr(winX + 6, cy - 2, winW - 12, lineH + 3, 7); ctx.stroke();
+            }
+            if (type === 'files') {
+              ctx.fillStyle = 'rgba(245,200,107,0.9)';
+              rr(winX + 8, cy + 2, 9, 7, 2); ctx.fill();
+              ctx.fillRect(winX + 8, cy, 5, 3);
+            }
+            ctx.fillStyle = palette[i % palette.length];
+            ctx.fillText(bandLines[i], textX, cy);
+            cy += lineH;
+            if (type === 'monitor' && i < 2) {
+              var frac = i === 0 ? 0.99 : 0.92;
+              ctx.fillStyle = 'rgba(255,255,255,0.14)';
+              rr(winX + 9, cy - 3, winW - 18, 5, 2.5); ctx.fill();
+              ctx.fillStyle = i === 0 ? CORAL : '#f5c86b';
+              rr(winX + 9, cy - 3, (winW - 18) * frac, 5, 2.5); ctx.fill();
+              cy += 10;
+            }
+          }
+          /* kursor berkedip di jendela terdepan */
+          if (band === 0 && type === 'terminal' &&
+              Math.sin(time * 5 + seed) > 0) {
+            ctx.fillStyle = '#7ef0c9';
+            ctx.fillRect(textX, cy + 2, 7, fontSize);
+          }
+
+          /* title bar di sisi menghadap celah */
+          ctx.fillStyle = cfg.head;
+          ctx.fillRect(winX, headerY, winW, headH);
+          ctx.fillStyle = cfg.accent;
+          ctx.fillRect(winX, isTop ? winY + winH - 2.5 : winY, winW, 2.5);
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fillRect(winX, isTop ? headerY : headerY + headH - 1, winW, 1);
+          var dotColors = ['#ff6b5e', '#f5c86b', '#3ddc84'];
+          for (var d = 0; d < 3; d++) {
+            ctx.fillStyle = dotColors[d];
+            ctx.beginPath();
+            ctx.arc(winX + 8 + d * 9, headerY + headH / 2, 2.7, 0,
+                    Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.font = '600 ' + clamp(winW * 0.108, 8, 10) +
+                     'px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(240,246,255,0.92)';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(cfg.title, winX + 31, headerY + headH / 2 + 0.5);
+          ctx.restore();
+
+          ctx.save();
+          ctx.globalAlpha = 0.8 * dim;
+          ctx.strokeStyle = cfg.accent;
+          ctx.lineWidth = 1.6;
+          rr(winX + 0.8, winY + 0.8, winW - 1.6, winH - 1.6, radius - 1);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawObstacleOverhang('vm', ob, isTop, prof, prox);
+        /* rim tepi celah selebar jendela terdepan */
+        var p0 = profileAt(prof, 7);
+        var capCx = x + w / 2 + p0.center * w;
+        var capHalf = p0.half * w / 2;
+        ctx.fillStyle = selectedChar.accent;
+        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 2.6 : edgeY,
+                     capHalf * 2, 2.6);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 1.1 : edgeY,
+                     capHalf * 2, 1.1);
       }
 
       /* ============================================================
@@ -21321,7 +21465,7 @@
          the telegraph for the slow gap drift, and it never crosses
          the cap edge, so collision always matches the picture */
       function drawMovingDressing(ob, isTop) {
-        var theme = selectedChar.theme;
+        var theme = obstacleThemeNow();
         var x = ob.x, w = ob.w;
         var edgeY = isTop ? ob.gapTop : ob.gapBottom;
         var y0 = isTop ? -26 : edgeY;
@@ -21332,7 +21476,10 @@
         var ph = (ob.movePhase || 0) + (isTop ? 0 : 1.7);
         var driftV = Math.cos(time * (ob.moveFreq || 0.6) + (ob.movePhase || 0));
         ctx.save();
-        ctx.beginPath(); ctx.rect(x, y0, w, h); ctx.clip();
+        silhouettePath(ob, isTop,
+          obstacleProfile(theme, obstacleVariantOf(ob, isTop), isTop,
+                          obstacleSeedOf(ob, isTop)), 0);
+        ctx.clip();
         if (theme === 'vm') {
           /* window being dragged / resized by an invisible hand */
           var dragX = Math.sin(time * 0.9 + ph) * 4;
@@ -21497,7 +21644,7 @@
             ctx.fill();
           }
           var swing = Math.sin(time * 1.5 + ph) * 13;
-          ctx.strokeStyle = 'rgba(8,16,34,0.95)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(20,40,70,0.85)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(x + w * 0.5, at(4));
           ctx.quadraticCurveTo(x + w * 0.5 + swing, at(52), x + w * 0.5 + swing * 1.5, at(88));
@@ -21513,6 +21660,21 @@
           ctx.arc(x + w * 0.5 + swing * 1.5, at(90), 3.4, 0, Math.PI * 2);
           ctx.fill();
           reactiveSeen.move_cyber = true;
+        } else if (theme === 'hall' && variantOfDressing(ob, isTop) === 1) {
+          /* debu emas melayang di sekitar lentera / lilin */
+          for (var dm = 0; dm < 7; dm++) {
+            var dmX = x + w * (0.2 + hash1(dm * 7 + ph) * 0.6) +
+                      Math.sin(time * 1.6 + dm * 2.1) * 6;
+            var dmY = at(16 + hash1(dm * 11 + ph) *
+                         Math.min(h - 24, 150));
+            ctx.globalAlpha = 0.3 + 0.5 * Math.abs(
+              Math.sin(time * 2.2 + dm * 1.8));
+            ctx.fillStyle = '#ffd98a';
+            ctx.beginPath(); ctx.arc(dmX, dmY, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          reactiveSeen.move_hall = true;
         } else if (theme === 'hall') {
           /* heavy curtains swaying inside the pillar */
           var swayH = Math.sin(time * 0.9 + ph) * 8 + windGust * 5;
@@ -21577,6 +21739,66 @@
           ctx.stroke();
           ctx.lineCap = 'butt';
           reactiveSeen.move_mountain = true;
+        } else if (theme === 'hutan') {
+          /* daun berjatuhan di dalam kanopi + kunang-kunang biru
+             berputar, makin rame pas celah bergerak */
+          for (var lf2 = 0; lf2 < 6; lf2++) {
+            var fallT = (time * 0.24 + lf2 / 6 + ph * 0.1) % 1;
+            var leafX = x + w * (0.16 + hash1(lf2 * 7 + ph) * 0.68) +
+                        Math.sin(time * 2.4 + lf2 * 2) * 7;
+            var leafY = at(14 + fallT * Math.min(h - 24, 190));
+            ctx.save();
+            ctx.translate(leafX, leafY);
+            ctx.rotate(time * 2 + lf2 * 1.7);
+            ctx.globalAlpha = 0.75 * (1 - fallT * 0.5);
+            ctx.fillStyle = lf2 % 2 ? '#2f8a4e' : '#43b06a';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 7, 3.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.globalAlpha = 1;
+          for (var ff = 0; ff < 3; ff++) {
+            var ffX = x + w / 2 + Math.cos(time * 1.4 + ff * 2.1 + ph) *
+                      w * 0.34;
+            var ffY = at(56 + Math.sin(time * 1.9 + ff * 1.7) * 34);
+            ctx.globalAlpha = 0.35 + 0.55 * Math.abs(
+              Math.sin(time * 3 + ff * 2));
+            ctx.fillStyle = '#7dd3fc';
+            ctx.beginPath(); ctx.arc(ffX, ffY, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          reactiveSeen.move_hutan = true;
+        } else if (theme === 'stream') {
+          /* garis RGB berlari menyusuri tumpukan alert */
+          for (var rb = 0; rb < 4; rb++) {
+            var runT = (time * 0.55 + rb / 4 + ph * 0.05) % 1;
+            var runY = at(runT * Math.min(h, 260));
+            ctx.globalAlpha = 0.55 * (1 - runT);
+            ctx.fillStyle = 'hsl(' + ((uiTime * 90 + rb * 70) % 360) +
+                            ',95%,65%)';
+            ctx.fillRect(x + 4, runY - 1.6, w - 8, 3.2);
+          }
+          ctx.globalAlpha = 1;
+          reactiveSeen.move_stream = true;
+        } else if (theme === 'legend') {
+          /* percikan rune naik menyusuri kristal */
+          for (var sp2 = 0; sp2 < 5; sp2++) {
+            var riseT = (time * 0.3 + sp2 / 5 + ph * 0.07) % 1;
+            var spX = x + w * (0.24 + hash1(sp2 * 11 + ph) * 0.52);
+            var spY = at(10 + riseT * Math.min(h - 16, 220));
+            ctx.globalAlpha = 0.8 * (1 - riseT);
+            ctx.fillStyle = sp2 % 2 ? '#ffd166' : '#f0abfc';
+            ctx.save();
+            ctx.translate(spX, spY);
+            ctx.rotate(time * 2.4 + sp2);
+            ctx.fillRect(-1.4, -5, 2.8, 10);
+            ctx.fillRect(-5, -1.4, 10, 2.8);
+            ctx.restore();
+          }
+          ctx.globalAlpha = 1;
+          reactiveSeen.move_legend = true;
         }
         /* drift telegraph: soft chevrons on the cap pointing the
            way the gap is travelling */
@@ -21624,6 +21846,1103 @@
         if (t === 'hutan') return 'tap buat terbang · lewati celah antar pohon raksasa';
         return 'tap buat ngepak · lewati celah antar jendela';
       }
+      /* ============================================================
+         RINTANGAN BERSILUET (Kathleen: "rintangannya sesuai sama
+         worldnya, jangan kotak panjang mulu" + "yg special,
+         efeknya berasa", berlaku buat SEMUA world).
+         Tiap rintangan sekarang OBJEK berbentuk khas dunianya:
+         pohon berkanopi + batang ramping (hutan Suki), speaker
+         bertumpuk beda lebar (disco Milos), jendela cascade
+         bergeser (VM), rumpun bambu, kamboja bercabang, tiang
+         dermaga + jaring, gapura bertingkat, menara server
+         berundak, pilar aula berkapitel / lentera gantung,
+         tebing runcing, kartu alert bertumpuk, kristal LEGEND
+         meruncing. SATU profil bentuk per tema menggerakkan
+         gambar DAN collision: siluet yang terlihat = yang
+         mematikan (minus inset adil 4px); ornamen lembut di luar
+         siluet (daun, api, glow, rantai, cincin suara) bersifat
+         pemaaf, tidak pernah membunuh. Profil: d = jarak dari
+         tepi celah masuk ke badan rintangan, half = setengah
+         lebar relatif thd w/2, center = geser pusat relatif w.
+         ============================================================ */
+      var obFocus = { x: -9999, y: 0 }; /* posisi pemain buat reaksi proximity */
+      var gapRings = []; /* cincin efek pas lolos celah */
+      var obFxTimer = 0;
+
+      function obstacleProfile(theme, variant, isTop, seed) {
+        function j(k, amt) {
+          return (hash1(seed * 0.311 + k * 13.73) - 0.5) * 2 * amt;
+        }
+        function smooth(pts) { return { kind: 'smooth', pts: pts }; }
+        function step(bandH, bands) {
+          return { kind: 'step', bandH: bandH, bands: bands,
+                   off: Math.floor(hash1(seed * 0.917) * bands.length) };
+        }
+        if (theme === 'hutan') {
+          return variant === 0
+            ? smooth([[0, 0.20, 0], [24, 0.58, 0], [52, 0.94, j(1, 0.04)],
+                      [96, 1.0, j(2, 0.03)], [140, 0.80, 0], [185, 0.47, 0],
+                      [250, 0.41, j(3, 0.03)], [400, 0.45, 0], [900, 0.54, 0]])
+            : smooth([[0, 0.14, 0], [30, 0.54, 0], [58, 0.34, 0],
+                      [92, 0.80, j(1, 0.04)], [124, 0.48, 0],
+                      [168, 0.94, j(2, 0.03)], [212, 0.55, 0],
+                      [272, 0.40, 0], [900, 0.50, 0]]);
+        }
+        if (theme === 'graveyard') {
+          return variant === 0
+            ? smooth([[0, 0.36, 0], [38, 0.64, j(1, 0.05)], [84, 0.54, 0],
+                      [140, 0.74, j(2, 0.04)], [210, 0.50, 0],
+                      [300, 0.62, j(3, 0.04)], [900, 0.70, 0]])
+            : step(42, [[0.88, 0], [0.76, 0.03], [0.90, -0.02], [0.78, 0]]);
+        }
+        if (theme === 'bamboo') {
+          return variant === 0
+            ? smooth([[0, 0.58, 0], [30, 0.90, j(1, 0.04)], [80, 0.99, 0],
+                      [150, 0.90, j(2, 0.04)], [240, 0.97, 0], [900, 1.0, 0]])
+            : step(46, [[0.70, 0], [0.92, 0.02], [0.80, -0.03],
+                        [0.94, 0], [0.82, 0.02]]);
+        }
+        if (theme === 'disco') {
+          return variant === 0
+            ? step(62, [[1.0, 0], [0.84, 0.04], [0.95, -0.03],
+                        [0.78, 0.05], [0.92, 0], [0.82, -0.04]])
+            : smooth([[0, 0.66, 0], [40, 0.58, 0], [78, 0.84, 0],
+                      [118, 0.58, 0], [156, 0.84, 0], [196, 0.58, 0],
+                      [234, 0.84, 0], [900, 0.62, 0]]);
+        }
+        if (theme === 'vm') {
+          var flip = hash1(seed * 0.531) < 0.5 ? 1 : -1;
+          return step(96, [[0.86, -0.05 * flip], [0.80, 0.07 * flip],
+                           [0.88, -0.08 * flip], [0.78, 0.05 * flip],
+                           [0.84, 0]]);
+        }
+        if (theme === 'stream') {
+          return step(64, [[0.94, -0.02], [0.84, 0.05], [0.92, -0.04],
+                           [0.80, 0.03]]);
+        }
+        if (theme === 'lake') {
+          return variant === 0
+            ? smooth([[0, 0.98, 0], [26, 0.86, 0], [90, 0.80, j(1, 0.04)],
+                      [170, 0.88, 0], [900, 0.90, 0]])
+            : step(60, [[0.97, 0], [0.85, 0.04], [0.94, -0.03], [0.86, 0]]);
+        }
+        if (theme === 'ceremony') {
+          return variant === 0
+            ? smooth([[0, 0.70, 0], [16, 1.0, 0], [44, 1.0, 0],
+                      [62, 0.64, 0], [130, 0.62, 0], [148, 0.88, 0],
+                      [176, 0.88, 0], [194, 0.62, 0], [280, 0.60, 0],
+                      [298, 0.84, 0], [326, 0.84, 0], [900, 0.62, 0]])
+            : smooth([[0, 0.98, 0], [34, 0.94, 0], [60, 0.72, 0],
+                      [160, 0.60, 0], [300, 0.52, 0], [900, 0.48, 0]]);
+        }
+        if (theme === 'cyber') {
+          return variant === 0
+            ? step(72, [[0.94, 0], [0.82, 0.04], [0.90, -0.03], [0.80, 0]])
+            : smooth([[0, 0.90, 0], [30, 0.97, 0], [90, 0.92, j(1, 0.03)],
+                      [900, 0.95, 0]]);
+        }
+        if (theme === 'hall') {
+          if (variant === 1) {
+            return isTop
+              ? smooth([[0, 0.46, 0], [52, 0.50, 0], [70, 0.16, 0],
+                        [110, 0.10, 0], [900, 0.10, 0]])
+              : smooth([[0, 0.82, 0], [46, 0.78, 0], [66, 0.30, 0],
+                        [110, 0.20, 0], [900, 0.24, 0]]);
+          }
+          return smooth([[0, 0.78, 0], [14, 1.0, 0], [40, 1.0, 0],
+                         [58, 0.68, 0], [170, 0.66, 0], [188, 0.86, 0],
+                         [214, 0.86, 0], [232, 0.68, 0], [900, 0.70, 0]]);
+        }
+        if (theme === 'mountain') {
+          return variant === 0
+            ? smooth([[0, 0.40, j(1, 0.05)], [46, 0.76, j(2, 0.05)],
+                      [110, 0.92, j(3, 0.04)], [200, 1.0, 0], [900, 1.0, 0]])
+            : step(64, [[0.96, 0], [0.84, 0.03], [0.94, -0.02], [0.86, 0]]);
+        }
+        if (theme === 'legend') {
+          return smooth([[0, 0.30, 0], [36, 0.70, 0], [92, 0.90, j(1, 0.04)],
+                         [160, 0.76, 0], [240, 0.86, j(2, 0.03)],
+                         [900, 0.94, 0]]);
+        }
+        return smooth([[0, 0.95, 0], [900, 0.95, 0]]);
+      }
+
+      /* {half, center} pada jarak d dari tepi celah */
+      function profileAt(prof, d) {
+        if (prof.kind === 'step') {
+          var idx = (Math.floor(Math.max(0, d) / prof.bandH) + prof.off) %
+                    prof.bands.length;
+          var b = prof.bands[idx];
+          return { half: b[0], center: b[1] };
+        }
+        var pts = prof.pts;
+        if (d <= pts[0][0]) return { half: pts[0][1], center: pts[0][2] };
+        for (var i = 1; i < pts.length; i++) {
+          if (d <= pts[i][0]) {
+            var t = (d - pts[i - 1][0]) /
+                    Math.max(1, pts[i][0] - pts[i - 1][0]);
+            return { half: lerp(pts[i - 1][1], pts[i][1], t),
+                     center: lerp(pts[i - 1][2], pts[i][2], t) };
+          }
+        }
+        var last = pts[pts.length - 1];
+        return { half: last[1], center: last[2] };
+      }
+
+      function obstacleThemeNow() {
+        return legendWorldOn() ? 'legend' : selectedChar.theme;
+      }
+      function obstacleSeedOf(ob, isTop) {
+        return (ob.seed || 0) + (isTop ? 0 : 7919);
+      }
+      function variantOfDressing(ob, isTop) {
+        return obstacleVariantOf(ob, isTop);
+      }
+      function obstacleVariantOf(ob, isTop) {
+        return isTop ? (ob.topVariant || 0) : (ob.botVariant || 0);
+      }
+      function obstacleEdgeY(ob, isTop) {
+        return isTop ? ob.gapTop : ob.gapBottom;
+      }
+      function obstacleH(ob, isTop) {
+        var edgeY = obstacleEdgeY(ob, isTop);
+        return Math.max(6, isTop ? edgeY + 30 : playH - edgeY + 30);
+      }
+
+      /* path siluet di ctx (belum di-fill/stroke/clip) */
+      function silhouettePath(ob, isTop, prof, expand) {
+        var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
+        var h = obstacleH(ob, isTop);
+        var ex = expand || 0;
+        var left = [], right = [], d, p, cx, halfPx, y;
+        var stepD = prof.kind === 'step' ? prof.bandH : 13;
+        for (d = 0; d < h; d += stepD) {
+          p = profileAt(prof, d + (prof.kind === 'step' ? 1 : 0));
+          cx = ob.x + ob.w / 2 + p.center * ob.w;
+          halfPx = p.half * ob.w / 2 + ex;
+          y = edgeY + dir * d;
+          left.push([cx - halfPx, y]);
+          right.push([cx + halfPx, y]);
+          if (prof.kind === 'step') {
+            var dEnd = Math.min(h, d + stepD);
+            left.push([cx - halfPx, edgeY + dir * dEnd]);
+            right.push([cx + halfPx, edgeY + dir * dEnd]);
+          }
+        }
+        p = profileAt(prof, h);
+        cx = ob.x + ob.w / 2 + p.center * ob.w;
+        halfPx = p.half * ob.w / 2 + ex;
+        left.push([cx - halfPx, edgeY + dir * h]);
+        right.push([cx + halfPx, edgeY + dir * h]);
+        ctx.beginPath();
+        ctx.moveTo(left[0][0], left[0][1]);
+        var i;
+        if (prof.kind === 'step') {
+          for (i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+          for (i = right.length - 1; i >= 0; i--) {
+            ctx.lineTo(right[i][0], right[i][1]);
+          }
+        } else {
+          for (i = 1; i < left.length - 1; i++) {
+            ctx.quadraticCurveTo(left[i][0], left[i][1],
+              (left[i][0] + left[i + 1][0]) / 2,
+              (left[i][1] + left[i + 1][1]) / 2);
+          }
+          ctx.lineTo(left[left.length - 1][0], left[left.length - 1][1]);
+          ctx.lineTo(right[right.length - 1][0], right[right.length - 1][1]);
+          for (i = right.length - 2; i >= 1; i--) {
+            ctx.quadraticCurveTo(right[i][0], right[i][1],
+              (right[i][0] + right[i - 1][0]) / 2,
+              (right[i][1] + right[i - 1][1]) / 2);
+          }
+          ctx.lineTo(right[0][0], right[0][1]);
+        }
+        ctx.closePath();
+      }
+
+      /* collision mengikuti siluet: pita-pita rect kecil sepanjang
+         profil, lebar = profil terkecil di pita itu minus inset
+         adil — tidak ada dinding tak terlihat, tidak ada celah
+         palsu di badan solid. */
+      function obstacleHit(theme, ob, isTop, cx, cy, r) {
+        var prof = obstacleProfile(theme, obstacleVariantOf(ob, isTop),
+                                   isTop, obstacleSeedOf(ob, isTop));
+        var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
+        var h = obstacleH(ob, isTop) + 20;
+        var stepD = 22;
+        for (var d0 = 0; d0 < h; d0 += stepD) {
+          var d1 = Math.min(h, d0 + stepD);
+          var pA = profileAt(prof, d0), pM = profileAt(prof, (d0 + d1) / 2),
+              pB = profileAt(prof, d1);
+          var halfPx = Math.min(pA.half, pM.half, pB.half) * ob.w / 2 - 4;
+          if (halfPx < 1.5) continue;
+          var centerX = ob.x + ob.w / 2 +
+            ((pA.center + pM.center + pB.center) / 3) * ob.w;
+          var yA = edgeY + dir * (d0 === 0 ? 4 : d0);
+          var yB = edgeY + dir * d1;
+          if (circleRect(cx, cy, r, centerX - halfPx, Math.min(yA, yB),
+                         halfPx * 2, Math.abs(yB - yA))) return true;
+        }
+        return false;
+      }
+
+      /* seberapa dekat pemain: 0 jauh, 1 nempel — buat reaksi
+         rintangan (mata burung hantu kebuka, woofer makin nendang,
+         jendela glitch, api lilin menekuk, dst) */
+      function obstacleProx(ob) {
+        if (obFocus.x < -1000) return 0;
+        var dx = ob.x - obFocus.x;
+        if (dx < -ob.w - 30) return 0;
+        return clamp(1 - Math.max(0, dx) / 300, 0, 1);
+      }
+
+      /* ---- efek khas world: partikel ambient dari rintangan,
+         ledakan + cincin pas lolos celah ---- */
+      var THEME_FX = {
+        vm:       { cols: ['#67e8f9', '#2dd4bf', '#f3e3c2'], shape: 'glyph',
+                    glyphs: '01>', grav: -26, sway: 8, tone: 1180 },
+        lake:     { cols: ['#a5f3fc', '#e0f2fe', '#f5d90a'], shape: 'drop',
+                    grav: 70, sway: 6, tone: 740 },
+        bamboo:   { cols: ['#9be15d', '#43b06a', '#d9f99d'], shape: 'leaf',
+                    grav: 24, sway: 30, tone: 620 },
+        ceremony: { cols: ['#ffffff', '#ffb7c9', '#ffd166'], shape: 'petal',
+                    grav: 18, sway: 34, tone: 880 },
+        graveyard:{ cols: ['#ffd9e2', '#fff4f6', '#ffb7c9'], shape: 'petal',
+                    grav: 16, sway: 30, tone: 520 },
+        cyber:    { cols: ['#67e8f9', '#38bdf8', '#c084fc'], shape: 'spark',
+                    grav: -12, sway: 4, tone: 1320 },
+        hall:     { cols: ['#ffd98a', '#e3b341', '#fff3d0'], shape: 'dust',
+                    grav: -16, sway: 12, tone: 980 },
+        mountain: { cols: ['#cbb590', '#7ac74f', '#e8e2d0'], shape: 'leaf',
+                    grav: 30, sway: 26, tone: 560 },
+        stream:   { cols: ['#c084fc', '#f472b6', '#67e8f9'], shape: 'glyph',
+                    glyphs: '★♥!', grav: -34, sway: 16, tone: 1240 },
+        disco:    { cols: ['#ff2e88', '#22d3ee', '#ffd166', '#a3e635'],
+                    shape: 'note', glyphs: '♪♫', grav: -44, sway: 20,
+                    tone: 1040 },
+        hutan:    { cols: ['#7dd3fc', '#38bdf8', '#a7f3d0'], shape: 'glow',
+                    grav: -20, sway: 24, tone: 660 },
+        legend:   { cols: ['#c084fc', '#ffd166', '#f0abfc'], shape: 'glow',
+                    grav: -24, sway: 14, tone: 1420 }
+      };
+      function themeFx(theme) { return THEME_FX[theme] || THEME_FX.vm; }
+
+      function spawnThemeParticle(theme, x, y, vx, vy, scale) {
+        if (particles.length > 220) return;
+        var fx = themeFx(theme);
+        var s = scale || 1;
+        particles.push({
+          x: x, y: y, vx: vx, vy: vy,
+          r: (fx.shape === 'glyph' || fx.shape === 'note'
+                ? 9 + Math.random() * 6 : 2.4 + Math.random() * 3.4) * s,
+          life: 0.9 + Math.random() * 0.9, maxLife: 1.6,
+          color: fx.cols[Math.floor(Math.random() * fx.cols.length)],
+          shape: fx.shape, grav: fx.grav, sway: fx.sway,
+          glyph: fx.glyphs
+            ? fx.glyphs[Math.floor(Math.random() * fx.glyphs.length)] : '',
+          phase: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 5
+        });
+      }
+
+      /* titik di tepi siluet rintangan (buat spawn efek) */
+      function obstacleEdgePoint(theme, ob, isTop, dMax) {
+        var prof = obstacleProfile(theme, obstacleVariantOf(ob, isTop),
+                                   isTop, obstacleSeedOf(ob, isTop));
+        var h = Math.min(obstacleH(ob, isTop), dMax || 240);
+        var d = Math.random() * Math.max(10, h);
+        var p = profileAt(prof, d);
+        var side = Math.random() < 0.5 ? -1 : 1;
+        return {
+          x: ob.x + ob.w / 2 + p.center * ob.w +
+             side * p.half * ob.w / 2,
+          y: obstacleEdgeY(ob, isTop) + (isTop ? -1 : 1) * d,
+          side: side
+        };
+      }
+
+      /* ambient: rintangan terdekat "bernapas" sesuai dunianya —
+         kunang-kunang dari kanopi, kelopak dari kamboja, not dari
+         speaker, percikan dari server, debu emas aula, dst.
+         Makin dekat pemain, makin rame. */
+      function obstacleAmbientFx(dt) {
+        obFxTimer -= dt;
+        if (obFxTimer > 0) return;
+        var theme = obstacleThemeNow();
+        var best = null;
+        for (var i = 0; i < obstacles.length; i++) {
+          var ob = obstacles[i];
+          if (ob.destroyedT > 0) continue;
+          if (ob.x + ob.w < bird.x - 60 || ob.x > W + 40) continue;
+          if (!best || ob.x < best.x) best = ob;
+        }
+        if (!best) { obFxTimer = 0.2; return; }
+        var prox = obstacleProx(best);
+        obFxTimer = 0.16 - prox * 0.09;
+        var isTop = Math.random() < 0.5;
+        var pt = obstacleEdgePoint(theme, best, isTop, 260);
+        var sp = currentSpeed();
+        spawnThemeParticle(theme, pt.x, pt.y,
+          -sp * (0.55 + Math.random() * 0.3) + pt.side * 14,
+          (Math.random() - 0.5) * 36 - 8, 0.9 + prox * 0.5);
+        if (prox > 0.55 && Math.random() < 0.7) {
+          var pt2 = obstacleEdgePoint(theme, best, !isTop, 160);
+          spawnThemeParticle(theme, pt2.x, pt2.y,
+            -sp * 0.6 + pt2.side * 20, (Math.random() - 0.5) * 44, 1.1);
+        }
+      }
+
+      /* lolos celah: cincin + semburan khas world dari kedua tepi
+         celah + bunyi whoosh pendek bernada tema */
+      function obstaclePassFx(theme, ob, withSound) {
+        var fx = themeFx(theme);
+        var cx = ob.x + ob.w / 2;
+        [ob.gapTop, ob.gapBottom].forEach(function (ey, idx) {
+          gapRings.push({ x: cx, y: ey, r: 8, vr: 150,
+                          life: 0.5, maxLife: 0.5,
+                          color: fx.cols[idx % fx.cols.length] });
+          for (var i = 0; i < 7; i++) {
+            spawnThemeParticle(theme,
+              cx + (Math.random() - 0.5) * ob.w * 0.8, ey,
+              -currentSpeed() * 0.35 + (Math.random() - 0.5) * 130,
+              (idx === 0 ? -1 : 1) * (30 + Math.random() * 80), 1.05);
+          }
+        });
+        if (withSound) {
+          tone(fx.tone * 0.72, fx.tone * 1.25, 0.16, 'triangle', 0.045);
+        }
+      }
+
+      function drawGapRings() {
+        for (var i = 0; i < gapRings.length; i++) {
+          var rg = gapRings[i];
+          var t = clamp(rg.life / rg.maxLife, 0, 1);
+          ctx.globalAlpha = t * 0.75;
+          ctx.strokeStyle = rg.color;
+          ctx.lineWidth = 1 + t * 2.4;
+          ctx.beginPath();
+          ctx.ellipse(rg.x, rg.y, rg.r * 1.5, rg.r * 0.62, 0, 0,
+                      Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* ornamen di LUAR siluet + reaksi proximity: lembut/pemaaf
+         (daun, api, glow, rantai, cincin suara) — bikin rintangan
+         terasa hidup & spesial tanpa mengubah hitbox. prox 0..1
+         = kedekatan pemain. */
+      function drawObstacleOverhang(theme, ob, isTop, prof, prox) {
+        var x = ob.x, w = ob.w;
+        var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
+        var seed = obstacleSeedOf(ob, isTop);
+        var variant = obstacleVariantOf(ob, isTop);
+        var h = obstacleH(ob, isTop);
+        function at(d) { return edgeY + dir * d; }
+        function rnd(k) { return hash1(seed * 0.137 + k * 17.31); }
+        function cxAt(d) {
+          return x + w / 2 + profileAt(prof, d).center * w;
+        }
+        function halfAt(d) { return profileAt(prof, d).half * w / 2; }
+        var i, d, side;
+        ctx.save();
+        if (theme === 'hutan') {
+          /* gumpalan daun kanopi menjorok keluar siluet, bergetar
+             halus; makin dekat pemain makin goyang */
+          var shake = Math.sin(time * (2.2 + prox * 5) + seed) *
+                      (1.2 + prox * 3.2);
+          for (i = 0; i < 7; i++) {
+            d = 26 + rnd(i * 3 + 1) * Math.min(150, h - 20);
+            side = i % 2 ? 1 : -1;
+            var lx = cxAt(d) + side * (halfAt(d) + 4 + rnd(i + 9) * 12) +
+                     shake * (0.4 + rnd(i + 4));
+            var ly = at(d) + Math.sin(time * 1.8 + i * 2.1 + seed) * 2.4;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(19,60,35,0.95)'
+              : (i % 2 ? 'rgba(13,46,28,0.95)' : 'rgba(9,34,20,0.95)');
+            ctx.beginPath();
+            ctx.ellipse(lx, ly, 15 + rnd(i * 7) * 13, 9 + rnd(i * 11) * 7,
+                        side * 0.5 + rnd(i) * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(125,211,252,0.20)';
+            ctx.beginPath();
+            ctx.ellipse(lx - side * 4, ly - 4, 7, 3.4, side * 0.5, 0,
+                        Math.PI * 2);
+            ctx.fill();
+          }
+          /* sulur menggantung dari kanopi (berhenti sebelum tepi
+             celah: tidak pernah masuk jalur terbang) */
+          ctx.strokeStyle = 'rgba(46,110,66,0.85)';
+          ctx.lineCap = 'round';
+          for (i = 0; i < 3; i++) {
+            side = i === 1 ? 1 : -1;
+            var vx = cxAt(70) + side * halfAt(70) * (0.45 + i * 0.22);
+            var sway = Math.sin(time * 1.6 + i * 2.4 + seed) *
+                       (4 + prox * 7);
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(vx, at(88));
+            ctx.quadraticCurveTo(vx + sway, at(52), vx + sway * 1.5, at(20));
+            ctx.stroke();
+            ctx.fillStyle = '#2f8a4e';
+            ctx.beginPath();
+            ctx.ellipse(vx + sway * 1.5, at(18), 6.5, 3.2, 0.7, 0,
+                        Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.lineCap = 'butt';
+          /* mata burung hantu di kanopi: kebuka pas pemain dekat */
+          var owlD = 74, owlX = cxAt(owlD) + (rnd(31) - 0.5) * w * 0.4;
+          var open = clamp(prox * 1.5, 0.12, 1) *
+                     (Math.sin(time * 0.9 + seed) > -0.94 ? 1 : 0.08);
+          ctx.fillStyle = 'rgba(255,214,120,' + (0.35 + open * 0.65) + ')';
+          [-6, 6].forEach(function (off) {
+            ctx.beginPath();
+            ctx.ellipse(owlX + off, at(owlD), 2.6, 2.6 * open + 0.4, 0, 0,
+                        Math.PI * 2);
+            ctx.fill();
+          });
+          /* kunang-kunang biru mengorbit kanopi */
+          for (i = 0; i < 4; i++) {
+            var fa = time * (0.9 + prox * 1.6) + i * 1.7 + seed;
+            var fx2 = cxAt(80) + Math.cos(fa) * (halfAt(80) + 13);
+            var fy2 = at(80) + Math.sin(fa * 1.3) * 30;
+            var fa2 = 0.35 + 0.6 * Math.abs(Math.sin(time * 3 + i * 2));
+            ctx.globalAlpha = fa2;
+            ctx.fillStyle = '#7dd3fc';
+            ctx.beginPath(); ctx.arc(fx2, fy2, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = fa2 * 0.3;
+            ctx.beginPath(); ctx.arc(fx2, fy2, 6, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          /* jamur biru menyala di batang + akar menjalar di pangkal */
+          for (i = 0; i < 3; i++) {
+            d = 150 + i * 56 + rnd(i + 41) * 26;
+            if (d > h - 14) continue;
+            side = i % 2 ? 1 : -1;
+            var mx = cxAt(d) + side * halfAt(d);
+            var mg = ctx.createRadialGradient(mx, at(d), 1, mx, at(d), 15);
+            mg.addColorStop(0, 'rgba(125,211,252,' +
+              (0.5 + 0.3 * Math.sin(time * 3 + i * 2 + seed)) + ')');
+            mg.addColorStop(1, 'rgba(125,211,252,0)');
+            ctx.fillStyle = mg;
+            ctx.beginPath(); ctx.arc(mx, at(d), 15, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.ellipse(mx + side * 2, at(d), 5.5, 3.4, side * 0.4, 0,
+                        Math.PI * 2);
+            ctx.fill();
+          }
+          if (!isTop) {
+            ctx.strokeStyle = '#241708'; ctx.lineCap = 'round';
+            for (i = 0; i < 4; i++) {
+              side = i % 2 ? 1 : -1;
+              ctx.lineWidth = 6 - i;
+              ctx.beginPath();
+              ctx.moveTo(cxAt(h - 60) + side * halfAt(h - 60) * 0.5,
+                         at(h - 58));
+              ctx.quadraticCurveTo(
+                cxAt(h - 20) + side * (halfAt(h - 20) + 16), at(h - 34),
+                cxAt(h - 8) + side * (halfAt(h - 8) + 30), at(h - 30));
+              ctx.stroke();
+            }
+            ctx.lineCap = 'butt';
+          }
+        } else if (theme === 'disco') {
+          var pulse = discoPulse();
+          if (variant === 0) {
+            /* cincin suara dari woofer kabinet terdepan, menyapu
+               ke samping tiap beat; makin dekat makin keras */
+            var wcx = cxAt(31), wcy = at(36);
+            for (i = 0; i < 3; i++) {
+              var ringT = (time * 1.55 + i / 3 + seed * 0.01) % 1;
+              ctx.globalAlpha = (1 - ringT) * (0.16 + pulse * 0.3 +
+                                                prox * 0.3);
+              ctx.strokeStyle = DISCO_COLS[(i + Math.floor(
+                milosDancePose().beats)) % 6];
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.ellipse(wcx, wcy, 26 + ringT * (54 + prox * 30),
+                          17 + ringT * 38, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            if (isTop) { /* rantai gantung speaker dari langit-langit */
+              ctx.strokeStyle = 'rgba(200,180,255,0.6)';
+              ctx.lineWidth = 2;
+              [-0.72, 0.72].forEach(function (f) {
+                var chx = cxAt(h - 10) + f * halfAt(h - 10);
+                ctx.beginPath();
+                ctx.moveTo(chx, at(h));
+                ctx.lineTo(chx, at(Math.max(0, h - 130)));
+                ctx.stroke();
+                for (var lk = 0; lk < 6; lk++) {
+                  ctx.beginPath();
+                  ctx.arc(chx, at(h - 12 - lk * 20), 3, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
+              });
+            }
+          } else {
+            /* beam lampu PAR menyapu ke samping */
+            for (i = 0; i < 3; i++) {
+              d = 78 + i * 78;
+              if (d > h - 10) continue;
+              var sweep = Math.sin(time * 2.3 + i * 2.1 + seed) * 0.7;
+              var bcol = DISCO_COLS[(i + Math.floor(
+                milosDancePose().beats)) % 6];
+              ctx.save();
+              ctx.globalAlpha = 0.10 + pulse * 0.10 + prox * 0.08;
+              ctx.fillStyle = bcol;
+              ctx.beginPath();
+              ctx.moveTo(cxAt(d), at(d));
+              ctx.lineTo(cxAt(d) + Math.cos(sweep) * 120,
+                         at(d) + Math.sin(sweep) * 120 - dir * 26);
+              ctx.lineTo(cxAt(d) + Math.cos(sweep) * 120,
+                         at(d) + Math.sin(sweep) * 120 + dir * 26);
+              ctx.closePath(); ctx.fill();
+              ctx.restore();
+            }
+          }
+        } else if (theme === 'vm') {
+          /* glitch pas dekat: irisan RGB bergeser di jendela depan */
+          if (prox > 0.25) {
+            var gl = prox * (2 + Math.random() * 5);
+            ctx.globalAlpha = 0.5 * prox;
+            ctx.fillStyle = '#ff5d7a';
+            ctx.fillRect(cxAt(40) - halfAt(40) - gl, at(30) - 3,
+                         halfAt(40) * 2, 5);
+            ctx.fillStyle = '#67e8f9';
+            ctx.fillRect(cxAt(64) - halfAt(64) + gl, at(64) - 3,
+                         halfAt(64) * 2, 5);
+            ctx.globalAlpha = 1;
+          }
+          /* badge error nempel di sudut jendela terdepan */
+          var bx = cxAt(14) + halfAt(14) - 2, by = at(14);
+          var bPulse = 1 + Math.sin(time * (3 + prox * 6)) * 0.12;
+          ctx.fillStyle = '#ff5d5d';
+          ctx.beginPath(); ctx.arc(bx, by, 9 * bPulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(bx, by, 9 * bPulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 12px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('!', bx, by + 0.5);
+        } else if (theme === 'stream') {
+          /* bubble chat melayang di samping tumpukan alert */
+          for (i = 0; i < 3; i++) {
+            d = 44 + i * 74 + rnd(i + 3) * 20;
+            if (d > h - 16) continue;
+            side = i % 2 ? 1 : -1;
+            var bubX = cxAt(d) + side * (halfAt(d) + 15) +
+                       Math.sin(time * 2 + i * 2.3 + seed) * 3;
+            var bubY = at(d) + Math.cos(time * 1.7 + i * 1.9) * 4;
+            ctx.globalAlpha = 0.55 + prox * 0.4;
+            ctx.fillStyle = 'rgba(42,24,78,0.92)';
+            rr(bubX - 13, bubY - 8, 26, 16, 8); ctx.fill();
+            ctx.strokeStyle = i % 2 ? '#67e8f9' : '#c084fc';
+            ctx.lineWidth = 1.3;
+            rr(bubX - 13, bubY - 8, 26, 16, 8); ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            for (var dt2 = 0; dt2 < 3; dt2++) {
+              ctx.beginPath();
+              ctx.arc(bubX - 6 + dt2 * 6,
+                      bubY + Math.sin(time * 6 + dt2 * 1.4 + i) * 1.6,
+                      1.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
+        } else if (theme === 'lake') {
+          if (variant === 0) {
+            /* pelampung bergoyang di tepi jaring + tali melengkung */
+            for (i = 0; i < 5; i++) {
+              var fx3 = cxAt(8) - halfAt(8) + (i / 4) * halfAt(8) * 2;
+              var fy3 = at(6) + Math.sin(time * 3.2 + i * 1.4 + seed) *
+                        (2 + prox * 2.5);
+              ctx.fillStyle = i % 2 ? '#e8e2d0' : '#ff8c42';
+              ctx.beginPath(); ctx.arc(fx3, fy3, 5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,0.65)';
+              ctx.beginPath(); ctx.arc(fx3 - 1.6, fy3 - 1.6, 1.7, 0,
+                                       Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.strokeStyle = 'rgba(232,226,208,0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cxAt(30) - halfAt(30), at(30));
+            ctx.quadraticCurveTo(cxAt(30), at(30) + dir * (16 + prox * 8),
+                                 cxAt(30) + halfAt(30), at(30));
+            ctx.stroke();
+          } else {
+            /* lentera nelayan tergantung di sisi dermaga */
+            side = rnd(7) < 0.5 ? -1 : 1;
+            var lanX = cxAt(70) + side * (halfAt(70) + 9) +
+                       Math.sin(time * 1.9 + seed) * (3 + prox * 5);
+            var lanY = at(84);
+            ctx.strokeStyle = 'rgba(60,40,20,0.9)'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cxAt(52) + side * halfAt(52), at(52));
+            ctx.lineTo(lanX, lanY - 12);
+            ctx.stroke();
+            var lg = ctx.createRadialGradient(lanX, lanY, 1, lanX, lanY, 26);
+            lg.addColorStop(0, 'rgba(255,205,110,0.65)');
+            lg.addColorStop(1, 'rgba(255,205,110,0)');
+            ctx.fillStyle = lg;
+            ctx.beginPath(); ctx.arc(lanX, lanY, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#3a2f1e';
+            rr(lanX - 6, lanY - 9, 12, 18, 3); ctx.fill();
+            ctx.fillStyle = '#ffd98a';
+            ctx.fillRect(lanX - 3.4, lanY - 5, 6.8, 10);
+          }
+        } else if (theme === 'bamboo') {
+          if (variant === 0) {
+            /* semprotan daun bambu keluar sisi, berkibar */
+            for (i = 0; i < 8; i++) {
+              d = 30 + rnd(i * 3 + 2) * Math.min(230, h - 30);
+              side = i % 2 ? 1 : -1;
+              var leafX = cxAt(d) + side * halfAt(d);
+              var leafY = at(d);
+              var flut = Math.sin(time * (3 + prox * 4) + i * 1.8 + seed) *
+                         (0.16 + prox * 0.22);
+              ctx.save();
+              ctx.translate(leafX, leafY);
+              ctx.rotate(side * (0.5 + flut) + (isTop ? 0.5 : -0.5));
+              ctx.fillStyle = i % 2 ? '#43b06a' : '#2f8a4e';
+              ctx.beginPath();
+              ctx.ellipse(side * 15, 0, 16, 4.2, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          } else {
+            /* kunang-kunang kuburan + lumut bercahaya samar */
+            for (i = 0; i < 3; i++) {
+              var wx = cxAt(60 + i * 60) +
+                       Math.sin(time * 1.3 + i * 2.2 + seed) *
+                       (halfAt(60) + 12);
+              var wy = at(60 + i * 60) +
+                       Math.cos(time * 1.7 + i * 1.6) * 12;
+              ctx.globalAlpha = 0.3 + 0.5 * Math.abs(
+                Math.sin(time * 2.4 + i * 2));
+              ctx.fillStyle = '#c8f7c5';
+              ctx.beginPath(); ctx.arc(wx, wy, 2.1, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+        } else if (theme === 'ceremony') {
+          /* tali umbul-umbul melengkung dari sudut tingkat gapura */
+          var tierD = variant === 0 ? 162 : 20;
+          var sag = 14 + Math.sin(time * 2.6 + seed) * (2 + prox * 5);
+          ctx.strokeStyle = 'rgba(90,70,40,0.85)'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cxAt(tierD) - halfAt(tierD), at(tierD));
+          ctx.quadraticCurveTo(cxAt(tierD), at(tierD) + dir * sag,
+                               cxAt(tierD) + halfAt(tierD), at(tierD));
+          ctx.stroke();
+          for (i = 0; i < 7; i++) {
+            var tt = (i + 0.5) / 7;
+            var px2 = lerp(cxAt(tierD) - halfAt(tierD),
+                           cxAt(tierD) + halfAt(tierD), tt);
+            var py2 = at(tierD) + dir * sag * 2 * tt * (1 - tt) * 2 * 0.5 +
+                      dir * Math.sin(tt * Math.PI) * sag * 0.5;
+            var wob = Math.sin(time * (6 + prox * 5) + i * 1.5 + seed) *
+                      (2 + prox * 3);
+            ctx.fillStyle = i % 2 ? '#ffffff' : '#d63a2f';
+            ctx.beginPath();
+            ctx.moveTo(px2 - 5, py2);
+            ctx.lineTo(px2 + 5, py2);
+            ctx.lineTo(px2 + wob, py2 + dir * 11);
+            ctx.closePath(); ctx.fill();
+          }
+        } else if (theme === 'graveyard') {
+          if (variant === 0) {
+            /* ujung cabang + rumpun bunga kamboja menjorok keluar */
+            ctx.strokeStyle = '#3d2f27'; ctx.lineCap = 'round';
+            for (i = 0; i < 4; i++) {
+              d = 44 + i * 62 + rnd(i + 41) * 24;
+              if (d > h - 16) continue;
+              side = i % 2 ? 1 : -1;
+              var swayB = Math.sin(time * 1.4 + i * 2 + seed) *
+                          (2 + prox * 5);
+              ctx.lineWidth = 7 - i;
+              ctx.beginPath();
+              ctx.moveTo(cxAt(d), at(d));
+              ctx.quadraticCurveTo(
+                cxAt(d) + side * halfAt(d) * 0.7, at(d) + dir * 8,
+                cxAt(d) + side * (halfAt(d) + 17) + swayB,
+                at(d) - dir * 12);
+              ctx.stroke();
+              var blx = cxAt(d) + side * (halfAt(d) + 17) + swayB;
+              var bly = at(d) - dir * 12;
+              for (var p2 = 0; p2 < 5; p2++) {
+                var pa2 = p2 * Math.PI * 2 / 5 + rnd(i + 54);
+                ctx.fillStyle = '#fff4f6';
+                ctx.beginPath();
+                ctx.arc(blx + Math.cos(pa2) * 4.6,
+                        bly + Math.sin(pa2) * 4.6, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = '#ffd166';
+              ctx.beginPath(); ctx.arc(blx, bly, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.lineCap = 'butt';
+            /* wisps: cahaya arwah melayang pas pemain dekat */
+            if (prox > 0.3) {
+              for (i = 0; i < 2; i++) {
+                var wisX = cxAt(90) + Math.sin(time * 1.8 + i * 3 + seed) *
+                           (halfAt(90) + 16);
+                var wisY = at(90) + Math.cos(time * 2.2 + i * 2) * 22;
+                var wg = ctx.createRadialGradient(wisX, wisY, 1,
+                                                  wisX, wisY, 17);
+                wg.addColorStop(0, 'rgba(190,242,255,' +
+                  (0.55 * prox) + ')');
+                wg.addColorStop(1, 'rgba(190,242,255,0)');
+                ctx.fillStyle = wg;
+                ctx.beginPath(); ctx.arc(wisX, wisY, 17, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else {
+            /* lampu gerbang kuburan menyala di sisi pilar */
+            side = rnd(13) < 0.5 ? -1 : 1;
+            var glx = cxAt(56) + side * (halfAt(56) + 8);
+            var gly = at(56);
+            var gg = ctx.createRadialGradient(glx, gly, 1, glx, gly, 30);
+            gg.addColorStop(0, 'rgba(255,205,110,' +
+              (0.4 + prox * 0.35) + ')');
+            gg.addColorStop(1, 'rgba(255,205,110,0)');
+            ctx.fillStyle = gg;
+            ctx.beginPath(); ctx.arc(glx, gly, 30, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#14161c';
+            rr(glx - 6, gly - 10, 12, 20, 3); ctx.fill();
+            ctx.fillStyle = '#ffd98a';
+            ctx.fillRect(glx - 3.4, gly - 6, 6.8, 12);
+          }
+        } else if (theme === 'cyber') {
+          if (variant === 0) {
+            /* kabel menggantung melengkung + antena berkedip */
+            side = rnd(17) < 0.5 ? -1 : 1;
+            var swingC = Math.sin(time * 1.7 + seed) * (5 + prox * 9);
+            ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cxAt(40) + side * halfAt(40), at(40));
+            ctx.quadraticCurveTo(
+              cxAt(90) + side * (halfAt(90) + 20) + swingC, at(96),
+              cxAt(140) + side * halfAt(140), at(140));
+            ctx.stroke();
+            ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cxAt(60) + side * halfAt(60), at(60));
+            ctx.quadraticCurveTo(
+              cxAt(110) + side * (halfAt(110) + 14) + swingC, at(116),
+              cxAt(160) + side * halfAt(160), at(160));
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+            var antX = cxAt(20) + halfAt(20) * 0.55;
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(antX, at(16));
+            ctx.lineTo(antX + 7, at(16) - dir * 30);
+            ctx.stroke();
+            var blink = Math.sin(time * (4 + prox * 7) + seed) > 0;
+            ctx.fillStyle = blink ? '#ff5d5d' : 'rgba(255,93,93,0.3)';
+            ctx.beginPath();
+            ctx.arc(antX + 7, at(16) - dir * 32, 3.4, 0, Math.PI * 2);
+            ctx.fill();
+            if (blink) {
+              ctx.globalAlpha = 0.35;
+              ctx.beginPath();
+              ctx.arc(antX + 7, at(16) - dir * 32, 9, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+          } else {
+            /* lidah api firewall menjilat di tepi celah (ujung api
+               persis di garis tepi, tidak masuk celah) */
+            var flare = 1 + prox * 0.7;
+            for (i = 0; i < 9; i++) {
+              var fx4 = cxAt(10) - halfAt(10) +
+                        (i / 8) * halfAt(10) * 2;
+              var fh2 = (15 + Math.sin(time * 11 + i * 2.3 + seed) * 6 +
+                         rnd(i + 61) * 9) * flare;
+              ctx.fillStyle = i % 2 ? 'rgba(255,140,60,0.9)'
+                                    : 'rgba(255,93,60,0.9)';
+              ctx.beginPath();
+              ctx.moveTo(fx4 - 6, at(2));
+              ctx.quadraticCurveTo(fx4 - 2, at(2 + fh2 * 0.6),
+                                   fx4 + Math.sin(time * 9 + i) * 3,
+                                   at(2 + fh2));
+              ctx.quadraticCurveTo(fx4 + 4, at(2 + fh2 * 0.55),
+                                   fx4 + 6, at(2));
+              ctx.closePath(); ctx.fill();
+              ctx.fillStyle = 'rgba(255,233,168,0.95)';
+              ctx.beginPath();
+              ctx.ellipse(fx4, at(2 + fh2 * 0.32), 2.6, fh2 * 0.3, 0, 0,
+                          Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (theme === 'hall') {
+          if (variant === 1 && isTop) {
+            /* halo + berkas cahaya lentera gantung */
+            var lampY = at(28);
+            var halo = ctx.createRadialGradient(cxAt(28), lampY, 2,
+                                                cxAt(28), lampY, 64);
+            halo.addColorStop(0, 'rgba(255,205,110,' +
+              (0.4 + prox * 0.3) + ')');
+            halo.addColorStop(1, 'rgba(255,205,110,0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath(); ctx.arc(cxAt(28), lampY, 64, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (variant === 1) {
+            for (i = 0; i < 3; i++) {
+              var cndX = cxAt(20) + (i - 1) * w * 0.26;
+              var cndY = at(16 + (i === 1 ? -6 : 4));
+              var cg2 = ctx.createRadialGradient(cndX, cndY, 1,
+                                                 cndX, cndY, 30);
+              cg2.addColorStop(0, 'rgba(255,205,110,' +
+                (0.42 + prox * 0.3) + ')');
+              cg2.addColorStop(1, 'rgba(255,205,110,0)');
+              ctx.fillStyle = cg2;
+              ctx.beginPath(); ctx.arc(cndX, cndY, 30, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            /* trim emas kapitel berpendar pas dekat */
+            ctx.globalAlpha = 0.25 + prox * 0.55;
+            ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(cxAt(27) - halfAt(27), at(27));
+            ctx.lineTo(cxAt(27) + halfAt(27), at(27));
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        } else if (theme === 'mountain') {
+          if (variant === 0) {
+            /* rumpun rumput + pinus kecil di langkan tebing */
+            for (i = 0; i < 6; i++) {
+              d = 18 + i * 34 + rnd(i + 71) * 16;
+              if (d > h - 12) continue;
+              side = i % 2 ? 1 : -1;
+              var gx3 = cxAt(d) + side * halfAt(d);
+              ctx.strokeStyle = '#7ac74f'; ctx.lineWidth = 2;
+              ctx.lineCap = 'round';
+              for (var bl = 0; bl < 3; bl++) {
+                ctx.beginPath();
+                ctx.moveTo(gx3, at(d));
+                ctx.quadraticCurveTo(
+                  gx3 + side * (5 + bl * 3), at(d) - dir * 6,
+                  gx3 + side * (8 + bl * 4) +
+                    Math.sin(time * 3 + i + bl) * (1 + prox * 2.4),
+                  at(d) - dir * (10 + bl * 2));
+                ctx.stroke();
+              }
+              ctx.lineCap = 'butt';
+            }
+            /* kerikil rontok pas pemain dekat: tebing "bernapas" */
+            if (prox > 0.35) {
+              for (i = 0; i < 4; i++) {
+                var fall = (time * (0.5 + prox) + rnd(i + 81)) % 1;
+                var pebX = cxAt(30) + (rnd(i + 83) - 0.5) * w * 0.9;
+                var pebY = at(16 + fall * 120);
+                ctx.globalAlpha = (1 - fall) * prox;
+                ctx.fillStyle = '#cbb590';
+                ctx.beginPath();
+                ctx.arc(pebX, pebY, 2 + rnd(i + 85) * 2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.globalAlpha = 1;
+            }
+          } else {
+            /* gulungan tali + carabiner berkilau di tiang scaffold */
+            side = rnd(19) < 0.5 ? -1 : 1;
+            var coilX = cxAt(58) + side * (halfAt(58) + 4);
+            ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 3;
+            for (i = 0; i < 3; i++) {
+              ctx.beginPath();
+              ctx.ellipse(coilX, at(58) + i * 5 - 5, 8 - i, 4.4, 0.3, 0,
+                          Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        } else if (theme === 'legend') {
+          /* pecahan kristal melayang di sisi pilar + ring rune
+             berputar mengelilingi ujung kristal */
+          for (i = 0; i < 3; i++) {
+            d = 46 + i * 74;
+            if (d > h - 14) continue;
+            side = i % 2 ? 1 : -1;
+            var shX = cxAt(d) + side * (halfAt(d) + 15) +
+                      Math.sin(time * 1.6 + i * 2.2 + seed) * 3;
+            var shY = at(d) + Math.cos(time * 1.9 + i * 1.7) * 7;
+            ctx.save();
+            ctx.translate(shX, shY);
+            ctx.rotate(Math.sin(time * 1.2 + i + seed) * 0.5);
+            ctx.fillStyle = i % 2 ? 'rgba(192,132,252,0.9)'
+                                  : 'rgba(103,232,249,0.9)';
+            ctx.beginPath();
+            ctx.moveTo(0, -13); ctx.lineTo(6, 0); ctx.lineTo(0, 13);
+            ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath();
+            ctx.moveTo(0, -13); ctx.lineTo(6, 0); ctx.lineTo(0, 0);
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+          }
+          var ringR = halfAt(26) + 13 + Math.sin(time * 2.6 + seed) * 3;
+          ctx.save();
+          ctx.translate(cxAt(26), at(26));
+          ctx.rotate(time * (0.7 + prox * 1.8) + seed);
+          ctx.strokeStyle = 'rgba(255,209,102,' + (0.4 + prox * 0.45) + ')';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([9, 7]);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, ringR, ringR * 0.42, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      /* tepi celah: garis rim terang selebar siluet di d=0 +
+         detail cap khas tema — batas hitbox selalu terbaca */
+      function drawObstacleCap(theme, ob, isTop, prof, prox) {
+        var x = ob.x, w = ob.w;
+        var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
+        var seed = obstacleSeedOf(ob, isTop);
+        var variant = obstacleVariantOf(ob, isTop);
+        var p0 = profileAt(prof, 7);
+        var capCx = x + w / 2 + p0.center * w;
+        var capHalf = p0.half * w / 2;
+        var capH = 15;
+        var capY = isTop ? edgeY - capH : edgeY;
+        var capColors = { lake: '#8a5a33', disco: '#2a0a4a',
+                          bamboo: '#cfe3a0', ceremony: '#c0392b',
+                          graveyard: '#6b7280', hall: '#8a6d2f',
+                          mountain: variant === 0 ? '#5d8a3c' : '#8a6a48',
+                          hutan: '#14532d',
+                          cyber: variant === 0 ? '#155e75' : '#9a3412' };
+        ctx.save();
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.clip();
+        if (capColors[theme]) {
+          ctx.fillStyle = capColors[theme];
+          ctx.fillRect(capCx - capHalf, capY, capHalf * 2, capH);
+        }
+        var i;
+        if (theme === 'bamboo' && variant === 0) {
+          for (i = 0; i < 4; i++) {
+            var bcx = x + w * (0.155 + i * 0.245);
+            ctx.fillStyle = '#eef6cf';
+            ctx.beginPath();
+            ctx.ellipse(bcx, capY + capH / 2, w * 0.085, 5.6, 0, 0,
+                        Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#7ba05a'; ctx.lineWidth = 1.6; ctx.stroke();
+          }
+        } else if (theme === 'disco') {
+          ctx.fillStyle = 'rgba(255,215,234,0.85)';
+          ctx.fillRect(capCx - capHalf,
+                       capY + (isTop ? capH - 3.4 : 0.6), capHalf * 2, 2.8);
+          for (i = 0; i < 6; i++) {
+            var ledx = capCx - capHalf + (i + 0.5) / 6 * capHalf * 2;
+            var ledc = DISCO_COLS[Math.abs(
+              i + Math.floor(milosDancePose().beats)) % 6];
+            var lglow3 = ctx.createRadialGradient(
+              ledx, capY + capH / 2, 1, ledx, capY + capH / 2, 11);
+            lglow3.addColorStop(0, ledc);
+            lglow3.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = 0.35 + discoPulse() * 0.5 + prox * 0.15;
+            ctx.fillStyle = lglow3;
+            ctx.beginPath();
+            ctx.arc(ledx, capY + capH / 2, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = ledc;
+            ctx.beginPath();
+            ctx.arc(ledx, capY + capH / 2, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (theme === 'lake') {
+          ctx.fillStyle = 'rgba(255,225,180,0.5)';
+          ctx.fillRect(capCx - capHalf, capY + (isTop ? capH - 4 : 1),
+                       capHalf * 2, 3);
+        } else if (theme === 'ceremony' || theme === 'hall') {
+          ctx.fillStyle = theme === 'hall' ? '#e3b341' : '#f5c86b';
+          ctx.fillRect(capCx - capHalf, capY + (isTop ? capH - 4 : 1),
+                       capHalf * 2, 3.4);
+          if (theme === 'hall') {
+            for (i = 0; i < 3; i++) {
+              ctx.save();
+              ctx.translate(capCx + (i - 1) * capHalf * 0.55,
+                            capY + capH / 2);
+              ctx.rotate(Math.PI / 4);
+              ctx.fillStyle = '#ffd166';
+              ctx.fillRect(-3.4, -3.4, 6.8, 6.8);
+              ctx.restore();
+            }
+          }
+        } else if (theme === 'cyber') {
+          ctx.fillStyle = variant === 0 ? '#67e8f9' : '#ffb37a';
+          ctx.fillRect(capCx - capHalf, capY + (isTop ? capH - 4 : 1),
+                       capHalf * 2, 3.4);
+          for (i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.arc(capCx + (i - 1.5) * capHalf * 0.42,
+                    capY + capH / 2, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (theme === 'graveyard') {
+          for (i = 0; i < 4; i++) {
+            ctx.fillStyle = '#ffd9e2';
+            ctx.beginPath();
+            ctx.arc(capCx + (i - 1.5) * capHalf * 0.42,
+                    capY + capH / 2, 3.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (theme === 'hutan') {
+          /* rim daun + jamur biru di ujung kanopi */
+          for (i = 0; i < 5; i++) {
+            var hcx = capCx + (i - 2) * capHalf * 0.36;
+            ctx.fillStyle = i % 2 ? '#1d5c36' : '#17452a';
+            ctx.beginPath();
+            ctx.ellipse(hcx, capY + capH / 2, capHalf * 0.24, 7.5, 0, 0,
+                        Math.PI * 2);
+            ctx.fill();
+            if (i % 2 === 0) {
+              ctx.fillStyle = '#7dd3fc';
+              ctx.globalAlpha = 0.55 + 0.4 * Math.sin(time * 3.4 + i * 2);
+              ctx.beginPath();
+              ctx.arc(hcx + 5, capY + capH / 2 - dir * 3, 2.4, 0,
+                      Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+          }
+        }
+        ctx.restore();
+        /* garis rim persis di tepi celah, selebar siluet */
+        ctx.fillStyle = selectedChar.accent;
+        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 2.6 : edgeY,
+                     capHalf * 2, 2.6);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 1.1 : edgeY,
+                     capHalf * 2, 1.1);
+      }
+
       function drawObstacle(ob, isTop) {
         if (legendWorldOn()) { drawLegendObstacle(ob, isTop); return; }
         if (selectedChar.theme === 'vm') { drawAppWindow(ob, isTop); return; }
@@ -21632,39 +22951,76 @@
         }
         var theme = selectedChar.theme;
         var x = ob.x, w = ob.w;
-        var edgeY = isTop ? ob.gapTop : ob.gapBottom;
+        var edgeY = obstacleEdgeY(ob, isTop);
         var y0 = isTop ? -26 : edgeY;
         var y1 = isTop ? edgeY : playH + 26;
         var h = Math.max(6, y1 - y0);
-        var seed = (ob.seed || 0) + (isTop ? 0 : 7919);
-        var variant = isTop ? (ob.topVariant || 0) : (ob.botVariant || 0);
+        var seed = obstacleSeedOf(ob, isTop);
+        var variant = obstacleVariantOf(ob, isTop);
         var dir = isTop ? -1 : 1; /* from gap edge into the obstacle */
+        var prof = obstacleProfile(theme, variant, isTop, seed);
+        var prox = obstacleProx(ob);
         function at(d) { return edgeY + dir * d; } /* d px inside obstacle */
         function rnd(k) { return hash1(seed * 0.137 + k * 17.31); }
+        function cxAt(d) { return x + w / 2 + profileAt(prof, d).center * w; }
+        function halfAt(d) { return profileAt(prof, d).half * w / 2; }
 
-        /* shadow + solid backing: the whole rect is solid, no fake holes */
+        /* aura lembut di belakang siluet, menguat pas pemain dekat */
+        var glowCols = { lake: '#38bdf8', disco: '#ff2e88',
+                         bamboo: '#9be15d', ceremony: '#ffd166',
+                         graveyard: '#ffb7c9', hall: '#e3b341',
+                         mountain: '#7ac74f', hutan: '#38bdf8',
+                         cyber: '#38bdf8' };
+        ctx.save();
+        ctx.globalAlpha = 0.05 + prox * 0.09;
+        ctx.fillStyle = glowCols[theme] || '#ffffff';
+        silhouettePath(ob, isTop, prof, 5 + prox * 5);
+        ctx.fill();
+        ctx.restore();
+
+        /* bayangan mengikuti bentuk siluet, bukan kotak */
+        ctx.save();
+        ctx.translate(5, 7);
         ctx.fillStyle = 'rgba(0,0,0,0.38)';
-        ctx.fillRect(x + 4, y0 + 5, w, h);
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.fill();
+        ctx.restore();
+
         var backing = { lake: '#241a10', disco: '#160429', bamboo: '#0c2114',
-                        ceremony: '#b9c2cc', graveyard: '#191722',
+                        ceremony: '#8d99a6', graveyard: '#191722',
                         hall: '#2b241b', mountain: '#3a3428',
                         hutan: '#0a1a10',
                         cyber: '#0b1226' }[theme];
         ctx.save();
-        ctx.beginPath(); ctx.rect(x, y0, w, h); ctx.clip();
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.clip();
         ctx.fillStyle = backing;
-        ctx.fillRect(x, y0, w, h);
+        ctx.fillRect(x - 14, y0, w + 28, h);
 
         var i, yy;
         if (theme === 'lake') {
           if (variant === 0) {
-            /* fishing net stretched between dock posts */
-            ctx.strokeStyle = 'rgba(190,220,205,0.34)';
+            /* fishing net stretched between dock posts, waist-shaped */
+            ctx.fillStyle = 'rgba(10,34,44,0.85)';
+            ctx.fillRect(x - 14, y0, w + 28, h);
+            ctx.strokeStyle = 'rgba(190,220,205,0.38)';
             ctx.lineWidth = 1.1;
             for (i = -h; i < w + h; i += 13) {
               ctx.beginPath(); ctx.moveTo(x + i, y0); ctx.lineTo(x + i + h, y1); ctx.stroke();
               ctx.beginPath(); ctx.moveTo(x + i, y0); ctx.lineTo(x + i - h, y1); ctx.stroke();
             }
+            /* bayangan ikan di balik jaring, berenang pelan */
+            var fishY = at(70 + rnd(3) * Math.max(30, h - 140));
+            var fishX = cxAt(90) + Math.sin(time * 0.8 + seed) * w * 0.22;
+            ctx.fillStyle = 'rgba(6,20,28,0.8)';
+            ctx.beginPath();
+            ctx.ellipse(fishX, fishY, 17, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(fishX - 16, fishY);
+            ctx.lineTo(fishX - 25, fishY - 6);
+            ctx.lineTo(fishX - 25, fishY + 6);
+            ctx.closePath(); ctx.fill();
             /* net floats + sinkers along the cap */
             for (i = 0; i < 5; i++) {
               ctx.fillStyle = i % 2 ? '#e8e2d0' : '#ff8c42';
@@ -21673,18 +23029,18 @@
               ctx.fill();
             }
           } else {
-            /* lashed plank pier: horizontal boards + nails */
+            /* lashed plank pier: papan bertumpuk beda lebar (profil) */
             for (yy = 0; yy < h + 30; yy += 30) {
               var py = isTop ? edgeY - yy - 30 : edgeY + yy;
               ctx.fillStyle = (Math.floor(yy / 30) % 2) ? '#4a3420' : '#573d26';
-              ctx.fillRect(x, py, w, 30);
+              ctx.fillRect(x - 14, py, w + 28, 30);
               ctx.fillStyle = 'rgba(255,220,170,0.16)';
-              ctx.fillRect(x, py, w, 3);
+              ctx.fillRect(x - 14, py, w + 28, 3);
               ctx.fillStyle = 'rgba(0,0,0,0.45)';
-              ctx.fillRect(x, py + 27, w, 3);
+              ctx.fillRect(x - 14, py + 27, w + 28, 3);
               ctx.fillStyle = '#c9b48a';
-              ctx.beginPath(); ctx.arc(x + 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(x + w - 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(cxAt(yy + 15) - halfAt(yy + 15) + 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(cxAt(yy + 15) + halfAt(yy + 15) - 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
             }
           }
           /* three dock posts over everything, rope-lashed */
@@ -21702,30 +23058,38 @@
               ctx.strokeStyle = 'rgba(40,24,12,0.7)'; ctx.lineWidth = 1.4;
               ctx.beginPath(); ctx.arc(px + pw2 / 2, ky, pw2 * 0.20, 0, Math.PI * 2); ctx.stroke();
             }
+            /* ujung tiang membulat di tepi celah */
+            ctx.fillStyle = '#7d5636';
+            ctx.beginPath();
+            ctx.ellipse(px + pw2 / 2, at(4), pw2 * 0.5, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
           }
           for (yy = 44; yy < h; yy += 92) {
             ctx.fillStyle = '#c9a86a';
-            ctx.fillRect(x, at(yy) - 3, w, 6);
+            ctx.fillRect(x - 14, at(yy) - 3, w + 28, 6);
             ctx.fillStyle = 'rgba(90,64,32,0.8)';
-            for (i = 0; i < w; i += 7) ctx.fillRect(x + i, at(yy) - 3, 2, 6);
+            for (i = 0; i < w + 28; i += 7) ctx.fillRect(x - 14 + i, at(yy) - 3, 2, 6);
           }
         } else if (theme === 'disco') {
           var dpulse = discoPulse();
           var dbeat = Math.floor(milosDancePose().beats);
           if (variant === 0) {
-            /* speaker stack: kabinet bertumpuk dari tepi celah,
-               woofer menghentak tiap beat 112 BPM */
+            /* speaker stack: kabinet bertumpuk BEDA LEBAR mengikuti
+               profil, woofer menghentak tiap beat 112 BPM */
             var cabH = 62;
             for (yy = 0; yy < h + cabH; yy += cabH) {
               var cyy = isTop ? edgeY - yy - cabH : edgeY + yy;
               var cidx = Math.floor(yy / cabH);
+              var cabCx = cxAt(yy + cabH / 2);
+              var cabHalf = halfAt(yy + cabH / 2);
               ctx.fillStyle = cidx % 2 ? '#1e0a3d' : '#250d4a';
-              rr(x + 3, cyy + 2, w - 6, cabH - 4, 8); ctx.fill();
+              rr(cabCx - cabHalf + 2, cyy + 2, cabHalf * 2 - 4, cabH - 4, 8); ctx.fill();
               ctx.strokeStyle = 'rgba(192,132,252,0.55)';
               ctx.lineWidth = 1.5;
-              rr(x + 3, cyy + 2, w - 6, cabH - 4, 8); ctx.stroke();
-              var wcx = x + w / 2, wcy = cyy + cabH * 0.58;
-              var wr2 = Math.min(w * 0.31, 25) * (1 + dpulse * 0.08);
+              rr(cabCx - cabHalf + 2, cyy + 2, cabHalf * 2 - 4, cabH - 4, 8); ctx.stroke();
+              var wcx = cabCx, wcy = cyy + cabH * 0.58;
+              var wr2 = Math.min(cabHalf * 0.60, 25) *
+                        (1 + dpulse * (0.08 + prox * 0.10));
               ctx.fillStyle = '#0a0218';
               ctx.beginPath(); ctx.arc(wcx, wcy, wr2, 0, Math.PI * 2);
               ctx.fill();
@@ -21761,21 +23125,20 @@
               ctx.fillStyle = DISCO_COLS[
                 Math.abs(cidx + dbeat + seed + 3) % 6];
               ctx.globalAlpha = 0.35 + dpulse * 0.65;
-              ctx.fillRect(x + 7, cyy + 6, 3.6, cabH - 12);
-              ctx.fillRect(x + w - 10.6, cyy + 6, 3.6, cabH - 12);
+              ctx.fillRect(cabCx - cabHalf + 6, cyy + 6, 3.6, cabH - 12);
+              ctx.fillRect(cabCx + cabHalf - 9.6, cyy + 6, 3.6, cabH - 12);
               ctx.globalAlpha = 1;
             }
           } else {
-            /* menara lampu: truss vertikal + PAR can menyala
-               berganti warna, beam tipis di dalam badan rintangan */
-            var railL = x + w * 0.16, railR = x + w * 0.84;
+            /* menara lampu: truss ramping + PAR can di tonjolan profil */
+            var railOff = w * 0.26;
             ctx.fillStyle = '#12042a';
-            ctx.fillRect(x + w * 0.30, y0, w * 0.40, h);
-            ctx.strokeStyle = 'rgba(192,132,252,0.7)';
+            ctx.fillRect(x + w * 0.32, y0, w * 0.36, h);
+            ctx.strokeStyle = 'rgba(192,132,252,0.75)';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(railL, y0); ctx.lineTo(railL, y1);
-            ctx.moveTo(railR, y0); ctx.lineTo(railR, y1);
+            ctx.moveTo(x + w / 2 - railOff, y0); ctx.lineTo(x + w / 2 - railOff, y1);
+            ctx.moveTo(x + w / 2 + railOff, y0); ctx.lineTo(x + w / 2 + railOff, y1);
             ctx.stroke();
             ctx.lineWidth = 2;
             ctx.strokeStyle = 'rgba(160,120,230,0.55)';
@@ -21783,19 +23146,18 @@
               var ty0 = isTop ? edgeY - yy : edgeY + yy;
               var ty1 = isTop ? edgeY - yy - 46 : edgeY + yy + 46;
               ctx.beginPath();
-              ctx.moveTo(railL, ty0); ctx.lineTo(railR, ty1);
-              ctx.moveTo(railR, ty0); ctx.lineTo(railL, ty1);
+              ctx.moveTo(x + w / 2 - railOff, ty0); ctx.lineTo(x + w / 2 + railOff, ty1);
+              ctx.moveTo(x + w / 2 + railOff, ty0); ctx.lineTo(x + w / 2 - railOff, ty1);
               ctx.stroke();
               ctx.beginPath();
-              ctx.moveTo(railL, ty0); ctx.lineTo(railR, ty0);
+              ctx.moveTo(x + w / 2 - railOff, ty0); ctx.lineTo(x + w / 2 + railOff, ty0);
               ctx.stroke();
             }
-            for (yy = 34; yy < h + 40; yy += 78) {
+            for (yy = 78; yy < h + 40; yy += 78) {
               var pidx = Math.floor(yy / 78);
               var pcy = at(yy);
               var pcol = DISCO_COLS[
                 Math.abs(pidx + dbeat + seed) % 6];
-              /* beam di dalam rect saja, tidak keluar celah */
               ctx.save();
               ctx.globalAlpha = 0.13 + dpulse * 0.08;
               ctx.fillStyle = pcol;
@@ -21805,7 +23167,6 @@
               ctx.lineTo(x + w - 4, pcy + dir * 52);
               ctx.closePath(); ctx.fill();
               ctx.restore();
-              /* housing PAR can + lensa menyala */
               ctx.fillStyle = '#0d0221';
               rr(x + w / 2 - 15, pcy - 11, 30, 22, 6); ctx.fill();
               ctx.strokeStyle = 'rgba(220,200,255,0.65)';
@@ -21834,27 +23195,40 @@
           }
         } else if (theme === 'bamboo') {
           if (variant === 0) {
-            /* bamboo stalk cluster: segmented green culms + leaves */
+            /* rumpun bambu: massa daun gelap di belakang batang,
+               siluet bergelombang seperti semak bambu beneran */
+            for (i = 0; i < 12; i++) {
+              var flx = x + rnd(i * 3 + 21) * w;
+              var fly = y0 + rnd(i * 3 + 22) * h;
+              ctx.fillStyle = i % 2 ? 'rgba(18,64,34,0.9)'
+                                    : 'rgba(12,48,26,0.9)';
+              ctx.beginPath();
+              ctx.ellipse(flx, fly, 20 + rnd(i + 23) * 14,
+                          13 + rnd(i + 24) * 9, rnd(i + 25) * 3, 0,
+                          Math.PI * 2);
+              ctx.fill();
+            }
             for (i = 0; i < 4; i++) {
               var bx = x + w * (0.05 + i * 0.245);
               var bw2 = w * 0.21;
               var greens = ['#2e7d46', '#359155', '#276b3c', '#3da05e'];
+              var swayS = Math.sin(time * 1.1 + i * 1.3 + seed) *
+                          (1 + prox * 2.4);
               ctx.fillStyle = greens[i];
-              rr(bx, y0, bw2, h, bw2 * 0.35); ctx.fill();
+              rr(bx + swayS * 0.3, y0, bw2, h, bw2 * 0.35); ctx.fill();
               ctx.fillStyle = 'rgba(220,255,215,0.35)';
-              ctx.fillRect(bx + bw2 * 0.16, y0, bw2 * 0.26, h);
+              ctx.fillRect(bx + swayS * 0.3 + bw2 * 0.16, y0, bw2 * 0.26, h);
               ctx.fillStyle = 'rgba(0,0,0,0.30)';
-              ctx.fillRect(bx + bw2 * 0.80, y0, bw2 * 0.20, h);
+              ctx.fillRect(bx + swayS * 0.3 + bw2 * 0.80, y0, bw2 * 0.20, h);
               var off = rnd(i * 3 + 1) * 40;
               for (yy = off; yy < h + 60; yy += 58) {
                 var ny = isTop ? edgeY - yy : edgeY + yy;
                 ctx.fillStyle = '#17452a';
-                ctx.fillRect(bx - 1, ny - 3, bw2 + 2, 6);
+                ctx.fillRect(bx + swayS * 0.3 - 1, ny - 3, bw2 + 2, 6);
                 ctx.fillStyle = 'rgba(230,255,220,0.55)';
-                ctx.fillRect(bx - 1, ny - 3, bw2 + 2, 2);
+                ctx.fillRect(bx + swayS * 0.3 - 1, ny - 3, bw2 + 2, 2);
               }
             }
-            /* leaves spilling from the stalks, kept inside the rect */
             for (i = 0; i < 7; i++) {
               var lx = x + rnd(i * 5 + 2) * w;
               var ly = at(26 + rnd(i * 5 + 3) * Math.min(h - 30, 190));
@@ -21868,22 +23242,22 @@
               ctx.restore();
             }
           } else {
-            /* tombstone pillar: stacked mossy stone slabs */
+            /* tombstone pillar: lempeng batu bertumpuk beda lebar */
             for (yy = 0; yy < h + 46; yy += 46) {
               var sy = isTop ? edgeY - yy - 46 : edgeY + yy;
               var shade = Math.floor(yy / 46) % 2;
+              var slCx = cxAt(yy + 23), slHalf = halfAt(yy + 23);
               ctx.fillStyle = shade ? '#4c5a55' : '#57665f';
-              rr(x + 3, sy + 2, w - 6, 42, 9); ctx.fill();
+              rr(slCx - slHalf + 2, sy + 2, slHalf * 2 - 4, 42, 9); ctx.fill();
               ctx.fillStyle = 'rgba(235,245,235,0.20)';
-              ctx.fillRect(x + 8, sy + 5, w - 16, 3);
+              ctx.fillRect(slCx - slHalf + 7, sy + 5, slHalf * 2 - 14, 3);
               ctx.fillStyle = 'rgba(0,0,0,0.35)';
-              ctx.fillRect(x + 3, sy + 40, w - 6, 4);
-              /* carved inscription lines */
+              ctx.fillRect(slCx - slHalf + 2, sy + 40, slHalf * 2 - 4, 4);
               ctx.fillStyle = 'rgba(20,30,26,0.55)';
-              ctx.fillRect(x + w * 0.30, sy + 16, w * 0.40, 3);
-              ctx.fillRect(x + w * 0.38, sy + 25, w * 0.24, 3);
+              ctx.fillRect(slCx - slHalf * 0.4, sy + 16, slHalf * 0.8, 3);
+              ctx.fillRect(slCx - slHalf * 0.24, sy + 25, slHalf * 0.48, 3);
             }
-            for (i = 0; i < 9; i++) { /* moss */
+            for (i = 0; i < 9; i++) {
               ctx.fillStyle = 'rgba(90,160,90,0.5)';
               ctx.beginPath();
               ctx.arc(x + rnd(i * 3 + 8) * w, y0 + rnd(i * 3 + 9) * h,
@@ -21893,32 +23267,73 @@
           }
         } else if (theme === 'ceremony') {
           if (variant === 0) {
-            /* ceremony gate pillar: stone post, red banner, gold star */
+            /* gapura bertingkat: pilar ramping + atap tier melebar */
             ctx.fillStyle = '#d7dde4';
-            ctx.fillRect(x + w * 0.14, y0, w * 0.72, h);
+            ctx.fillRect(x + w * 0.19, y0, w * 0.62, h);
             ctx.fillStyle = '#aeb8c2';
-            ctx.fillRect(x + w * 0.72, y0, w * 0.14, h);
+            ctx.fillRect(x + w * 0.66, y0, w * 0.15, h);
             ctx.fillStyle = 'rgba(255,255,255,0.65)';
-            ctx.fillRect(x + w * 0.20, y0, w * 0.10, h);
-            for (yy = 58; yy < h; yy += 74) { /* stone joints */
+            ctx.fillRect(x + w * 0.24, y0, w * 0.10, h);
+            for (yy = 58; yy < h; yy += 74) {
               ctx.fillStyle = 'rgba(70,85,100,0.45)';
-              ctx.fillRect(x + w * 0.14, at(yy) - 1.5, w * 0.72, 3);
+              ctx.fillRect(x + w * 0.19, at(yy) - 1.5, w * 0.62, 3);
             }
+            /* atap tier di zona tonjolan profil */
+            [[2, 58], [132, 190], [282, 340]].forEach(function (tier) {
+              if (tier[0] > h) return;
+              var tCx = cxAt(tier[0] + 20), tHalf = halfAt(tier[0] + 20);
+              var roofY0 = at(tier[0]), roofY1 = at(Math.min(tier[1], h));
+              ctx.fillStyle = '#8d2f26';
+              ctx.beginPath();
+              ctx.moveTo(tCx - tHalf, roofY1);
+              ctx.lineTo(tCx - tHalf * 0.72, roofY0);
+              ctx.lineTo(tCx + tHalf * 0.72, roofY0);
+              ctx.lineTo(tCx + tHalf, roofY1);
+              ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#c0392b';
+              ctx.beginPath();
+              ctx.moveTo(tCx - tHalf * 0.86, (roofY0 + roofY1) / 2);
+              ctx.lineTo(tCx - tHalf * 0.60, roofY0);
+              ctx.lineTo(tCx + tHalf * 0.60, roofY0);
+              ctx.lineTo(tCx + tHalf * 0.86, (roofY0 + roofY1) / 2);
+              ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#f5c86b';
+              ctx.fillRect(tCx - tHalf, roofY1 - (isTop ? 0 : 3.4),
+                           tHalf * 2, 3.4);
+              /* ujung atap melengkung naik */
+              [-1, 1].forEach(function (sd) {
+                ctx.fillStyle = '#8d2f26';
+                ctx.beginPath();
+                ctx.moveTo(tCx + sd * tHalf, roofY1);
+                ctx.quadraticCurveTo(tCx + sd * (tHalf + 4),
+                                     roofY1 - dir * 12,
+                                     tCx + sd * (tHalf - 6),
+                                     roofY1 - dir * 13);
+                ctx.closePath(); ctx.fill();
+              });
+            });
             /* red banner hanging along the pillar */
             var banW = w * 0.40, banX = x + (w - banW) / 2;
-            var banTop = Math.min(at(18), at(18 + Math.min(h - 24, 210)));
-            var banH = Math.min(h - 24, 210);
-            ctx.fillStyle = '#c0392b';
-            ctx.beginPath();
-            ctx.moveTo(banX, banTop);
-            ctx.lineTo(banX + banW, banTop);
-            ctx.lineTo(banX + banW, banTop + banH);
-            ctx.lineTo(banX + banW / 2, banTop + banH - 16);
-            ctx.lineTo(banX, banTop + banH);
-            ctx.closePath(); ctx.fill();
-            ctx.strokeStyle = '#f5c86b'; ctx.lineWidth = 2.4; ctx.stroke();
-            /* gold star emblem near the gap edge */
-            var stx = x + w / 2, sty = at(52), sr = Math.min(15, w * 0.17);
+            var banTop = Math.min(at(64), at(64 + Math.min(h - 70, 180)));
+            var banH = Math.min(Math.max(0, h - 70), 180);
+            if (banH > 24) {
+              var banWave = Math.sin(time * (2.4 + prox * 3) + seed) *
+                            (2 + prox * 4);
+              ctx.fillStyle = '#c0392b';
+              ctx.beginPath();
+              ctx.moveTo(banX, banTop);
+              ctx.lineTo(banX + banW, banTop);
+              ctx.quadraticCurveTo(banX + banW + banWave,
+                                   banTop + banH / 2,
+                                   banX + banW, banTop + banH);
+              ctx.lineTo(banX + banW / 2, banTop + banH - 16);
+              ctx.lineTo(banX, banTop + banH);
+              ctx.quadraticCurveTo(banX + banWave, banTop + banH / 2,
+                                   banX, banTop);
+              ctx.closePath(); ctx.fill();
+              ctx.strokeStyle = '#f5c86b'; ctx.lineWidth = 2.4; ctx.stroke();
+            }
+            var stx = x + w / 2, sty = at(112), sr = Math.min(15, w * 0.17);
             ctx.fillStyle = '#ffd166';
             ctx.beginPath();
             for (i = 0; i < 10; i++) {
@@ -21929,19 +23344,38 @@
             }
             ctx.closePath(); ctx.fill();
           } else {
-            /* flag watchtower: cross-braced timber + red-white flag */
+            /* menara pengawas bendera: platform lebar, kaki meruncing
+               mengikuti profil + brace silang di antara kaki */
+            ctx.fillStyle = '#7a5c3a';
+            ctx.fillRect(cxAt(17) - halfAt(17), Math.min(at(0), at(34)),
+                         halfAt(17) * 2, 34);
             ctx.fillStyle = '#8a6a48';
-            ctx.fillRect(x + 4, y0, 9, h);
-            ctx.fillRect(x + w - 13, y0, 9, h);
-            ctx.strokeStyle = '#6e5335'; ctx.lineWidth = 7;
-            for (yy = 0; yy < h + 80; yy += 80) {
-              var ty = isTop ? edgeY - yy : edgeY + yy;
-              ctx.beginPath(); ctx.moveTo(x + 8, ty); ctx.lineTo(x + w - 8, ty + dir * 80); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(x + w - 8, ty); ctx.lineTo(x + 8, ty + dir * 80); ctx.stroke();
+            for (i = 0; i < 5; i++) {
+              ctx.fillRect(cxAt(17) - halfAt(17) + i * halfAt(17) * 0.42,
+                           Math.min(at(0), at(34)), 3, 34);
             }
+            ctx.strokeStyle = '#6e5335'; ctx.lineCap = 'round';
+            for (yy = 34; yy < h + 70; yy += 70) {
+              var legL0 = cxAt(yy) - halfAt(yy) + 5;
+              var legR0 = cxAt(yy) + halfAt(yy) - 5;
+              var legL1 = cxAt(yy + 70) - halfAt(yy + 70) + 5;
+              var legR1 = cxAt(yy + 70) + halfAt(yy + 70) - 5;
+              ctx.lineWidth = 8;
+              ctx.beginPath();
+              ctx.moveTo(legL0, at(yy)); ctx.lineTo(legL1, at(yy + 70));
+              ctx.moveTo(legR0, at(yy)); ctx.lineTo(legR1, at(yy + 70));
+              ctx.stroke();
+              ctx.lineWidth = 5.5;
+              ctx.beginPath();
+              ctx.moveTo(legL0, at(yy)); ctx.lineTo(legR1, at(yy + 70));
+              ctx.moveTo(legR0, at(yy)); ctx.lineTo(legL1, at(yy + 70));
+              ctx.stroke();
+            }
+            ctx.lineCap = 'butt';
             /* flag cloth just inside the gap edge, waving */
-            var flagY = at(16), flagH = 34;
-            var wave = Math.sin(time * 6 + seed) * 3;
+            var flagY = at(40), flagH = 34;
+            var wave = Math.sin(time * (6 + prox * 5) + seed) *
+                       (3 + prox * 4);
             for (var fs = 0; fs < 2; fs++) {
               ctx.fillStyle = fs === 0 ? '#d63a2f' : '#f4f6f8';
               ctx.beginPath();
@@ -21957,43 +23391,50 @@
           }
         } else if (theme === 'cyber') {
           if (variant === 0) {
-            /* server tower: stacked rack units, blinking LEDs, cables */
-            ctx.fillStyle = '#101c38';
-            ctx.fillRect(x + 3, y0, w - 6, h);
+            /* menara server berundak: unit rack mengikuti lebar profil */
             for (yy = 0; yy < h + 36; yy += 36) {
               var uy = isTop ? edgeY - yy - 36 : edgeY + yy;
               var unit = Math.floor(yy / 36);
+              var uCx = cxAt(yy + 18), uHalf = halfAt(yy + 18);
               ctx.fillStyle = unit % 2 ? '#16233f' : '#1a2a4a';
-              rr(x + 6, uy + 3, w - 12, 30, 4); ctx.fill();
+              rr(uCx - uHalf + 2, uy + 3, uHalf * 2 - 4, 30, 4); ctx.fill();
               ctx.strokeStyle = 'rgba(103,232,249,0.35)';
               ctx.lineWidth = 1.2;
-              rr(x + 6, uy + 3, w - 12, 30, 4); ctx.stroke();
-              /* vent slits */
+              rr(uCx - uHalf + 2, uy + 3, uHalf * 2 - 4, 30, 4); ctx.stroke();
               ctx.fillStyle = 'rgba(4,10,24,0.85)';
               for (i = 0; i < 4; i++) {
-                ctx.fillRect(x + 12, uy + 9 + i * 5.5, w * 0.34, 2.6);
+                ctx.fillRect(uCx - uHalf + 8, uy + 9 + i * 5.5,
+                             uHalf * 0.62, 2.6);
               }
-              /* drive slot + LEDs */
-              ctx.fillRect(x + w * 0.56, uy + 8, w * 0.30, 5);
+              ctx.fillRect(uCx + uHalf * 0.12, uy + 8, uHalf * 0.55, 5);
               for (i = 0; i < 3; i++) {
-                var ledOn = Math.sin(time * (2 + i) + seed + unit * 2.3 + i * 1.9) > -0.2;
+                var ledOn = Math.sin(time * (2 + i + prox * 4) + seed +
+                                     unit * 2.3 + i * 1.9) > -0.2;
                 ctx.fillStyle = !ledOn ? 'rgba(120,150,180,0.35)'
                   : (i === 0 ? '#3ddc84' : (i === 1 ? '#38bdf8' : '#f5c86b'));
                 ctx.beginPath();
-                ctx.arc(x + w * (0.60 + i * 0.13), uy + 23, 2.8, 0, Math.PI * 2);
+                ctx.arc(uCx + uHalf * (0.2 + i * 0.26), uy + 23, 2.8, 0,
+                        Math.PI * 2);
                 ctx.fill();
               }
-            }
-            /* cable bundle down one side */
-            var cableCols = ['#ff5d7a', '#f5c86b', '#38bdf8'];
-            for (i = 0; i < 3; i++) {
-              ctx.strokeStyle = cableCols[i];
-              ctx.lineWidth = 2.6;
-              ctx.beginPath();
-              ctx.moveTo(x + w - 9 - i * 4, y0);
-              ctx.quadraticCurveTo(x + w - 14 - i * 4, (y0 + y1) / 2,
-                                   x + w - 9 - i * 4, y1);
-              ctx.stroke();
+              /* kipas berputar di unit terdepan */
+              if (unit === 0) {
+                var fanX = uCx - uHalf * 0.45, fanY = uy + 18;
+                ctx.strokeStyle = 'rgba(148,197,255,0.7)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.arc(fanX, fanY, 9, 0, Math.PI * 2);
+                ctx.stroke();
+                for (i = 0; i < 3; i++) {
+                  var fa3 = time * (6 + prox * 14) + i * Math.PI * 2 / 3;
+                  ctx.beginPath();
+                  ctx.moveTo(fanX, fanY);
+                  ctx.quadraticCurveTo(
+                    fanX + Math.cos(fa3) * 8, fanY + Math.sin(fa3) * 8,
+                    fanX + Math.cos(fa3 + 0.7) * 6,
+                    fanY + Math.sin(fa3 + 0.7) * 6);
+                  ctx.stroke();
+                }
+              }
             }
           } else {
             /* firewall: glowing brick wall + shield emblem */
@@ -22010,12 +23451,11 @@
                 ctx.fillRect(x + bx2 + 4, fy2 + 3, w * 0.5 - 8, 3);
               }
             }
-            /* energy shimmer */
             ctx.fillStyle = 'rgba(255,140,60,' +
-              (0.10 + Math.sin(time * 5 + seed) * 0.05).toFixed(3) + ')';
-            ctx.fillRect(x, y0, w, h);
-            /* shield + flame emblem near the gap edge */
-            var shx = x + w / 2, shy = at(46), shr = Math.min(20, w * 0.24);
+              (0.10 + Math.sin(time * 5 + seed) * 0.05 + prox * 0.08)
+                .toFixed(3) + ')';
+            ctx.fillRect(x - 14, y0, w + 28, h);
+            var shx = x + w / 2, shy = at(52), shr = Math.min(20, w * 0.24);
             ctx.fillStyle = '#1c0f08';
             ctx.beginPath();
             ctx.moveTo(shx - shr, shy - shr);
@@ -22037,108 +23477,149 @@
             ctx.beginPath(); ctx.arc(shx, shy + shr * 0.42, shr * 0.20, 0, Math.PI * 2); ctx.fill();
           }
         } else if (theme === 'hall') {
-          /* old stone hall: variant 0 = fluted stone pillar with a
-             capital; variant 1 = hanging lantern (top) / candle stand
-             cluster (bottom). Geometric ornaments only. */
           if (variant === 0) {
+            /* pilar aula: kapitel lebar, batang beralur ramping */
             ctx.fillStyle = '#4a4034';
-            ctx.fillRect(x + 6, y0, w - 12, h);
+            ctx.fillRect(x + 2, y0, w - 4, h);
             ctx.fillStyle = '#5d5142';
-            ctx.fillRect(x + 12, y0, w - 24, h);
+            ctx.fillRect(x + w * 0.20, y0, w * 0.60, h);
             ctx.strokeStyle = 'rgba(20,15,10,0.55)';
             ctx.lineWidth = 2;
             for (i = 1; i < 4; i++) {
-              var fx2 = x + 12 + (w - 24) * i / 4;
+              var fx2 = x + w * 0.20 + w * 0.60 * i / 4;
               ctx.beginPath(); ctx.moveTo(fx2, y0); ctx.lineTo(fx2, y1); ctx.stroke();
             }
-            /* stone block seams */
             ctx.strokeStyle = 'rgba(20,15,10,0.35)';
             ctx.lineWidth = 1.4;
             for (yy = at(46); isTop ? yy > y0 : yy < y1; yy += dir * 46) {
-              ctx.beginPath(); ctx.moveTo(x + 6, yy); ctx.lineTo(x + w - 6, yy); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(x + 2, yy); ctx.lineTo(x + w - 2, yy); ctx.stroke();
             }
             /* capital / base block near the gap edge */
             ctx.fillStyle = '#6e6049';
             ctx.fillRect(x + 2, isTop ? edgeY - 34 : edgeY + 16, w - 4, 18);
             ctx.fillStyle = '#c9a227';
             ctx.fillRect(x + 2, isTop ? edgeY - 38 : edgeY + 34, w - 4, 4);
-            /* gold diamond ornament on the capital */
             ctx.save();
             ctx.translate(x + w / 2, isTop ? edgeY - 25 : edgeY + 25);
             ctx.rotate(Math.PI / 4);
             ctx.fillStyle = '#e3b341';
             ctx.fillRect(-5, -5, 10, 10);
             ctx.restore();
+            /* tier kedua di d 188-214 */
+            if (h > 220) {
+              ctx.fillStyle = '#6e6049';
+              ctx.fillRect(cxAt(201) - halfAt(201), Math.min(at(188), at(214)),
+                           halfAt(201) * 2, 26);
+              ctx.fillStyle = '#c9a227';
+              ctx.fillRect(cxAt(201) - halfAt(201), Math.min(at(188), at(214)),
+                           halfAt(201) * 2, 3.4);
+            }
           } else if (isTop) {
-            /* hanging lantern on a chain */
-            ctx.strokeStyle = 'rgba(30,24,16,0.9)';
+            /* lentera gantung berayun di rantai ramping */
+            var swayL = Math.sin(time * 1.5 + seed) * (2.5 + prox * 6);
+            ctx.strokeStyle = 'rgba(30,24,16,0.95)';
             ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(x + w / 2, y0); ctx.lineTo(x + w / 2, edgeY - 52); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x + w / 2, y0);
+            ctx.quadraticCurveTo(x + w / 2 + swayL * 0.4, at(110),
+                                 x + w / 2 + swayL, edgeY - 52);
+            ctx.stroke();
             for (i = 0; i < 5; i++) {
               ctx.beginPath();
-              ctx.arc(x + w / 2, at(58 + i * 13), 3.4, 0, Math.PI * 2);
+              ctx.arc(x + w / 2 + swayL * (0.55 + i * 0.09),
+                      at(58 + i * 13), 3.4, 0, Math.PI * 2);
               ctx.stroke();
             }
-            var lampGlow = ctx.createRadialGradient(x + w / 2, edgeY - 30, 2,
-                                                    x + w / 2, edgeY - 30, 44);
+            var lampCx = x + w / 2 + swayL;
+            var lampGlow = ctx.createRadialGradient(lampCx, edgeY - 30, 2,
+                                                    lampCx, edgeY - 30, 44);
             lampGlow.addColorStop(0, 'rgba(255,205,110,0.55)');
             lampGlow.addColorStop(1, 'rgba(255,205,110,0)');
             ctx.fillStyle = lampGlow;
-            ctx.beginPath(); ctx.arc(x + w / 2, edgeY - 30, 44, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(lampCx, edgeY - 30, 44, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#3a2f1e';
             ctx.beginPath();
-            ctx.moveTo(x + w / 2 - 17, edgeY - 48);
-            ctx.lineTo(x + w / 2 + 17, edgeY - 48);
-            ctx.lineTo(x + w / 2 + 12, edgeY - 14);
-            ctx.lineTo(x + w / 2 - 12, edgeY - 14);
+            ctx.moveTo(lampCx - 17, edgeY - 48);
+            ctx.lineTo(lampCx + 17, edgeY - 48);
+            ctx.lineTo(lampCx + 12, edgeY - 14);
+            ctx.lineTo(lampCx - 12, edgeY - 14);
             ctx.closePath(); ctx.fill();
             ctx.fillStyle = '#ffd98a';
-            ctx.fillRect(x + w / 2 - 8, edgeY - 42, 16, 22);
+            ctx.fillRect(lampCx - 8, edgeY - 42, 16, 22);
+            /* api menekuk menjauhi pemain yang mendekat */
+            var bendF = prox * 5;
             ctx.fillStyle = '#fff3d0';
             ctx.beginPath();
-            ctx.ellipse(x + w / 2, edgeY - 30 + Math.sin(time * 9 + seed) * 1.2,
-                        3.6, 6.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(lampCx + bendF,
+                        edgeY - 30 + Math.sin(time * 9 + seed) * 1.2,
+                        3.6, 6.5, bendF * 0.06, 0, Math.PI * 2);
             ctx.fill();
           } else {
             /* candle stand cluster rising from the floor side */
             ctx.fillStyle = '#3a2f1e';
             ctx.fillRect(x + w / 2 - 3, edgeY + 40, 6, h);
             ctx.fillRect(x + 10, edgeY + 62, w - 20, 5);
+            /* lengan candelabra melengkung ke lilin samping */
+            ctx.strokeStyle = '#3a2f1e'; ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            [-1, 1].forEach(function (sd) {
+              ctx.beginPath();
+              ctx.moveTo(x + w / 2, edgeY + 58);
+              ctx.quadraticCurveTo(x + w / 2 + sd * w * 0.20,
+                                   edgeY + 66,
+                                   x + w * (0.5 + sd * 0.26),
+                                   edgeY + 64);
+              ctx.stroke();
+            });
+            ctx.lineCap = 'butt';
+            ctx.fillStyle = '#c9a227';
+            ctx.beginPath();
+            ctx.arc(x + w / 2, edgeY + 58, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x + w / 2 - 16, edgeY + h);
+            ctx.lineTo(x + w / 2, edgeY + 66);
+            ctx.lineTo(x + w / 2 + 16, edgeY + h);
+            ctx.closePath(); ctx.fill();
             for (i = 0; i < 3; i++) {
               var candleX = x + w * (0.24 + i * 0.26);
               var candleTop = edgeY + 26 + (i === 1 ? -8 : 4);
               ctx.fillStyle = '#f3e9d2';
               ctx.fillRect(candleX - 4, candleTop, 8, 34);
+              ctx.fillStyle = 'rgba(180,150,110,0.6)';
+              ctx.fillRect(candleX - 4, candleTop + 6, 8, 3);
               var flameGlow = ctx.createRadialGradient(candleX, candleTop - 6, 1,
                                                        candleX, candleTop - 6, 26);
               flameGlow.addColorStop(0, 'rgba(255,205,110,0.6)');
               flameGlow.addColorStop(1, 'rgba(255,205,110,0)');
               ctx.fillStyle = flameGlow;
               ctx.beginPath(); ctx.arc(candleX, candleTop - 6, 26, 0, Math.PI * 2); ctx.fill();
+              var bendC = prox * 4.5;
               ctx.fillStyle = '#fff3d0';
               ctx.beginPath();
-              ctx.ellipse(candleX, candleTop - 6 + Math.sin(time * 10 + seed + i * 2) * 1.1,
-                          3, 5.6, 0, 0, Math.PI * 2);
+              ctx.ellipse(candleX + bendC,
+                          candleTop - 6 + Math.sin(time * 10 + seed + i * 2) * 1.1,
+                          3, 5.6, bendC * 0.07, 0, Math.PI * 2);
               ctx.fill();
             }
           }
         } else if (theme === 'mountain') {
           if (variant === 0) {
-            /* cliff pillar: rock strata, cracks, moss, scree */
+            /* tebing runcing: strata batu mengikuti siluet spire */
             for (yy = 0; yy < h + 40; yy += 40) {
               var ry = isTop ? edgeY - yy - 40 : edgeY + yy;
               var shade2 = Math.floor(yy / 40) % 3;
               ctx.fillStyle = ['#6b6257', '#7a7060', '#5d554a'][shade2];
               ctx.beginPath();
-              ctx.moveTo(x, ry + 40);
-              ctx.lineTo(x + rnd(yy + 3) * 10, ry);
-              ctx.lineTo(x + w - rnd(yy + 5) * 10, ry);
-              ctx.lineTo(x + w, ry + 40);
+              ctx.moveTo(x - 14, ry + 40);
+              ctx.lineTo(x - 14 + rnd(yy + 3) * 12, ry);
+              ctx.lineTo(x + w + 14 - rnd(yy + 5) * 12, ry);
+              ctx.lineTo(x + w + 14, ry + 40);
               ctx.closePath(); ctx.fill();
               ctx.fillStyle = 'rgba(255,246,225,0.16)';
-              ctx.fillRect(x + 4, ry + 2, w - 8, 3);
+              ctx.fillRect(x - 10, ry + 2, w + 20, 3);
               ctx.fillStyle = 'rgba(20,16,10,0.35)';
-              ctx.fillRect(x, ry + 37, w, 3);
+              ctx.fillRect(x - 14, ry + 37, w + 28, 3);
             }
             ctx.strokeStyle = 'rgba(28,22,16,0.65)';
             ctx.lineWidth = 1.8;
@@ -22150,7 +23631,7 @@
                          at(70 + rnd(i * 7 + 14) * Math.min(h - 80, 170)));
               ctx.stroke();
             }
-            for (i = 0; i < 8; i++) { /* moss patches */
+            for (i = 0; i < 8; i++) {
               ctx.fillStyle = 'rgba(93,138,60,0.55)';
               ctx.beginPath();
               ctx.ellipse(x + rnd(i * 3 + 21) * w, y0 + rnd(i * 3 + 22) * h,
@@ -22158,6 +23639,13 @@
                           rnd(i + 25), 0, Math.PI * 2);
               ctx.fill();
             }
+            /* salju tipis di ujung spire */
+            ctx.fillStyle = 'rgba(240,248,255,0.85)';
+            ctx.beginPath();
+            ctx.moveTo(cxAt(2) - halfAt(2), at(2));
+            ctx.quadraticCurveTo(cxAt(20), at(30), cxAt(2) + halfAt(2), at(2));
+            ctx.quadraticCurveTo(cxAt(2), at(12), cxAt(2) - halfAt(2), at(2));
+            ctx.closePath(); ctx.fill();
             /* climbing rope + carabiners down the face */
             ctx.strokeStyle = '#c9a86a';
             ctx.lineWidth = 2.6;
@@ -22176,41 +23664,41 @@
               ctx.stroke();
             }
           } else {
-            /* rope bridge + tent stack: posts, sagging ropes,
-               planks, and an orange tent pitched in the rock */
-            ctx.fillStyle = '#54432e';
-            ctx.fillRect(x + 5, y0, 9, h);
-            ctx.fillRect(x + w - 14, y0, 9, h);
-            ctx.fillStyle = 'rgba(255,230,190,0.18)';
-            ctx.fillRect(x + 7, y0, 2.6, h);
-            ctx.fillRect(x + w - 12, y0, 2.6, h);
-            for (yy = 34; yy < h; yy += 64) {
-              var bridgeY = at(yy);
-              /* sagging hand ropes */
-              ctx.strokeStyle = '#c9a86a';
-              ctx.lineWidth = 2.6;
-              for (var rope = 0; rope < 2; rope++) {
-                ctx.beginPath();
-                ctx.moveTo(x + 8, bridgeY + dir * rope * 15);
-                ctx.quadraticCurveTo(x + w / 2,
-                  bridgeY + dir * (rope * 15 + 13),
-                  x + w - 8, bridgeY + dir * rope * 15);
-                ctx.stroke();
-              }
-              /* planks */
+            /* scaffold pendaki: platform papan berundak + brace +
+               tenda oranye menempel di platform terdepan */
+            for (yy = 0; yy < h + 64; yy += 64) {
+              var scCx = cxAt(yy + 32), scHalf = halfAt(yy + 32);
+              var platY = at(yy + 8);
+              ctx.fillStyle = '#54432e';
+              ctx.fillRect(scCx - scHalf + 3, Math.min(at(yy), at(yy + 64)),
+                           9, 64);
+              ctx.fillRect(scCx + scHalf - 12, Math.min(at(yy), at(yy + 64)),
+                           9, 64);
+              ctx.strokeStyle = '#6e5335'; ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.moveTo(scCx - scHalf + 7, at(yy));
+              ctx.lineTo(scCx + scHalf - 7, at(yy + 64));
+              ctx.moveTo(scCx + scHalf - 7, at(yy));
+              ctx.lineTo(scCx - scHalf + 7, at(yy + 64));
+              ctx.stroke();
+              /* platform papan */
+              ctx.fillStyle = '#8a6a48';
+              ctx.fillRect(scCx - scHalf, platY - 4, scHalf * 2, 8);
+              ctx.fillStyle = 'rgba(255,230,190,0.25)';
+              ctx.fillRect(scCx - scHalf, platY - 4, scHalf * 2, 2.4);
               for (i = 0; i < 5; i++) {
-                var plankX = x + 10 + i * (w - 20) / 5;
-                var sag = Math.sin(i / 4 * Math.PI) * 9;
-                ctx.fillStyle = i % 2 ? '#8a6a48' : '#77582f';
-                ctx.save();
-                ctx.translate(plankX + (w - 20) / 10,
-                              bridgeY + dir * (24 + sag));
-                ctx.rotate((rnd(yy + i) - 0.5) * 0.14);
-                ctx.fillRect(-(w - 26) / 10, -3.4, (w - 26) / 5, 6.8);
-                ctx.restore();
+                ctx.fillStyle = 'rgba(40,26,12,0.55)';
+                ctx.fillRect(scCx - scHalf + (i + 0.5) * scHalf * 0.4,
+                             platY - 4, 2, 8);
               }
+              /* tali pegangan melengkung antar platform */
+              ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(scCx - scHalf + 6, at(yy + 16));
+              ctx.quadraticCurveTo(scCx, at(yy + 16) + dir * 13,
+                                   scCx + scHalf - 6, at(yy + 16));
+              ctx.stroke();
             }
-            /* tent pitched against the posts near the gap edge */
             var tentBase = at(isTop ? 52 : Math.min(h - 8, 118));
             var tentApex = at(isTop ? Math.min(h - 8, 118) : 52);
             ctx.fillStyle = '#d97b2f';
@@ -22240,7 +23728,7 @@
           }
         } else if (theme === 'graveyard') {
           if (variant === 0) {
-            /* frangipani trunk: gnarled bark, branches, flowers */
+            /* kamboja: batang bengkok mengikuti profil bergelombang */
             var tw3 = w * 0.52, tx = x + (w - tw3) / 2;
             ctx.fillStyle = '#4a3a30';
             ctx.beginPath();
@@ -22260,7 +23748,7 @@
             }
             ctx.fillStyle = 'rgba(230,215,195,0.28)';
             ctx.fillRect(tx + tw3 * 0.30, y0, tw3 * 0.14, h);
-            /* branches reaching to the rect sides */
+            /* branches reaching to the silhouette sides */
             ctx.strokeStyle = '#3d2f27'; ctx.lineCap = 'round';
             for (i = 0; i < 4; i++) {
               var by = at(40 + i * 66 + rnd(i + 41) * 26);
@@ -22269,11 +23757,12 @@
               ctx.beginPath();
               ctx.moveTo(x + w / 2, by);
               ctx.quadraticCurveTo(x + w * (i % 2 ? 0.78 : 0.22), by + dir * 12,
-                                   x + (i % 2 ? w - 3 : 3), by + dir * 30);
+                                   cxAt(40 + i * 66) +
+                                     (i % 2 ? 1 : -1) * halfAt(40 + i * 66),
+                                   by + dir * 30);
               ctx.stroke();
             }
             ctx.lineCap = 'butt';
-            /* frangipani blossoms + leaves */
             for (i = 0; i < 11; i++) {
               var fx = x + 8 + rnd(i * 3 + 51) * (w - 16);
               var fy = y0 + rnd(i * 3 + 52) * h;
@@ -22298,216 +23787,184 @@
               }
             }
           } else {
-            /* old graveyard gate pillar: mossy blocks + iron bars */
+            /* pilar gerbang kuburan tua: blok berundak + jeruji besi */
             for (yy = 0; yy < h + 42; yy += 42) {
               var gy = isTop ? edgeY - yy - 42 : edgeY + yy;
+              var gCx = cxAt(yy + 21), gHalf = halfAt(yy + 21);
               ctx.fillStyle = (Math.floor(yy / 42) % 2) ? '#3d4149' : '#484d57';
-              rr(x + 3, gy + 2, w - 6, 38, 6); ctx.fill();
+              rr(gCx - gHalf + 2, gy + 2, gHalf * 2 - 4, 38, 6); ctx.fill();
               ctx.fillStyle = 'rgba(225,235,240,0.16)';
-              ctx.fillRect(x + 8, gy + 5, w - 16, 3);
+              ctx.fillRect(gCx - gHalf + 7, gy + 5, gHalf * 2 - 14, 3);
               ctx.fillStyle = 'rgba(0,0,0,0.4)';
-              ctx.fillRect(x + 3, gy + 36, w - 6, 4);
-              ctx.fillRect(x + w * (0.3 + rnd(Math.floor(yy / 42) + 61) * 0.4), gy + 2, 3, 38);
+              ctx.fillRect(gCx - gHalf + 2, gy + 36, gHalf * 2 - 4, 4);
+              ctx.fillRect(gCx - gHalf + gHalf * 2 *
+                           (0.3 + rnd(Math.floor(yy / 42) + 61) * 0.4),
+                           gy + 2, 3, 38);
             }
-            for (i = 0; i < 8; i++) { /* moss + fallen petals */
+            for (i = 0; i < 8; i++) {
               ctx.fillStyle = i % 2 ? 'rgba(95,150,95,0.5)' : 'rgba(255,183,201,0.75)';
               ctx.beginPath();
               ctx.arc(x + rnd(i * 3 + 71) * w, y0 + rnd(i * 3 + 72) * h,
                       2.6 + rnd(i * 3 + 73) * 4.5, 0, Math.PI * 2);
               ctx.fill();
             }
-            /* iron gate bars near the gap edge */
+            /* iron gate bars near the gap edge, ujung runcing di tepi */
             ctx.fillStyle = '#14161c';
             for (i = 0; i < 5; i++) {
-              var ibx = x + w * (0.12 + i * 0.19);
+              var ibx = cxAt(30) + (i - 2) * halfAt(30) * 0.42;
               ctx.fillRect(ibx - 2, Math.min(at(10), at(64)), 4, 54);
               ctx.beginPath();
               ctx.moveTo(ibx - 4.5, at(16));
               ctx.lineTo(ibx + 4.5, at(16));
-              ctx.lineTo(ibx, at(6));
+              ctx.lineTo(ibx, at(5));
               ctx.closePath(); ctx.fill();
             }
           }
         } else if (theme === 'hutan') {
-          /* pohon raksasa hutan gelap: batang beralur kulit,
-             cabang menjulur, daun kanopi gelap, lumut +
-             jamur menyala biru di pangkal celah */
-          ctx.fillStyle = '#2a1d12';
-          ctx.fillRect(x + w * 0.10, y0, w * 0.80, h);
-          ctx.fillStyle = '#3a2817';
-          ctx.fillRect(x + w * 0.22, y0, w * 0.26, h);
-          ctx.fillStyle = 'rgba(0,0,0,0.42)';
-          ctx.fillRect(x + w * 0.72, y0, w * 0.18, h);
-          /* alur kulit vertikal */
-          ctx.strokeStyle = 'rgba(16,9,4,0.65)';
-          ctx.lineWidth = 2;
-          for (i = 0; i < 5; i++) {
-            var gx2 = x + w * (0.18 + i * 0.16);
-            ctx.beginPath();
-            ctx.moveTo(gx2, y0);
-            for (yy = 0; yy <= h; yy += 42) {
-              ctx.lineTo(gx2 + Math.sin(yy * 0.05 + seed + i * 2) * 3,
-                         isTop ? edgeY - yy : edgeY + yy);
-            }
-            ctx.stroke();
-          }
-          /* cabang menjulur ke samping (di dalam rect) */
-          ctx.strokeStyle = '#241708';
-          ctx.lineCap = 'round';
-          for (i = 0; i < 4; i++) {
-            var cy3 = at(46 + rnd(i * 3 + 1) * Math.max(40, h - 90));
-            var side3 = i % 2 ? 1 : -1;
-            ctx.lineWidth = 7 - i;
-            ctx.beginPath();
-            ctx.moveTo(x + w / 2, cy3);
-            ctx.quadraticCurveTo(x + w / 2 + side3 * w * 0.30,
-                                 cy3 + dir * -14,
-                                 x + w / 2 + side3 * w * 0.46,
-                                 cy3 + dir * -30);
-            ctx.stroke();
-          }
-          ctx.lineCap = 'butt';
-          /* gumpalan daun kanopi gelap */
-          for (i = 0; i < 9; i++) {
-            var lx2 = x + rnd(i * 5 + 2) * w;
-            var ly2 = at(24 + rnd(i * 5 + 3) * Math.min(h - 20, 240));
-            ctx.fillStyle = i % 2 ? 'rgba(16,52,30,0.92)'
-                                  : 'rgba(10,38,22,0.92)';
-            ctx.beginPath();
-            ctx.ellipse(lx2, ly2, 17 + rnd(i * 7) * 13,
-                        11 + rnd(i * 11) * 8, rnd(i * 3) * 3,
-                        0, Math.PI * 2);
-            ctx.fill();
-          }
-          /* lumut + jamur biru menyala dekat celah */
-          for (i = 0; i < 6; i++) {
-            var mx2 = x + w * (0.16 + rnd(i * 13 + 4) * 0.68);
-            var my2 = at(30 + rnd(i * 17 + 6) * 90);
-            ctx.fillStyle = 'rgba(90,160,90,0.45)';
-            ctx.beginPath();
-            ctx.ellipse(mx2, my2, 8, 4.5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            if (i % 2 === 0) {
-              ctx.fillStyle = '#7dd3fc';
-              ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 3 + i * 2);
+          if (variant === 0) {
+            /* pohon raksasa: kanopi lebar di ujung celah, batang
+               ramping beralur ke pangkal, jamur biru menyala */
+            ctx.fillStyle = '#2a1d12';
+            ctx.fillRect(x + w * 0.10, y0, w * 0.80, h);
+            ctx.fillStyle = '#3a2817';
+            ctx.fillRect(x + w * 0.22, y0, w * 0.26, h);
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.fillRect(x + w * 0.72, y0, w * 0.18, h);
+            ctx.strokeStyle = 'rgba(16,9,4,0.65)';
+            ctx.lineWidth = 2;
+            for (i = 0; i < 5; i++) {
+              var gx3 = x + w * (0.18 + i * 0.16);
               ctx.beginPath();
-              ctx.arc(mx2 + 7, my2 - dir * 5, 2.6, 0, Math.PI * 2);
+              ctx.moveTo(gx3, y0);
+              for (yy = 0; yy <= h; yy += 42) {
+                ctx.lineTo(gx3 + Math.sin(yy * 0.05 + seed + i * 2) * 3,
+                           isTop ? edgeY - yy : edgeY + yy);
+              }
+              ctx.stroke();
+            }
+            /* cabang besar dari batang ke kanopi */
+            ctx.strokeStyle = '#241708';
+            ctx.lineCap = 'round';
+            for (i = 0; i < 4; i++) {
+              var cy3 = at(120 + rnd(i * 3 + 1) * Math.max(40, h - 160));
+              var side3 = i % 2 ? 1 : -1;
+              ctx.lineWidth = 8 - i;
+              ctx.beginPath();
+              ctx.moveTo(x + w / 2, cy3);
+              ctx.quadraticCurveTo(x + w / 2 + side3 * w * 0.26,
+                                   cy3 - dir * 26,
+                                   x + w / 2 + side3 * w * 0.44,
+                                   cy3 - dir * 58);
+              ctx.stroke();
+            }
+            ctx.lineCap = 'butt';
+            /* massa kanopi gelap berlapis, rim cahaya bulan di atas */
+            for (i = 0; i < 11; i++) {
+              var lx2 = x + rnd(i * 5 + 2) * w;
+              var ly2 = at(18 + rnd(i * 5 + 3) * Math.min(h - 20, 150));
+              ctx.fillStyle = i % 2 ? 'rgba(15,52,30,0.95)'
+                                    : 'rgba(10,38,22,0.95)';
+              ctx.beginPath();
+              ctx.ellipse(lx2, ly2, 18 + rnd(i * 7) * 14,
+                          12 + rnd(i * 11) * 8, rnd(i * 3) * 3,
+                          0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(190,225,255,0.16)';
+              ctx.beginPath();
+              ctx.ellipse(lx2 - 5, ly2 - dir * 6, 10, 4.5,
+                          rnd(i * 3) * 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            /* lumut + jamur biru menyala dekat celah */
+            for (i = 0; i < 6; i++) {
+              var mx2 = x + w * (0.16 + rnd(i * 13 + 4) * 0.68);
+              var my2 = at(30 + rnd(i * 17 + 6) * 110);
+              ctx.fillStyle = 'rgba(90,160,90,0.45)';
+              ctx.beginPath();
+              ctx.ellipse(mx2, my2, 8, 4.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              if (i % 2 === 0) {
+                ctx.fillStyle = '#7dd3fc';
+                ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 3 + i * 2);
+                ctx.beginPath();
+                ctx.arc(mx2 + 7, my2 - dir * 5, 2.6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+              }
+            }
+            /* kabut tipis melintasi batang */
+            for (i = 0; i < 2; i++) {
+              var mistY = at(170 + i * 110 + rnd(i + 91) * 40);
+              if (Math.abs(mistY - edgeY) > h - 20) continue;
+              var mistG = ctx.createLinearGradient(0, mistY - 16, 0,
+                                                   mistY + 16);
+              mistG.addColorStop(0, 'rgba(190,225,235,0)');
+              mistG.addColorStop(0.5, 'rgba(190,225,235,0.16)');
+              mistG.addColorStop(1, 'rgba(190,225,235,0)');
+              ctx.fillStyle = mistG;
+              ctx.fillRect(x - 14, mistY - 16, w + 28, 32);
+            }
+          } else {
+            /* pinus runcing bertingkat: tier segitiga makin lebar
+               menjauhi ujung, batang ramping di pangkal */
+            ctx.fillStyle = '#241708';
+            ctx.fillRect(x + w * 0.38, y0, w * 0.24, h);
+            var tiers = [[0, 62], [52, 132], [118, 212]];
+            tiers.forEach(function (tier, ti) {
+              if (tier[0] > h) return;
+              var tY0 = at(tier[0]), tY1 = at(Math.min(tier[1], h));
+              var tHalf = halfAt((tier[0] + tier[1]) / 2);
+              var tCx = cxAt((tier[0] + tier[1]) / 2);
+              ctx.fillStyle = ti % 2 ? '#0f3a22' : '#123f26';
+              ctx.beginPath();
+              ctx.moveTo(tCx, tY0);
+              ctx.lineTo(tCx - tHalf, tY1);
+              ctx.quadraticCurveTo(tCx, tY1 - dir * 16, tCx + tHalf, tY1);
+              ctx.closePath(); ctx.fill();
+              /* jarum pinus: garis-garis miring */
+              ctx.strokeStyle = 'rgba(70,160,100,0.4)';
+              ctx.lineWidth = 1.6;
+              for (var nd = 0; nd < 7; nd++) {
+                var nf = (nd + 0.5) / 7;
+                ctx.beginPath();
+                ctx.moveTo(tCx + (nf - 0.5) * tHalf * 0.6,
+                           lerp(tY0, tY1, 0.35));
+                ctx.lineTo(tCx + (nf - 0.5) * tHalf * 1.8,
+                           lerp(tY0, tY1, 0.92));
+                ctx.stroke();
+              }
+              /* rim cahaya bulan di sisi atas tier */
+              ctx.strokeStyle = 'rgba(190,225,255,0.35)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(tCx, tY0);
+              ctx.lineTo(tCx - tHalf, tY1);
+              ctx.stroke();
+            });
+            for (i = 0; i < 4; i++) {
+              var mx3 = cxAt(230 + i * 40) +
+                        (rnd(i + 95) - 0.5) * w * 0.3;
+              if (230 + i * 40 > h - 12) continue;
+              ctx.fillStyle = '#7dd3fc';
+              ctx.globalAlpha = 0.5 + 0.4 * Math.sin(time * 3 + i * 2.2);
+              ctx.beginPath();
+              ctx.arc(mx3, at(230 + i * 40), 2.4, 0, Math.PI * 2);
               ctx.fill();
               ctx.globalAlpha = 1;
             }
           }
         }
-        /* cap band on the gap edge: the unambiguous boundary */
-        var capH = 15;
-        var capY = isTop ? edgeY - capH : edgeY;
-        var capColors = { lake: '#8a5a33', disco: '#2a0a4a', bamboo: '#cfe3a0',
-                          ceremony: '#c0392b', graveyard: '#6b7280', hall: '#8a6d2f',
-                          mountain: variant === 0 ? '#5d8a3c' : '#8a6a48',
-                          hutan: '#14532d',
-                          cyber: variant === 0 ? '#155e75' : '#9a3412' };
-        ctx.fillStyle = capColors[theme];
-        ctx.fillRect(x, capY, w, capH);
-        if (theme === 'bamboo' && variant === 0) {
-          /* cut stalk ends along the cap */
-          for (i = 0; i < 4; i++) {
-            var cx2 = x + w * (0.155 + i * 0.245);
-            ctx.fillStyle = '#eef6cf';
-            ctx.beginPath(); ctx.ellipse(cx2, capY + capH / 2, w * 0.085, 5.6, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#7ba05a'; ctx.lineWidth = 1.6; ctx.stroke();
-          }
-        } else if (theme === 'disco') {
-          /* LED bar di tepi celah: titik warna berganti tiap
-             beat, garis tepi tetap tegas terbaca */
-          ctx.fillStyle = 'rgba(255,215,234,0.85)';
-          ctx.fillRect(x, capY + (isTop ? capH - 3.4 : 0.6), w, 2.8);
-          for (i = 0; i < 6; i++) {
-            var ledx = x + w * (0.10 + i * 0.16);
-            var ledc = DISCO_COLS[Math.abs(
-              i + Math.floor(milosDancePose().beats)) % 6];
-            var lglow3 = ctx.createRadialGradient(
-              ledx, capY + capH / 2, 1, ledx, capY + capH / 2, 11);
-            lglow3.addColorStop(0, ledc);
-            lglow3.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.save();
-            ctx.globalAlpha = 0.35 + discoPulse() * 0.5;
-            ctx.fillStyle = lglow3;
-            ctx.beginPath();
-            ctx.arc(ledx, capY + capH / 2, 11, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-            ctx.fillStyle = ledc;
-            ctx.beginPath();
-            ctx.arc(ledx, capY + capH / 2, 3.6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (theme === 'lake') {
-          ctx.fillStyle = 'rgba(255,225,180,0.5)';
-          ctx.fillRect(x, capY + (isTop ? capH - 4 : 1), w, 3);
-          ctx.fillStyle = '#5d3d20';
-          ctx.beginPath(); ctx.arc(x + 10, capY + capH / 2, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(x + w - 10, capY + capH / 2, 5, 0, Math.PI * 2); ctx.fill();
-        } else if (theme === 'ceremony') {
-          ctx.fillStyle = '#f5c86b';
-          ctx.fillRect(x, capY + (isTop ? capH - 4 : 1), w, 3.4);
-        } else if (theme === 'cyber') {
-          ctx.fillStyle = variant === 0 ? '#67e8f9' : '#ffb37a';
-          ctx.fillRect(x, capY + (isTop ? capH - 4 : 1), w, 3.4);
-          for (i = 0; i < 4; i++) {
-            ctx.beginPath();
-            ctx.arc(x + w * (0.16 + i * 0.23), capY + capH / 2, 2.6, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (theme === 'hall') {
-          ctx.fillStyle = '#e3b341';
-          ctx.fillRect(x, capY + (isTop ? capH - 4 : 1), w, 3.4);
-          for (i = 0; i < 3; i++) { /* gold diamonds on the cap */
-            ctx.save();
-            ctx.translate(x + w * (0.25 + i * 0.25), capY + capH / 2);
-            ctx.rotate(Math.PI / 4);
-            ctx.fillRect(-3.4, -3.4, 6.8, 6.8);
-            ctx.restore();
-          }
-        } else if (theme === 'mountain') {
-          if (variant === 0) { /* grass tufts on the cliff lip */
-            ctx.strokeStyle = '#7ac74f';
-            ctx.lineWidth = 2;
-            ctx.lineCap = 'round';
-            for (i = 0; i < 7; i++) {
-              var tuftX = x + w * (0.08 + i * 0.14);
-              ctx.beginPath();
-              ctx.moveTo(tuftX, capY + capH / 2);
-              ctx.quadraticCurveTo(tuftX + 2, capY + (isTop ? -3 : capH + 3),
-                                   tuftX + 5, capY + (isTop ? -6 : capH + 6));
-              ctx.stroke();
-            }
-            ctx.lineCap = 'butt';
-          } else { /* rope knots along the bridge cap */
-            ctx.fillStyle = '#c9a86a';
-            for (i = 0; i < 4; i++) {
-              ctx.beginPath();
-              ctx.arc(x + w * (0.16 + i * 0.23), capY + capH / 2, 3.6,
-                      0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        } else if (theme === 'graveyard') {
-          for (i = 0; i < 4; i++) { /* petals resting on the cap */
-            ctx.fillStyle = '#ffd9e2';
-            ctx.beginPath();
-            ctx.arc(x + w * (0.16 + i * 0.23), capY + capH / 2, 3.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
         ctx.restore();
 
-        /* side outlines + bright edge line at the exact gap boundary */
-        ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + 1, y0); ctx.lineTo(x + 1, y1);
-        ctx.moveTo(x + w - 1, y0); ctx.lineTo(x + w - 1, y1);
+        /* ornamen luar siluet + reaksi proximity, lalu cap tepi */
+        drawObstacleOverhang(theme, ob, isTop, prof, prox);
+        drawObstacleCap(theme, ob, isTop, prof, prox);
+
+        /* garis tepi siluet */
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 2;
+        silhouettePath(ob, isTop, prof, 0);
         ctx.stroke();
-        ctx.fillStyle = selectedChar.accent;
-        ctx.fillRect(x, isTop ? edgeY - 2.6 : edgeY, w, 2.6);
       }
 
       /* Iwak Tempe flies outside his lake, so he wears a glass
@@ -28362,6 +29819,20 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ RINTANGAN BERSILUET SEMUA WORLD: ga ada lagi kotak panjang — tiap rintangan sekarang OBJEK berbentuk khas dunianya, dan hitbox-nya ngikutin bentuknya',
+          'HUTAN SUKI: pohon raksasa berkanopi lebar + batang ramping berakar, pinus runcing bertingkat, sulur menggantung, jamur biru menyala, mata burung hantu kebuka pas kamu dekat, kunang-kunang mengorbit kanopi',
+          'DISCO MILOS: speaker bertumpuk beda-beda lebar menghentak + cincin suara menyapu tiap beat, menara truss ramping dengan beam lampu PAR menyapu, rantai gantung speaker',
+          'VM AMBALAMUSE: jendela app cascade bergeser kiri-kanan beda lebar kayak desktop beneran, badge error merah nempel, glitch RGB pas dekat',
+          'DANAU IWAK: jaring nelayan berpinggang + pelampung bergoyang + bayangan ikan di balik jaring, dermaga papan berundak + lentera nelayan',
+          'BAMBU AMBACONG: rumpun bambu bergelombang daun berkibar, lempeng nisan bertumpuk beda lebar + kunang-kunang kuburan',
+          'UPACARA KING FUAD: gapura bertingkat atap tier melebar + umbul-umbul melengkung, menara pengawas kaki meruncing + bendera berkibar makin kencang pas dekat',
+          'KUBURAN AMBALANAK: kamboja bercabang bunga menjorok keluar + cahaya arwah melayang pas dekat, pilar gerbang berundak + jeruji runcing + lampu gerbang',
+          'SERVER AMBATRON: menara rack berundak + kipas berputar makin kencang pas dekat + kabel menggantung + antena berkedip, firewall lidah api menjilat di tepi celah',
+          'AULA HAMBATUHAN: pilar berkapitel lebar batang ramping, lentera gantung berayun di rantai, lilin api menekuk menjauhi kamu pas dekat',
+          'GUNUNG MAS AMBA: tebing runcing bersalju + rumput langkan + kerikil rontok pas dekat, scaffold pendaki platform berundak + tenda',
+          'STREAM REZA: kartu alert bertumpuk beda lebar memantul, bubble chat melayang, lonceng donasi bergetar, garis RGB berlari',
+          'LEGEND: kristal meruncing bermahkota emas + pecahan kristal melayang + ring rune berputar makin cepat pas dekat',
+          'EFEKNYA BERASA: rintangan terdekat bernapas sesuai dunianya (kelopak, daun, not musik, percikan, debu emas, kunang-kunang) makin rame pas kamu mendekat; lolos celah = cincin + semburan khas world + bunyi whoosh bernada tema',
           'DETAIL PREVIEW KARAKTER RAPI: teks dunia, status, odds/pity sekarang wrap di dalam frame buat semua karakter — tidak keluar panel lagi, art menyesuaikan di layar pendek',
           'SEMUA FONT KARTU DI-CEK: kartu Suki PITY LEGEND muat di dalam kartu, label LEGEND tidak tabrakan chip LIHAT, nama panjang (Lord Reza Auditore dll) shrink-to-fit, berlaku portrait + landscape termasuk halaman 2P/BOT, menu, jukebox, LIST SKIN',
           '★ SUKI NAIK KUDA BENERAN: skill TABRAK ANTI JMK aktif = kuda hitam bersayap zirah LEGEND datang, Suki lompat NAIK duduk astride di pelana pegang papan Anti JMK! (sheet Gemini 4 frame, sayap mengepak, api biru di kuku)',
@@ -29400,8 +30871,13 @@
         ctx.strokeStyle = def.color;
         ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 5]);
-        ctx.strokeRect(ob.x + 1, -6, ob.w - 2, ob.gapTop + 6);
-        ctx.strokeRect(ob.x + 1, ob.gapBottom, ob.w - 2, playH - ob.gapBottom + 6);
+        var bossTheme = obstacleThemeNow();
+        [true, false].forEach(function (isTop) {
+          silhouettePath(ob, isTop,
+            obstacleProfile(bossTheme, obstacleVariantOf(ob, isTop),
+                            isTop, obstacleSeedOf(ob, isTop)), 3);
+          ctx.stroke();
+        });
         ctx.setLineDash([]);
         ctx.font = '700 10px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -29479,10 +30955,68 @@
       function drawParticles() {
         for (var i = 0; i < particles.length; i++) {
           var p = particles[i];
-          ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+          var alpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.globalAlpha = alpha;
           ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (p.shape === 'leaf' || p.shape === 'petal') {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot || 0);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.r * 1.9, p.r * 0.85, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = alpha * 0.5;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(-p.r * 0.5, -p.r * 0.25, p.r * 0.8, p.r * 0.34,
+                        0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (p.shape === 'glow' || p.shape === 'dust') {
+            var gg2 = ctx.createRadialGradient(p.x, p.y, 0.5,
+                                               p.x, p.y, p.r * 3.2);
+            gg2.addColorStop(0, p.color);
+            gg2.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = alpha * (p.shape === 'dust' ? 0.5 : 0.9);
+            ctx.fillStyle = gg2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.shape === 'spark') {
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+          } else if (p.shape === 'drop') {
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, p.r * 0.72, p.r * 1.15, 0, 0,
+                        Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = alpha * 0.7;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x - p.r * 0.24, p.y - p.r * 0.36, p.r * 0.26, 0,
+                    Math.PI * 2);
+            ctx.fill();
+          } else if (p.shape === 'glyph' || p.shape === 'note') {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot || 0) * 0.24);
+            ctx.font = '700 ' + p.r + 'px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(p.glyph || '0', 0, 0);
+            ctx.restore();
+          } else {
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -29545,6 +31079,7 @@
         /* Ambalanak KABUT PENYAMARAN: obstacles go translucent */
         var fogOn = state === 'playing' && power.kind === 'fog' && power.t > 0;
         if (fogOn) ctx.globalAlpha = 0.42;
+        obFocus.x = bird.x; obFocus.y = bird.y;
         for (i = 0; i < obstacles.length; i++) {
           var dob = obstacles[i];
           if (dob.destroyedT > 0.45) continue; /* runtuh selesai */
@@ -29571,6 +31106,7 @@
           drawBossOverlay(dob);
         }
         if (fogOn) ctx.globalAlpha = 1;
+        drawGapRings();
         drawForegroundParallax();
         for (i = 0; i < collectibles.length; i++) {
           var col = collectibles[i];
@@ -30637,6 +32173,18 @@
           return activeSet() ? activeSet().id : null;
         },
         debugClearObstacles: function () { obstacles = []; },
+        debugObstacleInfo: function (theme, variant, isTop) {
+          var prof = obstacleProfile(theme, variant || 0, !!isTop, 4242);
+          var samples = [];
+          for (var d = 0; d <= 400; d += 40) {
+            var p = profileAt(prof, d);
+            samples.push({ d: d, half: Math.round(p.half * 100) / 100,
+                           center: Math.round(p.center * 100) / 100 });
+          }
+          return { theme: theme, kind: prof.kind, samples: samples,
+                   focus: { x: obFocus.x, y: obFocus.y },
+                   rings: gapRings.length };
+        },
         debugPlaceObstacle: function (x, center) {
           obstacles.push(makeObstacle(x, center, currentGap()));
         },
