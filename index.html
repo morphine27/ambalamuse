@@ -20756,14 +20756,13 @@
             bird.y = menu.previewY + mpose.kneeDip * bobAmp * 0.55 -
                      mpose.pulse * 2.5;
             bird.angle = mpose.tilt;
-          } else if (sepuhFly) {
-            /* Sepuh Sakti: terbang meditasi aura bernapas
-               (sheet 2), tap palm strike, perisai sihir pas
-               power-up, kutukan gravitasi pas skill, mati
-               meditasi tenang. Riding naga: duduk bersila
-               utuh di punggung naga. */
-            drawSeatedSprite(sepuhFrameImg(sepuhIdx) || flySprite,
-                             dw, dh, rideE, seatPose, 0, 0);
+          } else if (selectedChar.id === 'sepuh-sakti') {
+            /* menu: meditasi melayang tenang, aura bernapas
+               dari frame sheet-nya (drawBird), badan cuma
+               naik-turun pelan tegak bersila */
+            bird.y = menu.previewY +
+                     Math.sin(time * 1.7) * bobAmp * 0.8;
+            bird.angle = Math.sin(time * 1.7 + 0.6) * 0.03;
           } else if (selectedChar.id === 'suki-liar') {
             /* menu: kuda gallop di tempat, Suki tegak di pelana */
             bird.y = menu.previewY +
@@ -26942,6 +26941,13 @@
           ctx.globalAlpha = 1;
         }
         if (!nagaSheet) drawSeatSaddle(dw, dh, rideE, seatPose);
+        /* sprite sudah ke-load tapi onload kelewat (cache/APK):
+           jangan gambar lingkaran accent polos (telur asin) */
+        if (!selectedChar.ready && selectedChar.img &&
+            selectedChar.img.complete &&
+            selectedChar.img.naturalWidth) {
+          selectedChar.ready = true;
+        }
         if (selectedChar.ready) {
           if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
           /* rim light: the sprite's own silhouette in the world's
@@ -27013,6 +27019,13 @@
                 !drawSukiComposite(dw, dh, uiTime, false)) {
               ctx.drawImage(flySprite, -dw / 2, -dh / 2, dw, dh);
             }
+          } else if (sepuhFly) {
+            /* Sepuh Sakti: frame sheet meditasi aura bernapas,
+               tap palm strike, perisai sihir pas power-up,
+               kutukan gravitasi pas skill, mati meditasi
+               tenang. Riding naga: duduk bersila utuh. */
+            drawSeatedSprite(sepuhFrameImg(sepuhIdx) || flySprite,
+                             dw, dh, rideE, seatPose, 0, 0);
           } else {
             drawSeatedSprite(flySprite, dw, dh, rideE, seatPose, 0, 0);
           }
@@ -33426,25 +33439,43 @@
           : (state === 'playing' && ability.slowT > 0 &&
              !rogue.pickOpen) ? 0.55 : 1;
         accumulator += dt * timeScale;
-        var guard = 0;
-        while (accumulator >= STEP && guard < 16) {
-          update(STEP);
-          accumulator -= STEP;
-          guard++;
+        /* satu frame error tidak boleh ngefreeze game selamanya:
+           tangkap, bersihkan state canvas, frame berikut jalan
+           lagi (bug sepuhFly kemarin: update throw tiap frame di
+           menu, layar beku, tap MENU berikutnya malah kena MAIN) */
+        try {
+          var guard = 0;
+          while (accumulator >= STEP && guard < 16) {
+            update(STEP);
+            accumulator -= STEP;
+            guard++;
+          }
+          if (guard >= 16) accumulator = 0;
+          bgmTick(); /* schedule backsound bars ahead of the playhead */
+          /* subtle pause button only while playing */
+          var showPause = state === 'playing';
+          if (showPause !== pauseBtnShown) {
+            pauseBtnShown = showPause;
+            pauseBtn.style.display = showPause ? 'flex' : 'none';
+          }
+          syncNameInput();
+          syncGhostInput();
+          syncSearchInput();
+          draw();
+        } catch (frameErr) {
+          accumulator = 0;
+          for (var ri = 0; ri < 64; ri++) ctx.restore();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          if (!frameErrLogged) {
+            frameErrLogged = true;
+            if (window.console && console.error) {
+              console.error('AMBALAMUSE frame error:', frameErr);
+            }
+          }
         }
-        if (guard >= 16) accumulator = 0;
-        bgmTick(); /* schedule backsound bars ahead of the playhead */
-        /* subtle pause button only while playing */
-        var showPause = state === 'playing';
-        if (showPause !== pauseBtnShown) {
-          pauseBtnShown = showPause;
-          pauseBtn.style.display = showPause ? 'flex' : 'none';
-        }
-        syncNameInput();
-        syncGhostInput();
-        syncSearchInput();
-        draw();
       }
+      var frameErrLogged = false;
       var pauseBtnShown = false;
 
       /* name input overlay: visible only on the death panel (score > 0),
