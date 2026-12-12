@@ -2583,7 +2583,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-chip-menu-font-audit';
+      var BUILD_VERSION = '2026.12.13-kedelai-hitam';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -3909,6 +3909,14 @@
             p.vy += 380 * dt;
             p.vx *= Math.max(0, 1 - 0.85 * dt);
           }
+          /* biji kedelai hitam: benda padat — jatuh kena
+             gravitasi, drag udara ngerem drift ke belakang,
+             jadi lengkungnya natural kayak biji beneran
+             lepas dari badan, bukan bubble melayang */
+          if (p.kind === 'kedelai-hitam') {
+            p.vy = Math.min(p.vy + 320 * dt, 175);
+            p.vx *= Math.max(0, 1 - 0.38 * dt);
+          }
           if (p.kind === 'daun') p.vy = Math.min(p.vy + 26 * dt, 40);
           if (p.kind === 'trail-gelembung') p.vy -= 85 * dt;
           if (p.kind === 'trail-not-musik') p.vy -= 30 * dt;
@@ -4058,21 +4066,82 @@
               ctx.ellipse(0, 0, p.r * 1.35, p.r * 0.55, 0, 0, Math.PI * 2);
               ctx.fill();
             }
-          } else if (p.kind === 'kecap-drop' ||
-                     p.kind === 'kecap-spray') {
-            /* tetes kecap hitam mengkilap: badan gelap coklat
-               + highlight putih kecil, memanjang ikut gerak;
-               partikel spray memanjang lebih ekstrem ngikutin
-               kecepatan semburannya */
-            var kStretch = p.kind === 'kecap-spray'
-              ? 1.25 + Math.min(0.85,
-                  Math.hypot(p.vx, p.vy) / 720)
-              : 1.2;
-            /* badan karamel-coklat terang (bukan near-black
-               polos: tenggelam di world pabrik gelap) + inti
-               gelap + kilau putih gede */
-            ctx.fillStyle = p.kind === 'kecap-spray'
-              ? '#5d3a1e' : '#2c1a0e';
+          } else if (p.kind === 'kedelai-hitam') {
+            /* BIJI KEDELAI HITAM (Kathleen: kecap Bango kan
+               dari kedelai hitam — bubble coklat di belakang
+               diganti biji beneran): oval hitam glossy
+               berputar pas jatuh, hilum krem kecil di satu
+               sisi, kilau specular di bahu atas, rim hangat
+               tipis biar kebaca di world pabrik gelap tanpa
+               jadi bubble coklat lagi. Renderer sama buat
+               preview menu + gameplay solo/versus. */
+            var spinDir = p.phase > Math.PI ? -1 : 1;
+            ctx.rotate(p.phase + spinDir * p.age *
+                       (2.3 + (p.phase % 1.3) * 1.6));
+            var brx = p.r * 1.38, bry = p.r * 0.96;
+            var beanG = ctx.createRadialGradient(
+              -brx * 0.38, -bry * 0.48, brx * 0.12,
+              0, 0, brx * 1.18);
+            beanG.addColorStop(0, '#3d2c1e');
+            beanG.addColorStop(0.34, '#1e140d');
+            beanG.addColorStop(0.74, '#100a06');
+            beanG.addColorStop(1, '#0a0605');
+            ctx.fillStyle = beanG;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, brx, bry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            /* rim hangat tipis keliling biji */
+            ctx.strokeStyle = 'rgba(232,180,106,0.38)';
+            ctx.lineWidth = Math.max(0.8, p.r * 0.17);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, brx - ctx.lineWidth * 0.4,
+                        bry - ctx.lineWidth * 0.4,
+                        0, 0, Math.PI * 2);
+            ctx.stroke();
+            /* pantulan cahaya lantai kecap di perut bawah */
+            ctx.strokeStyle = 'rgba(245,179,1,0.34)';
+            ctx.lineWidth = Math.max(0.7, p.r * 0.20);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, brx * 0.86, bry * 0.84,
+                        0, Math.PI * 0.18, Math.PI * 0.82);
+            ctx.stroke();
+            /* hilum: bekas tangkai krem memanjang di sisi
+               kanan-tengah, inti coklat muda di dalamnya —
+               ini penanda kedelai, bukan tetes/bubble */
+            ctx.save();
+            ctx.translate(brx * 0.40, bry * 0.18);
+            ctx.rotate(0.48);
+            ctx.fillStyle = '#dcc491';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, brx * 0.31, bry * 0.21,
+                        0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(138,108,64,0.95)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, brx * 0.17, bry * 0.10,
+                        0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            /* kilau glossy di bahu kiri-atas */
+            ctx.fillStyle = 'rgba(255,242,214,0.88)';
+            ctx.beginPath();
+            ctx.ellipse(-brx * 0.40, -bry * 0.44,
+                        brx * 0.34, bry * 0.17, -0.55,
+                        0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.beginPath();
+            ctx.arc(-brx * 0.54, -bry * 0.52,
+                    Math.max(0.7, p.r * 0.16), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'kecap-spray') {
+            /* partikel semburan ke depan tetap CAIRAN kecap:
+               tetes karamel-coklat memanjang ekstrem ngikutin
+               kecepatan semburannya (yang diganti kedelai
+               cuma trail bubble di belakang) */
+            var kStretch = 1.25 + Math.min(0.85,
+                  Math.hypot(p.vx, p.vy) / 720);
+            ctx.fillStyle = '#5d3a1e';
             ctx.beginPath();
             ctx.ellipse(0, 0, p.r * kStretch, p.r * 0.86,
                         Math.atan2(p.vy, p.vx), 0, Math.PI * 2);
@@ -5299,6 +5368,11 @@
       function versusEmitTrail(pl, burstMode) {
         withVersusPlayer(pl, function () {
           if (burstMode) emitBurst();
+          else if (selectedChar.id === 'reza-kecap') {
+            /* trail kedelai hitam juga di versus/bot/
+               turnamen, sama kayak solo + preview menu */
+            emitKedelaiTrail(1);
+          }
           else if (isIwak()) emitBubble();
           else if (selectedChar.theme === 'vm' &&
                    !legendEquipped(selectedChar)) emitBinary();
@@ -5804,6 +5878,10 @@
         drawBinaryTrail();
         drawFxTrail();
         drawBubbles();
+        /* trailFx ikut digambar di lane: biji kedelai hitam
+           Reza Kecap + partikel semburan kecapnya (dulu
+           versus cuma binary/fx/bubble, trailFx hilang) */
+        drawTrailFx();
         drawVersusBird(pl);
         drawParticles();
         drawPopups();
@@ -17974,20 +18052,21 @@
         playVoiceLine();
         if (id === 'reza-kecap' && rideE < 0.5 &&
             state === 'playing') {
-          /* tap flex: tetes kecap lepas dari badan mengkilap */
-          for (var kfi = 0; kfi < 5; kfi++) {
+          /* tap flex: biji kedelai hitam beterbangan lepas
+             dari badan mengkilap, jatuh berputar */
+          for (var kfi = 0; kfi < 6; kfi++) {
             if (trailFx.length >= 110) trailFx.shift();
             trailFx.push({
-              x: bird.x + (Math.random() - 0.5) *
-                 charDrawW() * birdScale * 0.7,
+              x: bird.x - charDrawW() * birdScale *
+                 (0.05 + Math.random() * 0.35),
               y: bird.y + (Math.random() - 0.5) *
                  charDrawH() * birdScale * 0.7,
-              vx: -(60 + Math.random() * 120),
-              vy: 30 + Math.random() * 90,
-              r: 2.2 + Math.random() * 2.6, age: 0,
-              maxLife: 0.5 + Math.random() * 0.3,
+              vx: -(70 + Math.random() * 130),
+              vy: -(10 + Math.random() * 70),
+              r: 3.1 + Math.random() * 1.8, age: 0,
+              maxLife: 0.65 + Math.random() * 0.35,
               phase: Math.random() * Math.PI * 2,
-              kind: 'kecap-drop', gold: false, glyph: 'o' });
+              kind: 'kedelai-hitam', gold: false, glyph: 'o' });
           }
         }
         if (id === 'sepuh-sakti' && rideE < 0.5 &&
@@ -18693,6 +18772,28 @@
           src.start();
         } catch (e) { /* audio is decoration, never fatal */ }
       }
+      /* biji kedelai hitam lepas ke belakang: ukuran cukup
+         gede buat hilum-nya kebaca di HP (panjang biji
+         ~9-14px), tapi cukup kecil + jarang buat tidak
+         nutupin karakter/celah. Dipakai trail solo, preview
+         menu (emitTrail yang sama), dan versus/bot. */
+      function emitKedelaiTrail(n) {
+        for (var kdi = 0; kdi < n; kdi++) {
+          if (trailFx.length >= 110) trailFx.shift();
+          trailFx.push({
+            x: bird.x - charDrawW() * birdScale *
+               (0.30 + Math.random() * 0.20),
+            y: bird.y + (Math.random() - 0.5) *
+               charDrawH() * birdScale * 0.78,
+            vx: -(currentSpeed() * 0.66 + Math.random() * 52),
+            vy: -(6 + Math.random() * 34),
+            r: (3.3 + Math.random() * 1.9) *
+               (0.72 + 0.28 * birdScale), age: 0,
+            maxLife: 0.85 + Math.random() * 0.40,
+            phase: Math.random() * Math.PI * 2,
+            kind: 'kedelai-hitam', gold: false, glyph: 'o' });
+        }
+      }
       function emitTrail() {
         if (isIwak()) emitBubble();
         else if (selectedChar.theme === 'vm' &&
@@ -18700,24 +18801,10 @@
         else if (!legendEquipped(selectedChar)) emitFxTrail();
         emitShopTrail(); /* equipped cosmetic trail rides on top */
         if (selectedChar.id === 'reza-kecap') {
-          /* trail tetesan kecap dari ransel botol + badan
-             mengkilap, makin rapat pas skill siram aktif */
-          var kecapN = ability.kecapT > 0 ? 3 : 2;
-          for (var kdi = 0; kdi < kecapN; kdi++) {
-            if (trailFx.length >= 110) trailFx.shift();
-            trailFx.push({
-              x: bird.x - charDrawW() * birdScale *
-                 (0.30 + Math.random() * 0.22),
-              y: bird.y + (Math.random() - 0.5) *
-                 charDrawH() * birdScale * 0.80,
-              vx: -(currentSpeed() * 0.52 + Math.random() * 44),
-              vy: 16 + Math.random() * 52,
-              r: (2.0 + Math.random() * 2.4) *
-                 (0.65 + 0.35 * birdScale), age: 0,
-              maxLife: 0.75 + Math.random() * 0.45,
-              phase: Math.random() * Math.PI * 2,
-              kind: 'kecap-drop', gold: false, glyph: 'o' });
-          }
+          /* trail BIJI KEDELAI HITAM dari ransel botol +
+             badan mengkilap (dulu bubble/tetes coklat),
+             makin rapat pas skill siram aktif */
+          emitKedelaiTrail(ability.kecapT > 0 ? 2 : 1);
           if (ability.kecapT > 0) {
             /* partikel semburan dari ujung nozzle: kerucut
                TEBAL lurus ke depan menyebar melebar (bukan
@@ -37608,6 +37695,7 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ TRAIL REZA KECAP JADI BIJI KEDELAI HITAM (Kathleen: kecap Bango kan dari kedelai hitam): bubble coklat di belakang diganti biji kedelai hitam beneran — oval hitam glossy berputar pas jatuh kena gravitasi, hilum krem kecil di sisinya, kilau di bahu atas. Berlaku preview menu, gameplay solo, versus/bot/turnamen, dan burst tap flex. Semburan SIRAM KECAP ke depan tetap cairan kecap tebal, mekanik tidak berubah',
           '★ AUDIT FONT/TEKS SEMUA PERMUKAAN (portrait + landscape): pencapaian 9 item tidak ketutup tombol KEMBALI lagi, PELUANG fusion tidak nabrak baris PRESTIGE, raid landscape tombol sebaris tidak nabrak nama/HP boss, jukebox + target komunitas landscape 2 kolom tidak ketutup tombol, subtitle season/base/profil/liga shrink-to-fit, quote menu pakai pill gelap tidak nabrak papan world, subtitle kartu menu + banner mengecil/wrap tidak kepotong, hint versus sembunyi pas banner tampil',
           '★ FIX CHIP SKILL VERSUS/BOT NIMPA TOMBOL MENU: chip ability P1 dulu digambar persis di atas tombol ✕ MENU pojok kanan atas, jadi tap sisi kanan chip malah keluar ke menu. Sekarang portrait chip turun ke baris bawah MENU, landscape chip geser sebaris di kiri MENU — area tap chip dan MENU tidak overlap lagi, tap chip = skill, tap MENU = keluar',
           '★ FIX SPRAY REZA KECAP DI VERSUS/BOT/TURNAMEN (play-test Kathleen: "cuma bubble-bubble di belakang, ga ada semprotan ke depan"): di mode versus skill-nya aktif tapi frame semprot, kerucut kecap, dan partikel nozzle memang dimatikan di kode — yang jalan cuma trail tetesan di belakang. Sekarang spray jalan penuh di solo, 2 pemain, lawan bot, dan turnamen',
