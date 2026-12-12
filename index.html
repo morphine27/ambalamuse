@@ -15192,9 +15192,11 @@
         return g;
       }
 
-      /* Mode Cerita page: 8 chapter cards (4x2 landscape, 2x4
+      /* Mode Cerita page: 12 chapter cards (4x3 landscape, 3x4
          portrait) + KEMBALI. Tapping an unlocked card plays its
-         next unfinished stage (or replays stage 3 when tamat). */
+         next unfinished stage (or replays stage 3 when tamat).
+         Landscape 4 kolom (bukan 5) biar kartu cukup lebar buat
+         nama + judul chapter tanpa teks keluar box. */
       function storyLayout() {
         var landscape = W > playH * 1.15;
         var backW = landscape ? 168 : Math.min(220, W - 96);
@@ -15202,7 +15204,7 @@
         var backY = playH - backH - (landscape ? 8 : 14);
         var titleY = landscape ? 26 : playH * 0.055;
         var listTop = titleY + (landscape ? 30 : 44);
-        var cols = landscape ? 5 : 3;
+        var cols = landscape ? 4 : 3;
         var rows = Math.ceil(CHARACTERS.length / cols);
         var gap = 10;
         var availW = Math.min(landscape ? 760 : 440, W - 28);
@@ -35556,7 +35558,9 @@
         dimPage();
         var page = storyLayout();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + page.titleSize + 'px Fredoka, system-ui, sans-serif';
+        fitTextSize('CERITA RONGAWI', '700',
+                    'Fredoka, system-ui, sans-serif', page.titleSize,
+                    W - 24, 18);
         ctx.fillStyle = selectedChar.accent;
         ctx.globalAlpha = 0.9;
         ctx.fillText('CERITA RONGAWI', W / 2 + 2, page.titleY + 3);
@@ -35578,78 +35582,171 @@
           ctx.fillStyle = unlocked ? 'rgba(13,26,50,0.92)'
                                    : 'rgba(8,12,24,0.92)';
           rr(card.x, card.y, card.w, card.h, 14); ctx.fill();
-          ctx.strokeStyle = unlocked ? hexA(c.accent, 0.75)
-                                     : 'rgba(120,140,180,0.35)';
-          ctx.lineWidth = 1.6;
-          rr(card.x, card.y, card.w, card.h, 14); ctx.stroke();
-          /* sprite or true silhouette, width-capped so wide
-             characters (Iwak, Fuad) never cover the text */
-          var sprH = Math.min(card.h - 52, 74, 54 / c.aspect);
-          var sprW = sprH * c.aspect;
-          var sprX = card.x + 8 + Math.max(0, (54 - sprW) / 2);
-          var sprY = card.y + 8 + Math.max(0, (card.h - 52 - sprH) / 2);
-          if (!unlocked && c.silhouette) {
-            ctx.drawImage(c.silhouette, sprX, sprY, sprW, sprH);
-          } else if (unlocked && c.ready) {
-            if (c.pixel) ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(charSprite(c), sprX, sprY, sprW, sprH);
-            ctx.imageSmoothingEnabled = true;
-          } else {
-            drawSilhouette(Math.max(0, card.charIndex - 2) % 3,
-                           card.x + 36, card.centerY, 40);
-          }
-          var tx = card.x + 68;
-          var textW = card.w - 76;
-          function fitFont(text, base, weight, family) {
-            var size = base;
-            ctx.font = weight + ' ' + size + 'px ' + family;
-            var w = ctx.measureText(text).width;
-            if (w > textW) {
-              size = Math.max(7, size * textW / w);
-              ctx.font = weight + ' ' + size + 'px ' + family;
-            }
-          }
-          ctx.textAlign = 'left';
+          /* isi kartu di-clip ke box-nya: teks/sprite tidak akan
+             pernah keluar kartu, walau font belum termuat pas
+             measureText jalan */
+          ctx.save();
+          rr(card.x, card.y, card.w, card.h, 14); ctx.clip();
           var nameText = unlocked ? c.name : '???';
-          fitFont(nameText, clamp(card.w * 0.085, 13, 17), '700',
-                  'Fredoka, system-ui, sans-serif');
-          ctx.fillStyle = unlocked ? '#ffffff' : 'rgba(190,205,255,0.65)';
-          ctx.fillText(nameText, tx, card.y + 20);
           var titleText = unlocked ? storyDef(c).title
                                    : 'terkunci · ' + unlockNeedText(c);
-          fitFont(titleText, 11, '600', '"IBM Plex Mono", monospace');
-          ctx.fillStyle = unlocked ? hexA(c.accent, 0.95)
-                                   : 'rgba(150,170,210,0.7)';
-          ctx.fillText(titleText, tx, card.y + 38);
-          if (unlocked) {
-            /* stage pips + next target / reward, full card width */
+          var bottomText = done >= 3 ? 'TAMAT ✓ · stage 3 lagi'
+            : 'target ' + storyDef(c).stages[done].target +
+              ' · hadiah +' + storyDef(c).reward;
+          /* versi pendek buat kartu sempit, biar font tidak
+             kekecilan cuma demi muat */
+          var bottomShort = done >= 3 ? 'TAMAT ✓'
+            : 'target ' + storyDef(c).stages[done].target +
+              ' · +' + storyDef(c).reward;
+          var nameColor = unlocked ? '#ffffff'
+                                   : 'rgba(190,205,255,0.65)';
+          var titleColor = unlocked ? hexA(c.accent, 0.95)
+                                    : 'rgba(150,170,210,0.7)';
+          /* judul chapter di-wrap maks 2 baris selebar maxW;
+             font dikecilkan bertahap sampai 2 baris itu muat */
+          function titleLines(maxW, base) {
+            var size = base, lines = [titleText];
+            for (;;) {
+              ctx.font = '600 ' + size + 'px "IBM Plex Mono", monospace';
+              lines = [];
+              var line = '';
+              titleText.split(' ').forEach(function (word) {
+                var test = line ? line + ' ' + word : word;
+                if (line && ctx.measureText(test).width > maxW) {
+                  lines.push(line); line = word;
+                } else line = test;
+              });
+              if (line) lines.push(line);
+              var widest = 0;
+              lines.forEach(function (ln) {
+                widest = Math.max(widest, ctx.measureText(ln).width);
+              });
+              if ((lines.length <= 2 && widest <= maxW) || size <= 6) break;
+              size -= 0.5;
+            }
+            return { lines: lines, size: size };
+          }
+          function drawCardSprite(cx, top, maxW, maxH) {
+            var sprH = Math.min(maxH, maxW / c.aspect);
+            var sprW = sprH * c.aspect;
+            var sprX = cx - sprW / 2;
+            var sprY = top + Math.max(0, (maxH - sprH) / 2);
+            if (!unlocked && c.silhouette) {
+              ctx.drawImage(c.silhouette, sprX, sprY, sprW, sprH);
+            } else if (unlocked && c.ready) {
+              if (c.pixel) ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(charSprite(c), sprX, sprY, sprW, sprH);
+              ctx.imageSmoothingEnabled = true;
+            } else {
+              drawSilhouette(Math.max(0, card.charIndex - 2) % 3,
+                             cx, top + maxH / 2, Math.min(40, maxH));
+            }
+          }
+          function drawPips(cx, cy) {
             for (var pi = 0; pi < 3; pi++) {
               ctx.fillStyle = pi < done ? '#ffd166'
                 : 'rgba(255,209,102,0.22)';
               ctx.beginPath();
-              ctx.arc(card.x + 18 + pi * 20, card.y + card.h - 30, 6,
-                      0, Math.PI * 2);
+              ctx.arc(cx - 20 + pi * 20, cy, 6, 0, Math.PI * 2);
               ctx.fill();
               ctx.font = '700 9px "IBM Plex Mono", monospace';
-              ctx.fillStyle = pi < done ? '#2a1e04' : 'rgba(255,233,184,0.8)';
+              ctx.fillStyle = pi < done ? '#2a1e04'
+                                        : 'rgba(255,233,184,0.8)';
               ctx.textAlign = 'center';
-              ctx.fillText(String(pi + 1), card.x + 18 + pi * 20,
-                           card.y + card.h - 29);
-              ctx.textAlign = 'left';
+              ctx.fillText(String(pi + 1), cx - 20 + pi * 20, cy + 1);
             }
-            ctx.font = '600 10.5px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(219,230,255,0.9)';
-            ctx.fillText(done >= 3 ? 'TAMAT ✓ · stage 3 lagi'
-              : 'target ' + storyDef(c).stages[done].target +
-                ' · hadiah +' + storyDef(c).reward,
-              card.x + 12, card.y + card.h - 12);
-          } else {
-            ctx.font = '600 10.5px "IBM Plex Mono", monospace';
-            ctx.fillStyle = 'rgba(150,170,210,0.75)';
-            ctx.fillText('unlock dulu buat baca', card.x + 12,
-                         card.y + card.h - 28);
-            ctx.fillText('ceritanya', card.x + 12, card.y + card.h - 12);
           }
+          function drawBottom(cx, maxW, singleLine) {
+            ctx.textAlign = 'center';
+            if (unlocked) {
+              var bt = maxW < 100 ? bottomShort : bottomText;
+              fitTextSize(bt, '600',
+                          'Fredoka, system-ui, sans-serif', 11.5, maxW, 7);
+              ctx.fillStyle = 'rgba(219,230,255,0.9)';
+              ctx.fillText(bt, cx, card.y + card.h - 13);
+            } else if (singleLine) {
+              /* kartu pendek: satu baris, biar tidak nabrak
+                 judul terkunci yang wrap 2 baris */
+              fitTextSize('unlock dulu buat baca ceritanya', '600',
+                          'Fredoka, system-ui, sans-serif', 11.5, maxW, 7);
+              ctx.fillStyle = 'rgba(150,170,210,0.75)';
+              ctx.fillText('unlock dulu buat baca ceritanya', cx,
+                           card.y + card.h - 13);
+            } else {
+              var ls = fitTextSize('unlock dulu buat baca', '600',
+                          'Fredoka, system-ui, sans-serif', 11.5, maxW, 7);
+              ctx.font = '600 ' + ls + 'px Fredoka, system-ui, sans-serif';
+              ctx.fillStyle = 'rgba(150,170,210,0.75)';
+              ctx.fillText('unlock dulu buat baca', cx,
+                           card.y + card.h - 30);
+              ctx.fillText('ceritanya', cx, card.y + card.h - 13);
+            }
+          }
+          if (card.h >= 108) {
+            /* kartu tinggi (portrait): sprite di atas, teks
+               full-width di bawahnya — dulu teks cuma dapat
+               ~45px di samping sprite, makanya keluar box */
+            var innerW = card.w - 16;
+            var cx = card.x + card.w / 2;
+            /* kartu agak pendek: judul tetap wrap 2 baris (1 baris
+               judul panjang kepotong), blok bawah dipadatkan dan
+               sprite yang mengecil */
+            var tall = card.h >= 132;
+            var tl = titleLines(innerW, tall ? 10.5 : 9.5);
+            var titleStep = tall ? 13 : 12;
+            var lastTitleY = card.y + card.h - (tall ? 48 : 44);
+            var firstTitleY = lastTitleY -
+                              (tl.lines.length - 1) * titleStep;
+            var nameY = firstTitleY - (tall ? 18 : 16);
+            drawCardSprite(cx, card.y + 5, innerW - 10,
+                           Math.max(18, nameY - 14 - card.y - 5));
+            ctx.textAlign = 'center';
+            fitTextSize(nameText, '700', 'Fredoka, system-ui, sans-serif',
+                        clamp(card.w * 0.12, 13, 16), innerW, 7.5);
+            ctx.fillStyle = nameColor;
+            ctx.fillText(nameText, cx, nameY);
+            ctx.font = '600 ' + tl.size + 'px "IBM Plex Mono", monospace';
+            ctx.fillStyle = titleColor;
+            tl.lines.forEach(function (ln, li) {
+              ctx.fillText(ln, cx, firstTitleY + li * titleStep);
+            });
+            if (unlocked) {
+              drawPips(cx, card.y + card.h - (tall ? 30 : 27));
+            }
+            drawBottom(cx, innerW);
+          } else {
+            /* kartu pendek (landscape): sprite kiri, teks kanan,
+               pips + baris bawah satu baris di dasar kartu */
+            var tx = card.x + 58;
+            var textW = card.w - 66;
+            drawCardSprite(card.x + 29, card.y + 4, 44,
+                           Math.max(24, card.h - 36));
+            ctx.textAlign = 'left';
+            fitTextSize(nameText, '700', 'Fredoka, system-ui, sans-serif',
+                        13.5, textW, 7.5);
+            ctx.fillStyle = nameColor;
+            ctx.fillText(nameText, tx, card.y + 14);
+            var tl2 = card.h >= 68 ? titleLines(textW, 10)
+              : { lines: [titleText],
+                  size: fitTextSize(titleText, '600',
+                    '"IBM Plex Mono", monospace', 10, textW, 6) };
+            ctx.font = '600 ' + tl2.size + 'px "IBM Plex Mono", monospace';
+            ctx.fillStyle = titleColor;
+            tl2.lines.forEach(function (ln, li) {
+              ctx.fillText(ln, tx, card.y + 29 + li * 12);
+            });
+            if (unlocked) {
+              drawPips(card.x + 32, card.y + card.h - 14);
+              drawBottom(card.x + 64 + (card.w - 72) / 2, card.w - 72);
+            } else {
+              drawBottom(card.x + card.w / 2, card.w - 16, true);
+            }
+          }
+          ctx.restore(); /* clip kartu */
+          ctx.strokeStyle = unlocked ? hexA(c.accent, 0.75)
+                                     : 'rgba(120,140,180,0.35)';
+          ctx.lineWidth = 1.6;
+          rr(card.x, card.y, card.w, card.h, 14); ctx.stroke();
           ctx.restore();
         }
         drawMenuButton(page.back, '← KEMBALI', false);
@@ -35678,18 +35775,23 @@
         var def = storyDef(c);
         var stage = storyLore.stage;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + clamp(p.w * 0.055, 19, 26) +
-                   'px Fredoka, system-ui, sans-serif';
+        fitTextSize(def.title, '700', 'Fredoka, system-ui, sans-serif',
+                    clamp(p.w * 0.055, 19, 26), p.w - 36, 13);
         ctx.fillStyle = CREAM;
         ctx.fillText(def.title, W / 2, p.y + 32);
-        ctx.font = '600 12px "IBM Plex Mono", monospace';
+        var subText = c.name + ' · STAGE ' + (stage + 1) + '/3' +
+                      (storyLore.done ? ' · LULUS ✓' : '');
+        fitTextSize(subText, '600', '"IBM Plex Mono", monospace',
+                    12, p.w - 36, 8.5);
         ctx.fillStyle = hexA(c.accent, 0.95);
-        ctx.fillText(c.name + ' · STAGE ' + (stage + 1) + '/3' +
-                     (storyLore.done ? ' · LULUS ✓' : ''),
-                     W / 2, p.y + 56);
-        /* sprite */
-        var sprH = page.landscape ? 74 : 104;
+        ctx.fillText(subText, W / 2, p.y + 56);
+        /* sprite (landscape lebih kecil biar lore muat di panel) */
+        var sprH = page.landscape ? 56 : 104;
         var sprW = sprH * c.aspect;
+        if (sprW > p.w - 56) {
+          sprH *= (p.w - 56) / sprW;
+          sprW = p.w - 56;
+        }
         if (c.ready) {
           if (c.pixel) ctx.imageSmoothingEnabled = false;
           ctx.drawImage(charSprite(c), W / 2 - sprW / 2,
@@ -35699,22 +35801,41 @@
         var loreText = storyLore.done && stage >= 2
           ? def.stages[2].lore + ' Chapter tamat — Rongawi berterima kasih.'
           : def.stages[storyLore.done ? Math.min(stage + 1, 2) : stage].lore;
-        ctx.font = '500 ' + clamp(p.w * 0.036, 13.5, 16) +
-                   'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(232,242,255,0.95)';
-        var lines = wrapText(loreText, p.w - 56);
+        /* lore di-wrap penuh (wrapText motong di 3 baris, teks
+           panjang kayak Sepuh kepotong) + font dikecilkan
+           sampai semua baris muat di atas baris info */
         var ly = p.y + 78 + sprH + 16;
-        for (var li = 0; li < lines.length; li++) {
-          ctx.fillText(lines[li], W / 2, ly + li * 21);
+        var loreSize = clamp(p.w * 0.036, 13.5, 16);
+        var lines = [];
+        for (;;) {
+          ctx.font = '500 ' + loreSize +
+                     'px Fredoka, system-ui, sans-serif';
+          lines = [];
+          var lline = '';
+          loreText.split(' ').forEach(function (word) {
+            var test = lline ? lline + ' ' + word : word;
+            if (lline && ctx.measureText(test).width > p.w - 56) {
+              lines.push(lline); lline = word;
+            } else lline = test;
+          });
+          if (lline) lines.push(lline);
+          if ((lines.length - 1) * loreSize * 1.35 <=
+                page.main.y - 34 - ly || loreSize <= 11) break;
+          loreSize -= 0.5;
         }
-        ctx.font = '700 13px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = 'rgba(232,242,255,0.95)';
+        for (var li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], W / 2, ly + li * loreSize * 1.35);
+        }
         var info = storyLore.done
           ? (storyLore.reward ? 'hadiah chapter +' + storyLore.reward + ' tempe ✓'
              : stage < 2 ? 'stage berikutnya target ' +
                            def.stages[stage + 1].target
                          : 'chapter tamat ✓')
           : 'target skor ' + def.stages[stage].target;
+        fitTextSize(info, '700', '"IBM Plex Mono", monospace',
+                    13, p.w - 36, 9);
+        ctx.fillStyle = '#ffd166';
         ctx.fillText(info, W / 2, page.main.y - 20);
         drawMenuButton(page.main,
                        storyLore.done ? (stage < 2 ? 'STAGE BERIKUTNYA'
