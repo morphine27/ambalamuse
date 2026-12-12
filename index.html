@@ -2341,7 +2341,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-raja-suki-duduk';
+      var BUILD_VERSION = '2026.12.12-kucing-tolol-stun-ring-fix';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -10076,9 +10076,16 @@
         obstacles.forEach(function (ob) {
           if (ob.destroyedT > 0) return;
           if (ob.x + ob.w < bird.x - hitR) return;
-          if (ob.x > W + 60) return;
+          /* SEMUA rintangan kena stun, termasuk yang masih di
+             luar layar kanan: kalau cuma yang di layar, yang
+             di belakang jalan full-speed ngejar yang kena stun
+             -> jarak antar rintangan menyempit/mepet, celah
+             berikutnya datang terlalu cepat = mati bukan
+             karena salah tap. Stun harus global biar spacing
+             antar rintangan persis tetap. */
           ob.stunT = KUCING_TOLOL_STUN;
           stunned += 1;
+          if (ob.x > W + 40) return; /* popup cuma yg kelihatan */
           burst(ob.x + ob.w / 2, Math.max(14, ob.gapTop - 12),
                 8, '#fde047', 120, 0.55);
           burst(ob.x + ob.w / 2,
@@ -12681,18 +12688,9 @@
       function drawAbilityButton() {
         if (state !== 'playing') return;
         drawAbilityGhost();
-        /* ring kebal singkat habis aktivasi: kelihatan kapan
-           grace-nya habis */
-        if (ability.graceT > 0 && invulnT > 0) {
-          ctx.save();
-          ctx.strokeStyle = hexA(abilityDef().color,
-                                 clamp(invulnT, 0, 1) * 0.85);
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(bird.x, bird.y, hitR + 12, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
+        /* TANPA ring lingkaran kebal habis aktivasi skill
+           (dihapus Kathleen: lingkaran merah di badan Milos
+           ganggu; kebal tetap kebaca dari blink karakter) */
         var def = abilityDef();
         var b = abilityButtonRect();
         var ready = abilityReady();
@@ -17143,6 +17141,13 @@
                        (0.65 + Math.min(score, 30) / 30 * 0.35);
           ob.movePhase = Math.random() * Math.PI * 2;
           ob.moveFreq = 0.80 + Math.min(score, 40) * 0.008;
+        }
+        /* spawn pas stun Kucing Tolol masih jalan: rintangan
+           baru WARISI sisa stun yang sama, jadi dia ikut
+           melambat 22% bareng yang lain — tidak ngejar/mepet
+           rintangan di depannya, spacing tetap persis. */
+        if (state === 'playing' && kucingTolol.stunT > 0) {
+          ob.stunT = kucingTolol.stunT;
         }
         obstacles.push(ob);
         if (bossRush) return; /* tempe cuma dari boss */
@@ -24449,11 +24454,20 @@
           for (i = obstacles.length - 1; i >= 0; i--) {
             var ob = obstacles[i];
             /* STUN Kucing Tolol: rintangan melambat ke 22% +
-               drift celah beku selama stunT (semua rintangan
-               di layar kena bareng, jarak antar rintangan
-               tetap — tidak ada celah yang menyempit) */
+               drift celah beku selama stunT. Stun-nya global
+               (semua rintangan + spawn baru warisi sisa stun),
+               jadi jarak antar rintangan persis tetap — tidak
+               ada yang ngejar/mepet, celah tidak menyempit. */
             var obStunned = ob.stunT > 0;
-            if (obStunned) ob.stunT -= dt;
+            if (obStunned) {
+              ob.stunT -= dt;
+              /* drift beku TANPA lompat pas stun habis: fase
+                 digeser mundur secepat waktu jalan, jadi nilai
+                 sin-nya tetap sama selama stun dan lanjut
+                 smooth dari posisi beku itu (sebelumnya celah
+                 bisa geser mendadak sampai 2x amplitudo). */
+              if (ob.moveAmp) ob.movePhase -= (ob.moveFreq || 1.7) * dt;
+            }
             ob.x -= speed * dt * (obStunned ? 0.22 : 1);
             /* KUTUKAN GRAVITASI: 3 detik pertama skill,
                rintangan di depan ketarik menjauhi celah —
@@ -24585,7 +24599,11 @@
              into the shared wallet immediately (persisted) */
           for (i = collectibles.length - 1; i >= 0; i--) {
             var col = collectibles[i];
-            col.x -= speed * dt;
+            /* tempe ikut melambat pas stun Kucing Tolol, biar
+               tetap di celahnya — tidak ninggalin rintangan
+               yang lagi kena stun. */
+            col.x -= speed * dt *
+              (kucingTolol.stunT > 0 ? 0.22 : 1);
             /* magnet naga cuma kalau skill naga aktif: ikan +
                setan naga-nya follow saja, magnet OFF (magnet
                skin emas Iwak / power-up tetap jalan) */
@@ -35735,6 +35753,7 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ FIX STUN KUCING TOLOL: stun sekarang global — semua rintangan (termasuk yang baru spawn pas stun masih jalan) melambat bareng, jadi jarak antar rintangan tetap, tidak ada lagi yang ngejar/mepet bikin celah sempit. Drift celah juga lanjut smooth pas stun habis, tidak geser mendadak. Lingkaran merah ring kebal habis aktivasi skill juga dihapus dari badan karakter',
           '★ RAJA ANTI SUKI SEKARANG DUDUK BENERAN DI KUDA: pas riding charge, menu, kartu, dan panel mati pakai sheet duduk 4 frame — paha di sisi kuda, lutut menekuk, sepatu menjuntai, sayap api biru mengepak. Tidak berdiri di pelana lagi',
           '★ SKIN LEGEND KELIMA: SUKI LIAR RAJA ANTI SUKI — zirah emas, pedang api biru, papan Anti JMK! tetap di tangan, topeng putih asli utuh',
           'Klaim gratis di LIST SKIN Suki Liar saat total tempe 2000, BUKAN dari gacha (karakternya sendiri tetap LEGEND gacha) · physics, CD, dan durasi charge sama persis',
