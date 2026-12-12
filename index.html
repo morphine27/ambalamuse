@@ -1804,7 +1804,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-naga-follow-ikan-setan';
+      var BUILD_VERSION = '2026.12.12-fix-leviathan-di-fishbowl-skin-lain';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -25033,11 +25033,15 @@
         }
       }
 
-      function drawIwakHelmet(cx, cy, r, tilt, force) {
+      function drawIwakHelmet(cx, cy, r, tilt, force, spriteImg) {
         if (r < 6) return;
         /* Leviathan Tempe LEGEND: fishbowl + mahkota tempe
            sudah bagian sprite sheet-nya, jangan dobel.
-           force = thumbnail skin non-Leviathan di LIST SKIN. */
+           force = thumbnail skin non-Leviathan di LIST SKIN.
+           spriteImg = sprite persis di bawah bowl ini; refraksi
+           air menggambar ulang sprite ITU, bukan skin yang lagi
+           terpasang — kalau tidak, Leviathan mini nyangkut di
+           dalam fishbowl skin lain di LIST SKIN (bug Kathleen). */
         if (!force && typeof leviathanEquipped === 'function' &&
             leviathanEquipped(selectedChar)) return;
         var inFlight = state === 'playing' || state === 'dead';
@@ -25072,21 +25076,31 @@
            wobbles gently through the water. Sprite width is r/HELMET_R
            at every call site. Skipped when the caller dimmed the
            sprite (unselected card) so the alpha stays even. */
-        if (CHARACTERS[1].ready && baseAlpha > 0.99) {
+        var refrImg = spriteImg ||
+          (CHARACTERS[1].ready ? charSprite(CHARACTERS[1]) : null);
+        var refrW = refrImg ? (refrImg.naturalWidth || refrImg.width || 0) : 0;
+        var refrH = refrImg ? (refrImg.naturalHeight || refrImg.height || 0) : 0;
+        /* hanya sprite bowl persis 640x546 yang direfraksi;
+           frame Leviathan 420x356 (aspect-nya nyaris sama,
+           jadi cek dimensi persis) tidak pernah digambar ulang
+           di dalam bowl skin mana pun */
+        if (refrImg && refrW === 640 && refrH === 546 &&
+            baseAlpha > 0.99) {
           ctx.save();
           ctx.rotate(slosh);
           helmetSurfacePath(r, waterY, phase, amp, true);
           ctx.clip();
           ctx.rotate(-slosh);
-          var sw = r / HELMET_R, sh = sw * 546 / 640;
+          var sw = r / HELMET_R, sh = sw * refrH / refrW;
           var slices = 14, sliceH = sh / slices;
           ctx.imageSmoothingEnabled = false;
           for (i = 0; i < slices; i++) {
             y = -sh / 2 + i * sliceH;
             var dx = Math.sin(y / r * 5.2 - time * 5.0) * r * 0.016
                    + Math.sin(y / r * 9.1 + time * 3.1) * r * 0.007;
-            ctx.drawImage(charSprite(CHARACTERS[1]), /* skin-aware: base img painted over Iwak Emas */
-                          0, i * 546 / slices, 640, 546 / slices + 1,
+            ctx.drawImage(refrImg,
+                          0, i * refrH / slices, refrW,
+                          refrH / slices + 1,
                           -sw / 2 + dx, y, sw, sliceH + 0.6);
           }
           ctx.imageSmoothingEnabled = true;
@@ -30286,7 +30300,9 @@
           }
           return variantSkinImg(entry.item) || c.img;
         }
-        if (entry.kind === 'emas') return charSprite(c);
+        /* EMAS = versi emas sprite basic; jangan pakai
+           charSprite (skin terpasang, mis. Leviathan) */
+        if (entry.kind === 'emas') return c.img;
         return c.img;
       }
       function drawSkinList() {
@@ -30380,7 +30396,10 @@
                   e.item.id === 'legend-iwak-tempe')) {
               ctx.save();
               if (locked) ctx.globalAlpha = 0.5;
-              drawIwakHelmet(cxT, cyT, iw * HELMET_R, 0, true);
+              /* sprite baris ini sendiri: refraksi bowl tidak
+                 boleh menggambar skin terpasang (Leviathan)
+                 di dalam fishbowl skin lain */
+              drawIwakHelmet(cxT, cyT, iw * HELMET_R, 0, true, img);
               ctx.restore();
             }
           }
@@ -30873,6 +30892,7 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'FIX LIST SKIN IWAK: Leviathan mini tidak lagi nyangkut di dalam fishbowl skin lain (Basic, Emas, Pink) — tiap thumbnail sekarang murni skin-nya sendiri, baris EMAS juga balik sprite basic',
           '★ ATURAN NAGA BARU: Iwak Tempe, Ambacong, Ambalanak TIDAK bisa naik naga — naga cuma jadi pet yang ngikutin, semua skill naga OFF (tanpa riding, perisai, napas api, magnet)',
           'Karakter lain tetap naik naga seperti biasa: perisai + magnet gede + napas api pas riding',
           '★ SKIN LEGEND KEDUA: IWAK TEMPE LEVIATHAN TEMPE — sisik tempe emas, sirip api, mahkota tempe, ekor pusaran air, wajah Iwak asli utuh',
