@@ -1788,7 +1788,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-rintangan-bersiluet';
+      var BUILD_VERSION = '2026.12.12-tanpa-lingkaran-kuning';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -11802,15 +11802,8 @@
         ctx.save();
         var pulse = 1 + Math.sin(time * 4.6) * 0.06;
         var rad = Math.max(charDrawW(), charDrawH()) * birdScale * 0.78;
-        ctx.strokeStyle = set.color;
-        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 5.2);
-        ctx.lineWidth = 2.4;
-        ctx.setLineDash([4, 10]);
-        ctx.lineDashOffset = time * 44;
-        ctx.beginPath();
-        ctx.arc(bird.x, bird.y, rad * pulse, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        /* TANPA lingkaran garis-garis set mengelilingi karakter
+           (dihapus Kathleen) — sparkle + ikon set tetap */
         for (var i = 0; i < 6; i++) {
           var ang = time * 2.6 + i * Math.PI / 3;
           drawSparkle(bird.x + Math.cos(ang) * rad * pulse,
@@ -24976,22 +24969,10 @@
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(drawX, drawY, glowR, 0, Math.PI * 2); ctx.fill();
         if (charGold) {
-          /* aksen EMAS karakter: cincin emas berputar + sparkle
-             mengorbit (kosmetik saja, physics/score sama) */
+          /* aksen EMAS karakter: sparkle mengorbit saja, TANPA
+             lingkaran garis-garis kuning (dihapus Kathleen:
+             ganggu di semua karakter, menu + in-game) */
           var gpulse = 1 + Math.sin(time * 4.2) * 0.05;
-          ctx.save();
-          ctx.strokeStyle = '#ffd166';
-          ctx.globalAlpha = 0.55 + 0.25 * Math.sin(time * 5);
-          ctx.lineWidth = 2.6;
-          ctx.setLineDash([10, 8]);
-          ctx.lineDashOffset = -time * 36;
-          ctx.beginPath();
-          ctx.arc(drawX, drawY,
-                  Math.max(dw, dh) * birdScale * 0.64 * gpulse,
-                  0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
           for (var go = 0; go < 5; go++) {
             var gang = time * 2.1 + go * (Math.PI * 2 / 5);
             var grad2 = Math.max(dw, dh) * birdScale * 0.68 * gpulse;
@@ -25020,27 +25001,10 @@
           var auraCol = auraGold && prestigeDef(auraItem.id)
             ? prestigeDef(auraItem.id).color : auraColorNow(auraItem);
           var pulse = 1 + Math.sin(time * 4.2) * 0.07;
-          ctx.save();
-          ctx.strokeStyle = auraCol;
-          ctx.globalAlpha = 0.55 + 0.30 * Math.sin(time * 5);
-          ctx.lineWidth = auraGold ? 3.4 : 2.6;
-          ctx.setLineDash([9, 7]);
-          ctx.lineDashOffset = -time * 42;
-          ctx.beginPath();
-          ctx.arc(drawX, drawY,
-                  Math.max(dw, dh) * birdScale * 0.62 * pulse,
-                  0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([3, 11]);
-          ctx.lineDashOffset = time * 30;
-          ctx.globalAlpha = 0.40 + 0.22 * Math.cos(time * 3.6);
-          ctx.beginPath();
-          ctx.arc(drawX, drawY,
-                  Math.max(dw, dh) * birdScale * (auraGold ? 0.78 : 0.72) *
-                  (2 - pulse), 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
+          /* TANPA lingkaran garis-garis aura mengelilingi karakter
+             (dihapus Kathleen: ganggu di semua karakter, menu +
+             in-game) — aura tetap kebaca dari glow + partikel
+             mengorbit di bawah */
           /* partikel aura mengorbit: glyph sesuai tema aura */
           for (var ao = 0; ao < (auraGold ? 9 : 5); ao++) {
             var ang = time * 1.9 + ao * (Math.PI * 2 / (auraGold ? 9 : 5));
@@ -29819,6 +29783,7 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'LINGKARAN GARIS-GARIS KUNING DIHAPUS: tidak ada lagi cincin dashed mengelilingi karakter di menu maupun in-game, buat semua karakter (aura, versi EMAS, set bonus) — glow + sparkle mengorbit tetap',
           '★ RINTANGAN BERSILUET SEMUA WORLD: ga ada lagi kotak panjang — tiap rintangan sekarang OBJEK berbentuk khas dunianya, dan hitbox-nya ngikutin bentuknya',
           'HUTAN SUKI: pohon raksasa berkanopi lebar + batang ramping berakar, pinus runcing bertingkat, sulur menggantung, jamur biru menyala, mata burung hantu kebuka pas kamu dekat, kunang-kunang mengorbit kanopi',
           'DISCO MILOS: speaker bertumpuk beda-beda lebar menghentak + cincin suara menyapu tiap beat, menara truss ramping dengan beam lampu PAR menyapu, rantai gantung speaker',
