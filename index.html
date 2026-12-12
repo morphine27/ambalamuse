@@ -1788,7 +1788,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-suki-kuda-naik-turun';
+      var BUILD_VERSION = '2026.12.12-font-overflow-fix';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -5136,7 +5136,7 @@
           var nameSize = 13;
           ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = '#ffffff';
-          while (nameSize > 10 &&
+          while (nameSize > 8 &&
                  ctx.measureText(char.name).width >
                    slot.w - 48 - tw2) {
             nameSize -= 0.5;
@@ -5166,13 +5166,14 @@
                       page.titleY, page.titleSize);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var subY = page.titleY + (page.landscape ? 25 : 34);
-        ctx.font = '700 ' + clamp(W * 0.05, 17, 24) +
-                   'px Fredoka, system-ui, sans-serif';
+        var subLabel = turn === 1 ? 'P1 PILIH KARAKTER'
+          : versusPick && versusPick.kind === 'bot'
+            ? 'PILIH KARAKTER BOT' : 'P2 PILIH KARAKTER';
+        fitTextSize(subLabel, '700',
+                    'Fredoka, system-ui, sans-serif',
+                    clamp(W * 0.05, 17, 24), W - 24, 12);
         ctx.fillStyle = versusLaneColor(turn - 1);
-        ctx.fillText(turn === 1 ? 'P1 PILIH KARAKTER'
-                     : versusPick && versusPick.kind === 'bot'
-                       ? 'PILIH KARAKTER BOT' : 'P2 PILIH KARAKTER',
-                     cx, subY);
+        ctx.fillText(subLabel, cx, subY);
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i];
           var isChar = card.kind === 'character';
@@ -5222,13 +5223,9 @@
             if (c.id === 'iwak-tempe') {
               drawIwakHelmet(0, imgY + imgH / 2, imgW * HELMET_R, 0);
             }
-            var nameSize = clamp(card.w * 0.115, 11, 18);
-            ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
-            while (nameSize > 9 &&
-                   ctx.measureText(c.name).width > card.w - 12) {
-              nameSize -= 0.5;
-              ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
-            }
+            fitTextSize(c.name, '600',
+                        'Fredoka, system-ui, sans-serif',
+                        clamp(card.w * 0.115, 11, 18), card.w - 10, 6.5);
             ctx.fillStyle = 'rgba(255,255,255,0.92)';
             ctx.fillText(c.name, 0, card.h / 2 - 17);
             if (isP1Pick) {
@@ -5269,13 +5266,9 @@
               ctx.fillText('◆' + Math.min(shardCount(c), SHARD_NEED),
                            -card.w / 2 + 15, -card.h / 2 + 15.5);
             }
-            var lockNameSize = clamp(card.w * 0.105, 9.5, 14);
-            ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
-            while (lockNameSize > 8.5 &&
-                   ctx.measureText(c.name).width > card.w - 10) {
-              lockNameSize -= 0.5;
-              ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
-            }
+            fitTextSize(c.name, '600',
+                        'Fredoka, system-ui, sans-serif',
+                        clamp(card.w * 0.105, 9.5, 14), card.w - 8, 6.5);
             ctx.fillStyle = 'rgba(219,230,255,0.85)';
             ctx.fillText(c.name, 0, card.h / 2 - 40);
             var threshold = c.gachaOnly ? 80 : (c.unlock || 150);
@@ -5283,13 +5276,17 @@
               ? Math.min(80, (typeof gachaState !== 'undefined' &&
                               gachaState.legendPity) || 0)
               : Math.min(lifetime, threshold);
-            ctx.font = '700 ' + clamp(card.w * 0.11, 11, 14) +
-                       'px "IBM Plex Mono", monospace';
+            var pityLabel = c.gachaOnly
+              ? (card.w >= 100
+                  ? '★ PITY LEGEND ' + filled + '/80'
+                  : '★ PITY ' + filled + '/80')
+              : filled + '/' + threshold;
+            fitTextSize(pityLabel, '700',
+                        '"IBM Plex Mono", monospace',
+                        clamp(card.w * 0.11, 11, 14), card.w - 10, 7);
             ctx.fillStyle = c.gachaOnly ? '#f0abfc'
                                         : 'rgba(243,227,194,0.92)';
-            ctx.fillText(c.gachaOnly
-              ? '★ PITY LEGEND ' + filled + '/80'
-              : filled + '/' + threshold, 0, card.h / 2 - 24);
+            ctx.fillText(pityLabel, 0, card.h / 2 - 24);
             var barW = card.w - 28, barH = 6;
             ctx.fillStyle = 'rgba(148,197,255,0.18)';
             rr(-barW / 2, card.h / 2 - 13, barW, barH, barH / 2);
@@ -10794,8 +10791,13 @@
           ctx.fillStyle = c.accent;
           ctx.fillText(playing ? '♪' : '○', row.x + 18, row.centerY);
           ctx.fillStyle = '#ffffff';
+          fitTextSize(c.name, '700',
+                      'Fredoka, system-ui, sans-serif',
+                      15, row.w - 176, 10);
           ctx.fillText(c.name, row.x + 44, row.centerY - 8);
-          ctx.font = '500 11px "IBM Plex Mono", monospace';
+          fitTextSize(c.barLabel, '500',
+                      '"IBM Plex Mono", monospace',
+                      11, row.w - 176, 7.5);
           ctx.fillStyle = 'rgba(190,205,255,0.82)';
           ctx.fillText(c.barLabel, row.x + 44, row.centerY + 10);
           ctx.textAlign = 'right';
@@ -20438,6 +20440,20 @@
         return lines.slice(0, 3);
       }
 
+      /* shrink-to-fit: ukuran font terbesar (<= size) yang
+         membuat text muat di maxW — dipakai semua label kartu
+         (nama panjang, pity, chip) portrait + landscape biar
+         tidak ada font yang keluar frame lagi */
+      function fitTextSize(text, weight, family, size, maxW, minSize) {
+        var s = size;
+        ctx.font = weight + ' ' + s + 'px ' + family;
+        while (s > minSize && ctx.measureText(text).width > maxW) {
+          s -= 0.5;
+          ctx.font = weight + ' ' + s + 'px ' + family;
+        }
+        return s;
+      }
+
       function drawAppWindow(ob, isTop) {
         var x = ob.x, w = ob.w;
         var y = isTop ? -26 : ob.gapBottom;
@@ -26691,8 +26707,9 @@
         /* shrink to fit narrow buttons (BAGIKAN / COBA LAGI row) */
         var labelW = ctx.measureText(label).width;
         if (labelW > b.w - 18) {
-          labelSize = Math.max(11, labelSize * (b.w - 18) / labelW);
+          labelSize = Math.max(9, labelSize * (b.w - 18) / labelW);
           ctx.font = '700 ' + labelSize + 'px Fredoka, system-ui, sans-serif';
+          labelW = ctx.measureText(label).width;
         }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = primary ? selectedChar.btnText
@@ -26899,21 +26916,23 @@
         ctx.fillStyle = CREAM;
         ctx.fillText('AMBALAMUSE', geom.titleX, geom.titleY);
 
-        ctx.font = '600 ' + geom.quoteFont +
-                   'px "IBM Plex Mono", monospace';
+        fitTextSize(charQuote(selectedChar), '600',
+                    '"IBM Plex Mono", monospace',
+                    geom.quoteFont, W - 24, 9);
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
         ctx.fillText(charQuote(selectedChar), geom.titleX, geom.quoteY);
 
         /* nama karakter: posisi tetap di slot nama (heroBottom
            + gap), tidak lagi nempel kaki karakter yang bob */
-        ctx.font = '600 13px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(219,230,255,0.85)';
-        var nameY = geom.nameY;
-        ctx.fillText((skinEquipped(selectedChar)
+        var heroName = (skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
           : selectedChar.name) +
-          (charGoldOn(selectedChar) ? ' ★ EMAS' : ''),
-          geom.previewX, nameY);
+          (charGoldOn(selectedChar) ? ' ★ EMAS' : '');
+        fitTextSize(heroName, '600', '"IBM Plex Mono", monospace',
+                    13, W - 24, 9);
+        ctx.fillStyle = 'rgba(219,230,255,0.85)';
+        var nameY = geom.nameY;
+        ctx.fillText(heroName, geom.previewX, nameY);
 
         drawMenuStats(geom);
 
@@ -27056,7 +27075,8 @@
         /* spendable wallet + lifetime total (unlocks key off lifetime) */
         var walletY = page.titleY + (page.landscape ? 24 : 32);
         var walletText = wallet + ' tempe · total ' + lifetime;
-        ctx.font = '600 13px "IBM Plex Mono", monospace';
+        fitTextSize(walletText, '600', '"IBM Plex Mono", monospace',
+                    13, W - 72, 9);
         var walletTextW = ctx.measureText(walletText).width;
         drawCollectibleIcon(ctx, cx - walletTextW / 2 - 16, walletY, 11, 0.7);
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -27192,27 +27212,30 @@
             }
             ctx.restore();
             ctx.globalAlpha = 1;
-            var nameSize = clamp(card.w * 0.115, 11, 18);
-            ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
-            while (nameSize > 9 && ctx.measureText(c.name).width > card.w - 12) {
-              nameSize -= 0.5;
-              ctx.font = '600 ' + nameSize + 'px Fredoka, system-ui, sans-serif';
-            }
+            var dispName = c.name + (charGoldOn(c) ? ' ★' : '');
+            fitTextSize(dispName, '600',
+                        'Fredoka, system-ui, sans-serif',
+                        clamp(card.w * 0.115, 11, 18), card.w - 10, 6.5);
             ctx.fillStyle = sel ? '#ffffff' : 'rgba(219,230,255,0.75)';
-            ctx.fillText(c.name + (charGoldOn(c) ? ' ★' : ''),
-                         0, card.h / 2 - 30);
+            ctx.fillText(dispName, 0, card.h / 2 - 30);
             if (c.rarity === 'legend') {
-              ctx.font = '700 9px "IBM Plex Mono", monospace';
+              fitTextSize('★ LEGEND', '700',
+                          '"IBM Plex Mono", monospace',
+                          9, card.w - 40, 6.5);
               ctx.fillStyle = '#f0abfc';
               ctx.fillText('★ LEGEND', 0, -card.h / 2 + 13);
             }
-            /* progres shard per karakter: 5 berlian, penuh = EMAS */
-            drawShardPips(isCharGold(c) ? -12 : 0, card.h / 2 - 12, c);
-            if (isCharGold(c)) {
-              ctx.font = '700 10px "IBM Plex Mono", monospace';
+            /* progres shard per karakter: 5 berlian, penuh = EMAS;
+               label EMAS cuma kalau muat di samping pips (kartu
+               landscape sempit: bintang di nama sudah menandai) */
+            var showEmas = isCharGold(c) && card.w >= 104;
+            drawShardPips(showEmas ? -14 : 0, card.h / 2 - 12, c);
+            if (showEmas) {
+              fitTextSize('EMAS', '700', '"IBM Plex Mono", monospace',
+                          10, card.w / 2 - 26, 7);
               ctx.fillStyle = '#ffd166';
               ctx.textAlign = 'left';
-              ctx.fillText('EMAS', 28, card.h / 2 - 11);
+              ctx.fillText('EMAS', 24, card.h / 2 - 11);
               ctx.textAlign = 'center';
             }
             if (sel) {
@@ -27241,18 +27264,25 @@
               drawSilhouette(card.silIndex, 0, boxCy,
                              Math.min(boxW, boxH) * 0.92);
             }
-            var lockNameSize = clamp(card.w * 0.105, 9.5, 14);
-            ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
-            while (lockNameSize > 8.5 && ctx.measureText(c.name).width > card.w - 10) {
-              lockNameSize -= 0.5;
-              ctx.font = '600 ' + lockNameSize + 'px Fredoka, system-ui, sans-serif';
-            }
+            fitTextSize(c.name, '600',
+                        'Fredoka, system-ui, sans-serif',
+                        clamp(card.w * 0.105, 9.5, 14), card.w - 8, 6.5);
             ctx.fillStyle = 'rgba(219,230,255,0.85)';
             ctx.fillText(c.name, 0, card.h / 2 - 40);
+            /* chip LIHAT adaptif lebar kartu (landscape sempit) */
+            var chipW = Math.min(51, card.w - 12);
+            var chipX = card.w / 2 - chipW - 6;
             if (c.rarity === 'legend') {
-              ctx.font = '700 9px "IBM Plex Mono", monospace';
+              /* LEGEND di kiri, chip LIHAT di kanan: tidak
+                 tabrakan / kepotong lagi kayak screenshot Suki */
+              fitTextSize('★ LEGEND', '700',
+                          '"IBM Plex Mono", monospace',
+                          9, chipX + card.w / 2 - 12, 6);
               ctx.fillStyle = '#f0abfc';
-              ctx.fillText('★ LEGEND', 0, -card.h / 2 + 13);
+              ctx.textAlign = 'left';
+              ctx.fillText('★ LEGEND', -card.w / 2 + 7,
+                           -card.h / 2 + 15.5);
+              ctx.textAlign = 'center';
             }
             /* unlock progress: lifetime total toward the threshold;
                Suki LEGEND = progres pity gacha, bukan tempe */
@@ -27261,12 +27291,17 @@
               ? Math.min(80, (typeof gachaState !== 'undefined' &&
                               gachaState.legendPity) || 0)
               : Math.min(lifetime, threshold);
-            ctx.font = '700 ' + clamp(card.w * 0.11, 11, 14) + 'px "IBM Plex Mono", monospace';
+            var pityLabel = c.gachaOnly
+              ? (card.w >= 100
+                  ? '★ PITY LEGEND ' + filled + '/80'
+                  : '★ PITY ' + filled + '/80')
+              : filled + '/' + threshold;
+            fitTextSize(pityLabel, '700',
+                        '"IBM Plex Mono", monospace',
+                        clamp(card.w * 0.11, 11, 14), card.w - 10, 7);
             ctx.fillStyle = c.gachaOnly ? '#f0abfc'
                                         : 'rgba(243,227,194,0.92)';
-            ctx.fillText(c.gachaOnly
-              ? '★ PITY LEGEND ' + filled + '/80'
-              : filled + '/' + threshold, 0, card.h / 2 - 24);
+            ctx.fillText(pityLabel, 0, card.h / 2 - 24);
             var barW = card.w - 28, barH = 6;
             ctx.fillStyle = 'rgba(148,197,255,0.18)';
             rr(-barW / 2, card.h / 2 - 13, barW, barH, barH / 2); ctx.fill();
@@ -27278,13 +27313,16 @@
             /* affordance: siluet bisa di-tap buat preview art
                full-nya (tetap terkunci buat main) */
             ctx.fillStyle = 'rgba(6,14,30,0.88)';
-            rr(card.w / 2 - 58, -card.h / 2 + 7, 51, 17, 8.5); ctx.fill();
+            rr(chipX, -card.h / 2 + 7, chipW, 17, 8.5); ctx.fill();
             ctx.strokeStyle = hexA(c.accent, 0.75);
             ctx.lineWidth = 1.2;
-            rr(card.w / 2 - 58, -card.h / 2 + 7, 51, 17, 8.5); ctx.stroke();
-            ctx.font = '700 8.5px "IBM Plex Mono", monospace';
+            rr(chipX, -card.h / 2 + 7, chipW, 17, 8.5); ctx.stroke();
+            fitTextSize('◉ LIHAT', '700',
+                        '"IBM Plex Mono", monospace',
+                        8.5, chipW - 8, 6);
             ctx.fillStyle = c.accent;
-            ctx.fillText('◉ LIHAT', card.w / 2 - 32.5, -card.h / 2 + 16);
+            ctx.fillText('◉ LIHAT', chipX + chipW / 2,
+                         -card.h / 2 + 16);
           }
           ctx.restore();
         }
@@ -27322,7 +27360,12 @@
           info = { x: px + 30 + artW, y: contentTop,
                    w: pw - 48 - artW, h: contentBot - contentTop };
         } else {
-          var artH = (contentBot - contentTop) * 0.60;
+          /* art menyusut di layar pendek supaya blok detail
+             (nama s.d. baris odds/pity 2 baris) selalu muat
+             di atas tombol tutup, tidak tabrakan/keluar frame */
+          var artH = Math.max(120, Math.min(
+            (contentBot - contentTop) * 0.60,
+            contentBot - contentTop - 198));
           art = { x: px + 16, y: contentTop, w: pw - 32, h: artH };
           info = { x: px + 20, y: contentTop + artH + 8,
                    w: pw - 40, h: contentBot - contentTop - artH - 8 };
@@ -27462,9 +27505,21 @@
                         artCy - imgH / 2, imgW, imgH);
         }
         ctx.restore();
+        /* semua teks detail di-clip ke panel + di-wrap ke
+           lebar info: tidak ada lagi baris (odds/pity, dunia,
+           status) yang meluber keluar frame, buat karakter
+           mana pun, portrait maupun landscape */
+        ctx.save();
+        rr(p.x, p.y, p.w, p.h, 22); ctx.clip();
         /* chip status di atas art (sayap tidak menutupnya) */
         var chipText = '◉ PREVIEW ANIMASI · MASIH TERKUNCI';
-        ctx.font = '700 11px "IBM Plex Mono", monospace';
+        var chipSize = 11;
+        ctx.font = '700 ' + chipSize + 'px "IBM Plex Mono", monospace';
+        while (chipSize > 8 &&
+               ctx.measureText(chipText).width + 26 > p.w - 24) {
+          chipSize -= 0.5;
+          ctx.font = '700 ' + chipSize + 'px "IBM Plex Mono", monospace';
+        }
         var chipW = ctx.measureText(chipText).width + 26;
         ctx.fillStyle = c.accent;
         rr(W / 2 - chipW / 2, p.y + 12, chipW, 24, 12); ctx.fill();
@@ -27499,9 +27554,12 @@
         iy += 3;
         ctx.font = '700 10.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = c.accent;
-        ctx.fillText(('DUNIA: ' + c.barLabel.split(' — ')[0]).toUpperCase(),
-                     tx, iy);
-        iy += 20;
+        wrapText(('DUNIA: ' + c.barLabel.split(' — ')[0]).toUpperCase(),
+                 info.w).forEach(function (line) {
+          ctx.fillText(line, tx, iy);
+          iy += 15;
+        });
+        iy += 5;
         ctx.font = '600 12.5px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = '#ffe9b8';
         wrapText(def.icon + ' ' + def.name + ' — ' + def.desc, info.w)
@@ -27512,11 +27570,14 @@
         iy += 6;
         ctx.font = '700 12px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(243,227,194,0.95)';
-        ctx.fillText(c.gachaOnly
+        wrapText(c.gachaOnly
           ? '★ LEGEND · TERKUNCI · GACHA SAJA'
           : 'TERKUNCI · ' + filled + '/' + threshold + ' tempe',
-                     tx, iy);
-        iy += 14;
+          info.w).forEach(function (line) {
+          ctx.fillText(line, tx, iy);
+          iy += 15;
+        });
+        iy += 4;
         var barW = Math.min(info.w, 300);
         var barX = page.landscape ? info.x : W / 2 - barW / 2;
         ctx.fillStyle = 'rgba(148,197,255,0.18)';
@@ -27529,13 +27590,20 @@
         iy += 22;
         ctx.font = '500 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.85)';
-        ctx.fillText(c.gachaOnly
+        /* baris detail terakhir ini yang dulu keluar frame:
+           sekarang wrap ke lebar info (maks 2 baris rapi) */
+        wrapText(c.gachaOnly
           ? 'LEGEND 0,8% (Suki / naga) · pity ' +
             ((typeof gachaState !== 'undefined' &&
               gachaState.legendPity) || 0) +
             '/80 · kuda LEGEND unlock bareng'
           : 'kurang ' + Math.max(0, threshold - lifetime) +
-            ' tempe lagi buat main pakai dia', tx, iy);
+            ' tempe lagi buat main pakai dia', info.w)
+          .forEach(function (line) {
+            ctx.fillText(line, tx, iy);
+            iy += 15;
+          });
+        ctx.restore();
         ctx.textAlign = 'center';
         drawMenuButton(page.close, '← TUTUP PREVIEW', false);
       }
@@ -27603,7 +27671,7 @@
         var titleSize = 14.5;
         ctx.font = '700 ' + titleSize +
                    'px Fredoka, system-ui, sans-serif';
-        while (titleSize > 10 &&
+        while (titleSize > 8.5 &&
                ctx.measureText(title).width > textMaxW) {
           titleSize -= 0.5;
           ctx.font = '700 ' + titleSize +
@@ -27747,11 +27815,13 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillText(listTitle,
                      W / 2, p.y + (page.landscape ? 20 : 24));
-        ctx.font = '600 11px "IBM Plex Mono", monospace';
+        var listSub = 'basic selalu ada · skin shard ◆' +
+          Math.min(shardCount(c), SHARD_NEED) + '/' +
+          SHARD_NEED + (isCharGold(c) ? ' · EMAS ★' : '');
+        fitTextSize(listSub, '600', '"IBM Plex Mono", monospace',
+                    11, p.w - 24, 8);
         ctx.fillStyle = 'rgba(219,230,255,0.88)';
-        ctx.fillText('basic selalu ada · skin shard ◆' +
-                     Math.min(shardCount(c), SHARD_NEED) + '/' +
-                     SHARD_NEED + (isCharGold(c) ? ' · EMAS ★' : ''),
+        ctx.fillText(listSub,
                      W / 2, p.y + (page.landscape ? 40 : 46));
         page.rows.forEach(function (row) {
           var e = row.entry;
@@ -28292,6 +28362,8 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          'DETAIL PREVIEW KARAKTER RAPI: teks dunia, status, odds/pity sekarang wrap di dalam frame buat semua karakter — tidak keluar panel lagi, art menyesuaikan di layar pendek',
+          'SEMUA FONT KARTU DI-CEK: kartu Suki PITY LEGEND muat di dalam kartu, label LEGEND tidak tabrakan chip LIHAT, nama panjang (Lord Reza Auditore dll) shrink-to-fit, berlaku portrait + landscape termasuk halaman 2P/BOT, menu, jukebox, LIST SKIN',
           '★ SUKI NAIK KUDA BENERAN: skill TABRAK ANTI JMK aktif = kuda hitam bersayap zirah LEGEND datang, Suki lompat NAIK duduk astride di pelana pegang papan Anti JMK! (sheet Gemini 4 frame, sayap mengepak, api biru di kuku)',
           'Charge habis = Suki TURUN smooth: berdiri di pelana, lompat lepas, terbang sendiri jubah berkibar, kuda menjauh di belakang (sheet turun 4 frame) — sesudahnya terbang sendiri pakai sheet solo',
           'Entrance run Suki: datang naik kuda meluncur dari langit hutan, turun pas GO. Kecepatan charge akselerasi/deselerasi smooth, rintangan hancur pas sudah naik kuda',
