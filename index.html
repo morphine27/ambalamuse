@@ -288,7 +288,7 @@
       }
 
       /* ---------------- state ---------------- */
-      var state = 'title'; // title | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | versusselect | versus | duelsetup | gacha | koleksi | kalender | kartu | playing | paused | dead
+      var state = 'title'; // title | suara | characters | leaderboard | daily | tutorial | changelog | achievements | ghostshare | story | storylore | versusselect | versus | duelsetup | gacha | koleksi | kalender | kartu | playing | paused | dead
       /* 3-2-1-GO countdown before EVERY run (Kathleen: "kasih
          countdown sebelum main biar ga kaget, berlaku juga buat game
          normal atau mode lain"): normal, cerita, ghost, daily (all
@@ -320,6 +320,48 @@
       var shakeT = 0, flashT = 0, popT = 0, deadT = 0, panelT = 0;
       var trailTimer = 0, snippetIdx = 0, lastGapCenter = -1;
       var muted = false;
+      /* PENGATURAN VOLUME manual (Kathleen): VOLUME master, BGM,
+         SFX masing-masing 0-100%, geser slider di halaman SUARA
+         (tab PROFIL) atau langsung di panel JEDA. Kesimpen di
+         save family yang sama; default 100% semua = bunyi persis
+         kayak sebelum ada pengaturan ini. SUARA OFF (muted) tetap
+         session-only kayak sebelumnya. */
+      var VOLUME_KEY = 'ambalamuse-volume-v1';
+      var volMaster = 1, volBgm = 1, volSfx = 1;
+      try {
+        var savedVol = JSON.parse(localStorage.getItem(VOLUME_KEY) || 'null');
+        if (savedVol) {
+          if (typeof savedVol.master === 'number') {
+            volMaster = clamp(savedVol.master, 0, 1);
+          }
+          if (typeof savedVol.bgm === 'number') {
+            volBgm = clamp(savedVol.bgm, 0, 1);
+          }
+          if (typeof savedVol.sfx === 'number') {
+            volSfx = clamp(savedVol.sfx, 0, 1);
+          }
+        }
+      } catch (e) { /* private mode: default 100% */ }
+      function saveVolumes() {
+        try {
+          localStorage.setItem(VOLUME_KEY, JSON.stringify(
+            { master: volMaster, bgm: volBgm, sfx: volSfx }));
+        } catch (e) { /* private mode */ }
+      }
+      /* kurva persepsi: slider 50% kerasa kira-kira setengah,
+         bukan nyaris sama kayak 100% */
+      function volGain(v) { return v * v; }
+      function volumeOf(kind) {
+        return kind === 'bgm' ? volBgm
+             : kind === 'sfx' ? volSfx : volMaster;
+      }
+      /* klip mati fallback elemen <audio> tidak lewat WebAudio,
+         jadi volumenya dihitung manual master x SFX di sini;
+         jalur buffer WebAudio lewat sfxBus (gain tetap
+         DEATH_VOLUME, bus yang ngecilin) */
+      function deathVolume() {
+        return DEATH_VOLUME * volGain(volMaster) * volGain(volSfx);
+      }
 
       var birdScale = 1.22;
       var bird = {
@@ -648,7 +690,7 @@
            refuses decodeAudioData; primary path is the WebAudio buffer */
         c.audio = new Audio('data:audio/mpeg;base64,' + c.clipB64);
         c.audio.loop = false; /* death backsound plays once through, never loops */
-        c.audio.volume = DEATH_VOLUME;
+        c.audio.volume = deathVolume();
         c.audio.preload = 'auto';
       });
       /* unlocks are permanent: the wallet only ever grows, and the
@@ -1637,7 +1679,7 @@
           } catch (err) {
             c.audioUnlocking = false;
             c.audio.muted = false;
-            c.audio.volume = DEATH_VOLUME;
+            c.audio.volume = deathVolume();
             lastAudioError = String((err && err.name) || err);
             scheduleUnlockRetry();
             return;
@@ -1649,19 +1691,19 @@
               if (deathSoundChar === c && deathSoundStageUp() && !muted) {
                 /* death beat the unlock: this element is the backsound */
                 c.audio.muted = false;
-                c.audio.volume = DEATH_VOLUME;
+                c.audio.volume = deathVolume();
                 return;
               }
               c.audio.pause();
               try { c.audio.currentTime = 0; } catch (e) { /* not loaded yet */ }
               c.audio.muted = false;
-              c.audio.volume = DEATH_VOLUME;
+              c.audio.volume = deathVolume();
             }, function (err) {
               /* one play per gesture: the other clip unlocks on the
                  scheduled retry or the next tap, whichever lands */
               c.audioUnlocking = false;
               c.audio.muted = false;
-              c.audio.volume = DEATH_VOLUME;
+              c.audio.volume = deathVolume();
               lastAudioError = String((err && err.name) || err);
               scheduleUnlockRetry();
             });
@@ -1671,7 +1713,7 @@
             c.audio.pause();
             try { c.audio.currentTime = 0; } catch (e) { /* not loaded yet */ }
             c.audio.muted = false;
-            c.audio.volume = DEATH_VOLUME;
+            c.audio.volume = deathVolume();
           }
         });
       }
@@ -1695,7 +1737,7 @@
         gain.gain.linearRampToValueAtTime(vol, t + 0.02);
         gain.gain.setValueAtTime(vol, t + Math.max(0.02, dur - 0.05));
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(bp); bp.connect(gain); gain.connect(audioCtx.destination);
+        osc.connect(bp); bp.connect(gain); gain.connect(sfxOut());
         osc.start(t); osc.stop(t + dur + 0.03);
       }
       function playFuadCommand() {
@@ -1732,7 +1774,7 @@
         var gain = audioCtx.createGain();
         gain.gain.setValueAtTime(0.16, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-        osc.connect(lp); lp.connect(gain); gain.connect(audioCtx.destination);
+        osc.connect(lp); lp.connect(gain); gain.connect(sfxOut());
         osc.start(t); osc.stop(t + 1.05);
         tone(1567.98, 1567.98, 0.09, 'square', 0.07, 0.05);
         tone(1174.66, 1174.66, 0.09, 'square', 0.07, 0.20);
@@ -1754,7 +1796,7 @@
           gain.gain.setValueAtTime(0.0001, t);
           gain.gain.linearRampToValueAtTime(0.055, t + 0.35);
           gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
-          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.connect(gain); gain.connect(sfxOut());
           osc.start(t); osc.stop(t + 2.3);
         });
         /* one soft bell toll over it */
@@ -1765,7 +1807,7 @@
           var gain = audioCtx.createGain();
           gain.gain.setValueAtTime(0.11 / (i + 1), t + 0.18);
           gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18 + 1.9 - i * 0.45);
-          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.connect(gain); gain.connect(sfxOut());
           osc.start(t + 0.18); osc.stop(t + 2.2);
         });
         fuadVoiceUntil = t + 2.2; /* procedural-voice activity flag */
@@ -1794,7 +1836,7 @@
           filter.frequency.exponentialRampToValueAtTime(360, t + dur);
           var gain = audioCtx.createGain(); gain.gain.value = 0.16;
           src.connect(filter); filter.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(sfxOut());
           src.start(t);
         } catch (e) { /* wind is decoration */ }
         /* hahaha: four falling laugh syllables over the wind */
@@ -1830,7 +1872,7 @@
           var g = audioCtx.createGain();
           g.gain.setValueAtTime(vol || 0.14, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-          src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+          src.connect(f); f.connect(g); g.connect(sfxOut());
           src.start(t);
           tone(660, 1320, 0.16, 'sine', 0.028, delay || 0);
         } catch (e) { /* decoration */ }
@@ -1905,7 +1947,7 @@
             var gain = audioCtx.createGain();
             gain.gain.value = DEATH_VOLUME;
             src.connect(gain);
-            gain.connect(audioCtx.destination);
+            gain.connect(sfxOut());
             src.onended = function () {
               if (deathSoundSource === src) deathSoundSource = null;
             };
@@ -1922,7 +1964,7 @@
         /* fallback: embedded data-URI element, gesture-unlocked earlier */
         var a = c.audio;
         a.muted = false;
-        a.volume = DEATH_VOLUME;
+        a.volume = deathVolume();
         try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
         var pr;
         try {
@@ -1970,7 +2012,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.12-sepuh-sakti-tebing-sungai';
+      var BUILD_VERSION = '2026.12.12-pengaturan-volume';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -14027,11 +14069,19 @@
             sub: abilityDblTapOn
               ? 'tap 2x cepat = ability · tap matiin'
               : 'anti kepencet · skill cuma tombol kanan bawah' };
-          case 'suara': return { label: muted ? 'SUARA OFF' : 'SUARA ON',
-            icon: muted ? '○' : '●', color: muted ? '#ff7a6b' : '#3ddc84',
+          case 'suara': return { label: 'PENGATURAN SUARA',
+            icon: '♪', color: muted ? '#ff7a6b' : '#3ddc84',
             alert: muted,
-            sub: muted ? 'semua mati · tap buat nyalain'
-                       : 'musik + efek nyala · tap matiin' };
+            sub: muted
+              ? (W > playH * 1.15 ? 'SUARA OFF · tap atur'
+                                  : 'SUARA OFF · tap buat atur + nyalain')
+              : (W > playH * 1.15
+                  ? 'V' + Math.round(volMaster * 100) +
+                    ' · BGM' + Math.round(volBgm * 100) +
+                    ' · SFX' + Math.round(volSfx * 100)
+                  : 'volume ' + Math.round(volMaster * 100) +
+                    '% · BGM ' + Math.round(volBgm * 100) +
+                    '% · SFX ' + Math.round(volSfx * 100) + '%') };
           case 'baru': return { label: 'APA YG BARU', icon: '✦',
             color: '#c792ea',
             badge: pendingChangelog ? '!' : null,
@@ -14317,19 +14367,245 @@
         };
       }
 
-      /* pause overlay: LANJUT / ULANG / MENU in a centered panel */
+      /* ---------- slider volume (halaman SUARA + panel JEDA) ---- */
+      var VOL_DEFS = [
+        { kind: 'master', label: 'VOLUME', desc: 'semua suara',
+          color: '#ffd166' },
+        { kind: 'bgm', label: 'BGM', desc: 'musik dunia',
+          color: '#f9a8d4' },
+        { kind: 'sfx', label: 'SFX', desc: 'efek + suara karakter',
+          color: '#2dd4bf' }
+      ];
+      /* satu set 3 slider di rect (x,y,w), tiap baris rowH:
+         label + persen di atas, track + tombol -/+ di bawah
+         (compact = tanpa -/+, buat panel jeda sempit) */
+      function makeVolumeSliders(x, y, w, rowH, compact) {
+        return VOL_DEFS.map(function (def, i) {
+          var rowY = y + i * rowH;
+          var stepW = compact ? 0 : 38;
+          var trackX = x + (compact ? 2 : stepW + 8);
+          var trackW = w - (compact ? 4 : (stepW + 8) * 2);
+          var trackY = rowY + rowH - (compact ? 13 : 16);
+          var s = { kind: def.kind, label: def.label, desc: def.desc,
+                    color: def.color, compact: !!compact,
+                    tight: rowH < 58,
+                    x: x, y: rowY, w: w, h: rowH,
+                    trackX: trackX, trackW: trackW, trackY: trackY,
+                    centerX: x + w / 2, centerY: rowY + rowH / 2 };
+          if (!compact) {
+            var stepH = s.tight ? 30 : 38;
+            s.minus = { id: 'vol-' + def.kind + '-minus',
+                        x: x, y: trackY - stepH / 2, w: stepW, h: stepH,
+                        centerX: x + stepW / 2, centerY: trackY };
+            s.plus = { id: 'vol-' + def.kind + '-plus',
+                       x: x + w - stepW, y: trackY - stepH / 2,
+                       w: stepW, h: stepH,
+                       centerX: x + w - stepW / 2, centerY: trackY };
+          }
+          return s;
+        });
+      }
+      function drawVolumeSlider(s, focused) {
+        var v = volumeOf(s.kind);
+        var pct = Math.round(v * 100);
+        var dim = muted || pct === 0;
+        ctx.save();
+        if (focused) {
+          ctx.strokeStyle = hexA(s.color, 0.75);
+          ctx.lineWidth = 1.6;
+          rr(s.x - 6, s.y + 1, s.w + 12, s.h - 2, 12); ctx.stroke();
+        }
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        var labelY = s.y + ((s.compact || s.tight) ? 10 : 13);
+        ctx.font = '700 ' + ((s.compact || s.tight) ? 13 : 15) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = dim ? 'rgba(190,205,255,0.55)' : '#ffffff';
+        ctx.fillText(s.label, s.x + 2, labelY);
+        if (!s.compact && !s.tight) {
+          var labelW = ctx.measureText(s.label).width;
+          ctx.font = '500 11px "IBM Plex Mono", monospace';
+          ctx.fillStyle = 'rgba(190,205,255,0.70)';
+          ctx.fillText('· ' + s.desc, s.x + 10 + labelW,
+                       s.y + 14);
+        }
+        ctx.textAlign = 'right';
+        ctx.font = '700 ' + ((s.compact || s.tight) ? 13 : 15) +
+                   'px "IBM Plex Mono", monospace';
+        ctx.fillStyle = dim ? 'rgba(255,179,163,0.9)' : s.color;
+        ctx.fillText(muted ? 'OFF' : pct + '%', s.x + s.w - 2, labelY);
+        /* track + isian + knob gede jempol-friendly */
+        var th = s.compact ? 8 : 10;
+        ctx.fillStyle = 'rgba(148,197,255,0.16)';
+        rr(s.trackX, s.trackY - th / 2, s.trackW, th, th / 2);
+        ctx.fill();
+        if (v > 0) {
+          ctx.fillStyle = hexA(s.color, dim ? 0.35 : 0.90);
+          rr(s.trackX, s.trackY - th / 2,
+             Math.max(th, s.trackW * v), th, th / 2);
+          ctx.fill();
+        }
+        var knobX = s.trackX + s.trackW * v;
+        var knobR = s.compact ? 11 : 14;
+        ctx.beginPath();
+        ctx.arc(knobX, s.trackY, knobR, 0, Math.PI * 2);
+        ctx.fillStyle = dim ? '#5b6b8c' : s.color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(knobX, s.trackY, knobR * 0.38, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(6,12,26,0.85)';
+        ctx.fill();
+        /* tombol - / + buat atur presisi per 5% */
+        [s.minus, s.plus].forEach(function (b, bi) {
+          if (!b) return;
+          ctx.fillStyle = 'rgba(18,38,70,0.85)';
+          rr(b.x, b.y, b.w, b.h, 11); ctx.fill();
+          ctx.strokeStyle = hexA(s.color, 0.55);
+          ctx.lineWidth = 1.3;
+          rr(b.x, b.y, b.w, b.h, 11); ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.font = '700 19px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(bi === 0 ? '−' : '+', b.centerX, b.centerY + 1);
+        });
+        ctx.restore();
+      }
+      /* tap/geser di slider: kena -/+ = langkah 5%, kena track
+         = lompat ke posisi itu + mulai drag. Return true kalau
+         kena (press tidak lanjut ke tombol lain). */
+      var volDrag = null; /* {kind, id} pointer yang lagi geser */
+      function volumeSliderTap(sliders, x, py, pointerId) {
+        for (var i = 0; i < sliders.length; i++) {
+          var s = sliders[i];
+          if (s.minus && inRect(x, py, s.minus, 3)) {
+            setVolume(s.kind, volumeOf(s.kind) - 0.05, true);
+            return true;
+          }
+          if (s.plus && inRect(x, py, s.plus, 3)) {
+            setVolume(s.kind, volumeOf(s.kind) + 0.05, true);
+            return true;
+          }
+          if (x >= s.trackX - 16 && x <= s.trackX + s.trackW + 16 &&
+              py >= s.trackY - 22 && py <= s.trackY + 22) {
+            volDrag = { kind: s.kind, id: pointerId };
+            setVolume(s.kind, (x - s.trackX) / s.trackW, true);
+            return true;
+          }
+        }
+        return false;
+      }
+      function volumeSlidersForState() {
+        if (state === 'suara') return suaraLayout().sliders;
+        if (state === 'paused') return pauseLayout().sliders;
+        return [];
+      }
+
+      /* halaman PENGATURAN SUARA: 3 slider gede + SUARA ON/OFF
+         + RESET 100% + KEMBALI, panel tengah dua orientasi */
+      function suaraLayout() {
+        var landscape = W > playH * 1.15;
+        var titleY = landscape ? 26 : playH * 0.058;
+        var pw = Math.min(landscape ? 620 : 440, W - 24);
+        var rowH = landscape ? 50 : 78;
+        var btnH = landscape ? 40 : 50;
+        var ph = 16 + rowH * 3 + 14 + btnH + 16;
+        var topLimit = titleY + (landscape ? 40 : 64);
+        var px = (W - pw) / 2;
+        var py = topLimit +
+          Math.max(0, (playH - 10 - topLimit - ph) / 2);
+        py = Math.min(py, Math.max(topLimit, playH - 8 - ph));
+        var innerX = px + 22, innerW = pw - 44;
+        var btnY = py + 16 + rowH * 3 + 14;
+        var gapB = 10;
+        var muteW = Math.round(innerW * 0.38);
+        var resetW = Math.round(innerW * 0.27);
+        var backW = innerW - muteW - resetW - gapB * 2;
+        function mkBtn(id, x, w) {
+          return { id: id, x: x, y: btnY, w: w, h: btnH,
+                   centerX: x + w / 2, centerY: btnY + btnH / 2 };
+        }
+        return {
+          landscape: landscape, titleY: titleY,
+          titleSize: landscape ? clamp(playH * 0.12, 24, 32)
+                               : clamp(W * 0.085, 26, 38),
+          panel: { x: px, y: py, w: pw, h: ph },
+          sliders: makeVolumeSliders(innerX, py + 16, innerW,
+                                     rowH, false),
+          mute: mkBtn('mute', innerX, muteW),
+          reset: mkBtn('reset', innerX + muteW + gapB, resetW),
+          back: mkBtn('back', innerX + muteW + resetW + gapB * 2,
+                      backW)
+        };
+      }
+      var volFocus = -1; /* slider terpilih via keyboard */
+      function drawSuara() {
+        var page = suaraLayout();
+        drawPageShell('PENGATURAN SUARA',
+          'geser slidernya · kesimpen otomatis',
+          page.titleY, page.titleSize);
+        var p = page.panel;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(13,26,50,0.96)';
+        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(148,197,255,0.40)';
+        ctx.lineWidth = 1.5;
+        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        page.sliders.forEach(function (s, i) {
+          drawVolumeSlider(s, i === volFocus);
+        });
+        drawMenuButton(page.mute,
+                       muted ? 'SUARA OFF' : 'SUARA ON',
+                       false, muted);
+        drawMenuButton(page.reset, 'RESET 100%', false);
+        drawMenuButton(page.back, '← KEMBALI', false);
+      }
+
+      /* pause overlay: LANJUT / FOTO / ULANG / MENU + slider
+         volume manual. Portrait: slider di bawah tombol.
+         Landscape: tombol kolom kiri, slider kolom kanan —
+         panel tidak pernah lebih tinggi dari playfield. */
       function pauseLayout() {
         var landscape = W > playH * 1.15;
-        var bw = Math.min(248, W - 96), bh = landscape ? 42 : 52, gap = landscape ? 9 : 12;
-        var pw = bw + 48;
-        var ph = 58 + bh * 4 + gap * 3 + 26;
+        var gap = landscape ? 8 : 12;
+        var bh = landscape
+          ? clamp(Math.floor((playH - 112) / 4), 32, 42)
+          : clamp(Math.floor((playH - 292) / 4), 32, 52);
+        var buttonsH = bh * 4 + gap * 3;
+        var pw, ph, buttons, sliders;
+        if (landscape) {
+          pw = Math.min(620, W - 32);
+          ph = 58 + buttonsH + 22;
+          var pxL = (W - pw) / 2, pyL = (playH - ph) / 2;
+          var colW = (pw - 72) / 2;
+          buttons = stackButtons(['lanjut', 'foto', 'ulang', 'menu'],
+                                 pxL + 24 + colW / 2, pyL + 58,
+                                 colW, bh, gap);
+          sliders = makeVolumeSliders(pxL + pw / 2 + 12, pyL + 54,
+                                      colW, buttonsH / 3, false);
+          return { panel: { x: pxL, y: pyL, w: pw, h: ph },
+                   titleY: pyL + 34, buttons: buttons,
+                   sliders: sliders, landscape: true };
+        }
+        var bw = Math.min(248, W - 96);
+        pw = bw + 48;
+        var rowH = clamp(Math.floor((playH - 58 - buttonsH - 60) / 3),
+                         38, 50);
+        ph = 58 + buttonsH + 16 + rowH * 3 + 18;
         var px = (W - pw) / 2, py = (playH - ph) / 2;
-        return {
-          panel: { x: px, y: py, w: pw, h: ph },
-          titleY: py + 34,
-          buttons: stackButtons(['lanjut', 'foto', 'ulang', 'menu'],
-                                W / 2, py + 58, bw, bh, gap)
-        };
+        buttons = stackButtons(['lanjut', 'foto', 'ulang', 'menu'],
+                               W / 2, py + 58, bw, bh, gap);
+        sliders = makeVolumeSliders(px + 24,
+                                    py + 58 + buttonsH + 16,
+                                    bw, rowH, false);
+        return { panel: { x: px, y: py, w: pw, h: ph },
+                 titleY: py + 34, buttons: buttons,
+                 sliders: sliders, landscape: false };
       }
 
       /* global leaderboard page: top-10 rows + KEMBALI */
@@ -14677,6 +14953,67 @@
 
       /* ---------------- audio (procedural) ---------------- */
       var audioCtx = null;
+      /* graph volume: semua SFX -> sfxBus, BGM -> bgmUserGain,
+         dua-duanya -> masterGain -> speaker. Slider manual
+         ngatur gain bus ini live, tanpa restart apa pun. */
+      var masterGain = null, sfxBus = null, bgmUserGain = null;
+      function sfxOut() { return sfxBus || audioCtx.destination; }
+      function bgmOut() { return bgmUserGain || audioCtx.destination; }
+      function applyVolumes() {
+        if (audioCtx && masterGain) {
+          var t = audioCtx.currentTime;
+          var targets = [
+            [masterGain, muted ? 0 : volGain(volMaster)],
+            [bgmUserGain, volGain(volBgm)],
+            [sfxBus, volGain(volSfx)]
+          ];
+          targets.forEach(function (pair) {
+            if (!pair[0]) return;
+            if (audioCtx.state === 'running') {
+              pair[0].gain.setTargetAtTime(pair[1], t, 0.03);
+            } else {
+              /* context suspended (webview): jam audio beku,
+                 setTarget tidak akan pernah sampai — tempel
+                 langsung biar pas resume sudah bener */
+              pair[0].gain.cancelScheduledValues(t);
+              pair[0].gain.value = pair[1];
+            }
+          });
+        }
+        /* klip mati elemen fallback: update live juga (kecuali
+           lagi silent-unlock, volumenya sengaja 0 sesaat) */
+        CHARACTERS.forEach(function (c) {
+          if (c.audio && !c.audioUnlocking) {
+            c.audio.volume = deathVolume();
+          }
+        });
+      }
+      var volPreviewAt = 0;
+      function setVolume(kind, v, preview) {
+        v = clamp(Math.round(v * 100) / 100, 0, 1);
+        var changed = volumeOf(kind) !== v;
+        if (kind === 'bgm') volBgm = v;
+        else if (kind === 'sfx') volSfx = v;
+        else volMaster = v;
+        /* geser slider pas SUARA OFF = niat nyalain lagi */
+        if (muted && v > 0) {
+          muted = false;
+          unlockCharacterAudio(); /* context + BGM jalan lagi */
+        }
+        if (changed) saveVolumes();
+        applyVolumes();
+        /* preview bunyi buat SFX/master (pitch ikut nilai);
+           BGM kedengeran langsung dari musiknya sendiri */
+        if (preview && changed && kind !== 'bgm' && !muted &&
+            typeof performance !== 'undefined') {
+          var nowMs = performance.now();
+          if (nowMs - volPreviewAt > 90) {
+            volPreviewAt = nowMs;
+            tone(420 + v * 640, 420 + v * 640, 0.07, 'triangle', 0.10);
+          }
+        }
+        return v;
+      }
       function ensureAudio() {
         /* create/resume even while SUARA is OFF (tone() checks muted):
            unlocking must happen inside a gesture either way */
@@ -14685,12 +15022,21 @@
             var AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
             audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = muted ? 0 : volGain(volMaster);
+            masterGain.connect(audioCtx.destination);
+            sfxBus = audioCtx.createGain();
+            sfxBus.gain.value = volGain(volSfx);
+            sfxBus.connect(masterGain);
+            bgmUserGain = audioCtx.createGain();
+            bgmUserGain.gain.value = volGain(volBgm);
+            bgmUserGain.connect(masterGain);
           }
           if (audioCtx.state === 'suspended') {
             var rp = audioCtx.resume();
             if (rp && rp.catch) rp.catch(function () { /* retried next gesture */ });
           }
-        } catch (e) { audioCtx = null; }
+        } catch (e) { audioCtx = null; masterGain = null; sfxBus = null; bgmUserGain = null; }
       }
       function tone(f0, f1, dur, type, vol, delay) {
         if (!audioCtx || muted) return;
@@ -14702,7 +15048,7 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
         gain.gain.setValueAtTime(vol || 0.12, t);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.connect(gain); gain.connect(sfxOut());
         osc.start(t); osc.stop(t + dur + 0.02);
       }
       function sfxFlap() { tone(520, 940, 0.09, 'sine', 0.10); }
@@ -14795,7 +15141,7 @@
         var gain = audioCtx.createGain(); gain.gain.value = 0.20;
         var filter = audioCtx.createBiquadFilter();
         filter.type = 'lowpass'; filter.frequency.value = 900;
-        src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        src.connect(filter); filter.connect(gain); gain.connect(sfxOut());
         src.start();
       }
 
@@ -14855,7 +15201,7 @@
         bgm.busFilter = audioCtx.createBiquadFilter();
         bgm.busFilter.type = 'lowpass';
         bgm.busFilter.frequency.value = 3600;
-        bgm.busFilter.connect(audioCtx.destination);
+        bgm.busFilter.connect(bgmOut());
         bgm.busGain = audioCtx.createGain();
         bgm.busGain.gain.value = 0;
         bgm.busGain.connect(bgm.busFilter);
@@ -14911,7 +15257,7 @@
         bgm.busFilter = audioCtx.createBiquadFilter();
         bgm.busFilter.type = 'lowpass';
         bgm.busFilter.frequency.value = 3600;
-        bgm.busFilter.connect(audioCtx.destination);
+        bgm.busFilter.connect(bgmOut());
         bgm.busGain = audioCtx.createGain();
         bgm.busGain.gain.value = 0;
         bgm.busGain.connect(bgm.busFilter);
@@ -16682,7 +17028,7 @@
           var filter = audioCtx.createBiquadFilter();
           filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 0.7;
           var gain = audioCtx.createGain(); gain.gain.value = 0.10;
-          src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+          src.connect(filter); filter.connect(gain); gain.connect(sfxOut());
           src.start();
         } catch (e) { /* audio is decoration, never fatal */ }
       }
@@ -19555,7 +19901,7 @@
         });
       }
 
-      function press(x, y) {
+      function press(x, y, pointerId) {
         userGestured = true;
         unlockCharacterAudio(); /* gesture: unlock clips + AudioContext */
         var hasXY = typeof x === 'number' && typeof y === 'number';
@@ -19666,7 +20012,7 @@
                   ? 'tap 2x cepat = ability saja, tanpa flap'
                   : 'skill cuma tombol gede kanan bawah');
               }
-              else if (b.id === 'suara') toggleMute();
+              else if (b.id === 'suara') { sfxSelect(); volFocus = -1; openPage('suara'); }
               spawnRipple(x, y);
               return;
             }
@@ -20152,7 +20498,7 @@
         else if (state === 'fusion' || state === 'season' ||
                  state === 'komunitas' || state === 'base' ||
                  state === 'foto' || state === 'raid' ||
-                 state === 'jukebox') {
+                 state === 'jukebox' || state === 'suara') {
           if (!hasXY) {
             if (state === 'foto') {
               state = foto.returnState; bgmUpdate();
@@ -20249,6 +20595,22 @@
                 bgmUpdate(); sfxSelect();
                 break;
               }
+            }
+            spawnRipple(x, y);
+            return;
+          } else if (state === 'suara') {
+            var supage = suaraLayout();
+            if (volumeSliderTap(supage.sliders, x, py, pointerId)) {
+              /* slider kena: nilai langsung berubah + drag mulai */
+            } else if (inRect(x, py, supage.mute)) {
+              toggleMute();
+            } else if (inRect(x, py, supage.reset)) {
+              setVolume('master', 1, false);
+              setVolume('bgm', 1, false);
+              setVolume('sfx', 1, true);
+              showToast('VOLUME RESET', 'semua balik 100%');
+            } else if (inRect(x, py, supage.back)) {
+              sfxSelect(); goTitle();
             }
             spawnRipple(x, y);
             return;
@@ -20469,6 +20831,10 @@
           if (!hasXY) { resumeGame(); } /* keyboard: LANJUT */
           else {
             var pause = pauseLayout();
+            if (volumeSliderTap(pause.sliders, x, py, pointerId)) {
+              spawnRipple(x, y);
+              return;
+            }
             for (i = 0; i < pause.buttons.length; i++) {
               b = pause.buttons[i];
               if (!inRect(x, py, b)) continue;
@@ -32019,6 +32385,8 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ PENGATURAN VOLUME MANUAL: slider VOLUME (master), BGM, dan SFX masing-masing 0-100% — buka dari kartu PENGATURAN SUARA di tab PROFIL, atau langsung geser di panel JEDA pas main',
+          'Geser slider / tap track / tombol − + per 5%, bunyinya berubah langsung (SFX ada bunyi preview), kesimpen otomatis buat buka berikutnya · tombol SUARA ON/OFF + RESET 100% tetap ada',
           '★ KARAKTER BARU: SEPUH SAKTI — pertapa sakti Hutan Rongawi, botak kumis melintang singlet ungu, muka persis aslinya, unlock total tempe 1500',
           'Animasi 7 frame sheet Gemini: terbang meditasi aura bernapas, tap palm strike ki whoosh, kutukan api, perisai sihir, kutukan gravitasi — di menu, kartu, preview, gameplay',
           '★ WORLD KEDIAMAN TEBING SUNGAI: fajar ungu-oranye, tebing berlapis berkabut, sungai berkelok, air terjun, gubuk pertapa berlampu + beringin berakar gantung',
@@ -32429,6 +32797,16 @@
           drawMenuButton(page.buttons[i], labels[page.buttons[i].id],
                          page.buttons[i].id === 'lanjut');
         }
+        if (!page.landscape && page.sliders.length) {
+          var divY = page.sliders[0].y - 8;
+          ctx.strokeStyle = 'rgba(148,197,255,0.22)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(p.x + 24, divY);
+          ctx.lineTo(p.x + p.w - 24, divY);
+          ctx.stroke();
+        }
+        page.sliders.forEach(function (s) { drawVolumeSlider(s, false); });
       }
 
       function drawGameOver() {
@@ -33365,7 +33743,8 @@
             state !== 'kalender' && state !== 'fusion' &&
             state !== 'season' && state !== 'komunitas' &&
             state !== 'base' && state !== 'kartu' &&
-            state !== 'raid' && state !== 'jukebox') drawBird();
+            state !== 'raid' && state !== 'jukebox' &&
+            state !== 'suara') drawBird();
         if (!legendPetEquipped()) drawPet();
         drawSetBonusFx();
         drawPowerAura();
@@ -33405,6 +33784,7 @@
         else if (state === 'foto') drawFoto();
         else if (state === 'raid') drawRaid();
         else if (state === 'jukebox') drawJukebox();
+        else if (state === 'suara') drawSuara();
         else if (state === 'playing') { drawBossPresence(); drawScore(); drawModeChip(); drawGhostHud(); drawHintBanner(); drawRitmeHud(); drawRaidHud(); drawAbilityButton(); drawRoguePick(); }
         else if (state === 'paused') { drawScore(); drawModeChip(); drawPause(); }
         else drawGameOver();
@@ -33582,8 +33962,33 @@
       /* ---------------- input ---------------- */
       canvas.addEventListener('pointerdown', function (e) {
         e.preventDefault();
-        press(e.clientX, e.clientY);
+        press(e.clientX, e.clientY, e.pointerId);
       });
+      /* geser slider volume: pointer yang mulai di track yang
+         ngatur, pointer lain diabaikan; lepas = selesai */
+      window.addEventListener('pointermove', function (e) {
+        if (!volDrag) return;
+        if (volDrag.id != null && e.pointerId !== volDrag.id) return;
+        var sliders = volumeSlidersForState();
+        for (var i = 0; i < sliders.length; i++) {
+          if (sliders[i].kind !== volDrag.kind) continue;
+          userGestured = true;
+          ensureAudio();
+          setVolume(volDrag.kind,
+                    (e.clientX - sliders[i].trackX) /
+                      sliders[i].trackW, true);
+          break;
+        }
+      });
+      function endVolDrag(e) {
+        if (volDrag && (volDrag.id == null ||
+                        e.pointerId === volDrag.id)) {
+          volDrag = null;
+          saveVolumes();
+        }
+      }
+      window.addEventListener('pointerup', endVolDrag);
+      window.addEventListener('pointercancel', endVolDrag);
       document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
       document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       window.addEventListener('keydown', function (e) {
@@ -33610,8 +34015,9 @@
                  state === 'gacha' || state === 'koleksi' ||
                  state === 'kalender' || state === 'kartu' ||
                  state === 'raid' || state === 'jukebox' ||
+                 state === 'suara' ||
                  state === 'story' || state === 'storylore') goTitle();
-        } else if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') && !(state === 'changelog' && (e.code === 'ArrowUp' || e.code === 'KeyW'))) {
+        } else if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') && !(state === 'changelog' && (e.code === 'ArrowUp' || e.code === 'KeyW')) && !(state === 'suara' && e.code === 'ArrowUp')) {
           e.preventDefault();
           if (!e.repeat) press();
         } else if (state === 'versus' &&
@@ -33638,6 +34044,24 @@
                                versus.kind !== 'bot'
                                ? versus.p2 : versus.p1);
             }
+          }
+        } else if (state === 'suara' &&
+                   (e.code === 'ArrowUp' || e.code === 'ArrowDown' ||
+                    e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+          /* keyboard: atas/bawah pilih slider, kiri/kanan ±5% */
+          e.preventDefault();
+          userGestured = true;
+          unlockCharacterAudio();
+          if (volFocus < 0) volFocus = 0;
+          else if (e.code === 'ArrowDown') {
+            volFocus = (volFocus + 1) % VOL_DEFS.length;
+          } else if (e.code === 'ArrowUp') {
+            volFocus = (volFocus + VOL_DEFS.length - 1) %
+                       VOL_DEFS.length;
+          } else {
+            var vkind = VOL_DEFS[volFocus].kind;
+            setVolume(vkind, volumeOf(vkind) +
+                      (e.code === 'ArrowRight' ? 0.05 : -0.05), true);
           }
         } else if (e.code === 'KeyM') {
           toggleMute();
@@ -33674,6 +34098,7 @@
       function toggleMute() {
         userGestured = true;
         muted = !muted; /* session-only, never stored: SUARA defaults ON */
+        applyVolumes(); /* masterGain 0 / balik ke slider VOLUME */
         if (muted) {
           stopCharacterAudio();
           bgmUpdate(); /* silences the backsound too */
@@ -34355,6 +34780,32 @@
             } : null,
             backButton: toScreen(charLayout().back),
             pauseButtons: pauseLayout().buttons.map(toScreen),
+            volume: { master: volMaster, bgm: volBgm, sfx: volSfx,
+                      muted: muted,
+                      masterGain: masterGain ? masterGain.gain.value : null,
+                      bgmGain: bgmUserGain ? bgmUserGain.gain.value : null,
+                      sfxGain: sfxBus ? sfxBus.gain.value : null },
+            suaraSliders: suaraLayout().sliders.map(function (s) {
+              var r = toScreen({ id: s.kind, x: s.trackX,
+                                 y: s.trackY - 11, w: s.trackW, h: 22,
+                                 centerX: s.trackX + s.trackW / 2,
+                                 centerY: s.trackY });
+              r.kind = s.kind;
+              r.minus = s.minus ? toScreen(s.minus) : null;
+              r.plus = s.plus ? toScreen(s.plus) : null;
+              return r;
+            }),
+            suaraButtons: { mute: toScreen(suaraLayout().mute),
+                            reset: toScreen(suaraLayout().reset),
+                            back: toScreen(suaraLayout().back) },
+            pauseSliders: pauseLayout().sliders.map(function (s) {
+              var r = toScreen({ id: s.kind, x: s.trackX,
+                                 y: s.trackY - 11, w: s.trackW, h: 22,
+                                 centerX: s.trackX + s.trackW / 2,
+                                 centerY: s.trackY });
+              r.kind = s.kind;
+              return r;
+            }),
             gameOverButtons: gameOverGeom().buttons.map(toScreen),
             pauseButton: (function () {
               var r = pauseBtn.getBoundingClientRect();
