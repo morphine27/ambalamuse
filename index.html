@@ -519,6 +519,32 @@
       function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
       function lerp(a, b, t) { return a + (b - a) * t; }
 
+      /* RUMUS PROPORSI UI PERMANEN (Kathleen 2026-12-13):
+         sama kayak rumus pet — semua skala turunan rasio
+         viewport/container, bukan angka tetap per permukaan.
+         Design resolution: portrait 390x760, landscape
+         844x332 (area play di bawah title bar VM).
+           uiScale = clamp(min(W/designW, playH/designH),
+                           0,80, 1,30)
+           ui(v)     = v x uiScale   (boxing/header/footer/
+                                      paginasi/menu)
+           uiFont(v) = v x uiScale   (font chrome UI)
+         Header VM (titleBarH) + footer ground sudah rasio
+         H di layout(). Font di dalam box turunan tinggi box
+         (label tombol 0,40h, judul kartu 0,32h). Audit:
+         qaUiScale() dicek assets/qa-text-gate.mjs. */
+      function uiScale() {
+        var ph = playH > 0 ? playH : Math.max(240, H - 78);
+        var landscape = W > ph * 1.15;
+        var dw = landscape ? 844 : 390;
+        var dh = landscape ? 332 : 760;
+        return clamp(Math.min(W / dw, ph / dh), 0.80, 1.30);
+      }
+      function ui(v) { return v * uiScale(); }
+      function uiFont(v) {
+        return Math.round(v * uiScale() * 10) / 10;
+      }
+
       function readInsets() {
         var cs = getComputedStyle(safeProbe);
         topInset = parseFloat(cs.paddingTop) || 0;
@@ -3216,7 +3242,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-pet-rework-lengkap';
+      var BUILD_VERSION = '2026.12.13-blueprint-menu';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -4302,21 +4328,38 @@
         ctx.fillRect(0, 0, W, playH);
         drawPageTitle(title, titleY, titleSize);
         if (sub) {
-          ctx.font = '600 12px "IBM Plex Mono", monospace';
+          var subSize = uiFont(12);
+          ctx.font = '600 ' + subSize + 'px "IBM Plex Mono", monospace';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = 'rgba(190,205,255,0.82)';
-          var subSize = 12;
-          while (subSize > 7.5 && ctx.measureText(sub).width > W - 32) {
+          while (subSize > uiFont(7.5) &&
+                 ctx.measureText(sub).width > W - ui(32)) {
             subSize -= 0.5;
             ctx.font = '600 ' + subSize + 'px "IBM Plex Mono", monospace';
           }
           ctx.fillText(sub, W / 2, titleY + titleSize * 0.94);
         }
       }
+      /* PAGINASI: satu geometri turunan uiScale buat semua
+         pager (koleksi, trail shop): tombol 92x36 design,
+         label HAL di tengah, reserve ui(44) di bawah grid. */
+      function pagerGeom(x, pw, bot, prevId, nextId,
+                         page, pages, total) {
+        var bw = ui(92), bh = ui(36), y = bot - ui(38);
+        return {
+          prev: { id: prevId, x: x, y: y, w: bw, h: bh,
+                  centerX: x + bw / 2, centerY: y + bh / 2 },
+          next: { id: nextId, x: x + pw - bw, y: y, w: bw, h: bh,
+                  centerX: x + pw - bw / 2, centerY: y + bh / 2 },
+          page: page, pages: pages, total: total
+        };
+      }
       function pageBackButton(landscape) {
-        var backW = landscape ? 168 : Math.min(220, W - 96);
-        var backH = landscape ? 40 : 46;
-        var backY = playH - backH - (landscape ? 8 : 14);
+        /* footer: boxing turunan uiScale (rumus proporsi) */
+        var backW = landscape ? ui(168)
+                              : Math.min(ui(220), W - ui(96));
+        var backH = ui(landscape ? 40 : 46);
+        var backY = playH - backH - ui(landscape ? 8 : 14);
         return { id: 'back', x: (W - backW) / 2, y: backY, w: backW,
                  h: backH, centerX: W / 2, centerY: backY + backH / 2 };
       }
@@ -5346,22 +5389,22 @@
       }
       function trailLayout() {
         var landscape = W > playH * 1.15;
-        var titleY = landscape ? 28 : playH * 0.058;
+        var titleY = landscape ? ui(28) : playH * 0.058;
         var back = pageBackButton(landscape);
         var cols = landscape ? 6 : 2;
-        var top = titleY + (landscape ? 46 : 54);
-        var bot = back.y - 10;
-        var pw = Math.min(landscape ? 980 : 440, W - 24);
+        var top = titleY + ui(landscape ? 46 : 54);
+        var bot = back.y - ui(10);
+        var pw = Math.min(ui(landscape ? 980 : 440), W - ui(24));
         var cw = (pw - (cols - 1) * 8) / cols;
-        if (cw > 156) { cw = 156; pw = cw * cols + (cols - 1) * 8; }
-        var minCh2 = landscape ? 62 : 92;
+        if (cw > ui(156)) { cw = ui(156); pw = cw * cols + (cols - 1) * 8; }
+        var minCh2 = ui(landscape ? 62 : 92);
         var rowsFit2 = Math.max(1, Math.floor(
           (bot - top + 8) / (minCh2 + 8)));
         var perPage2 = cols * rowsFit2;
         var pages2 = Math.max(1, Math.ceil(TRAILS.length / perPage2));
         if (pages2 > 1) {
           rowsFit2 = Math.max(1, Math.floor(
-            (bot - top - 44 + 8) / (minCh2 + 8)));
+            (bot - top - ui(44) + 8) / (minCh2 + 8)));
           perPage2 = cols * rowsFit2;
           pages2 = Math.max(1, Math.ceil(TRAILS.length / perPage2));
         }
@@ -5370,9 +5413,9 @@
         var pageTrails = TRAILS.slice(trailPage * perPage2,
                                       trailPage * perPage2 + perPage2);
         var rows = Math.max(1, Math.ceil(pageTrails.length / cols));
-        var gridBot2 = pages2 > 1 ? bot - 44 : bot;
+        var gridBot2 = pages2 > 1 ? bot - ui(44) : bot;
         var ch = clamp((gridBot2 - top - (rowsFit2 - 1) * 8) / rowsFit2,
-                       minCh2, landscape ? 170 : 118);
+                       minCh2, ui(landscape ? 170 : 118));
         var gridH = rows * ch + (rows - 1) * 8;
         var startY = top + Math.max(0, (gridBot2 - top - gridH) / 2);
         var cards = [];
@@ -5386,19 +5429,10 @@
                        w: cw, h: ch, centerX: x + cw / 2,
                        centerY: y + ch / 2 });
         }
-        var pager2 = null;
-        if (pages2 > 1) {
-          var pagerY2 = bot - 38;
-          pager2 = {
-            prev: { id: 'tprev', x: (W - pw) / 2, y: pagerY2,
-                    w: 92, h: 36, centerX: (W - pw) / 2 + 46,
-                    centerY: pagerY2 + 18 },
-            next: { id: 'tnext', x: (W + pw) / 2 - 92, y: pagerY2,
-                    w: 92, h: 36, centerX: (W + pw) / 2 - 46,
-                    centerY: pagerY2 + 18 },
-            page: trailPage, pages: pages2, total: TRAILS.length
-          };
-        }
+        var pager2 = pages2 > 1
+          ? pagerGeom((W - pw) / 2, pw, bot, 'tprev', 'tnext',
+                      trailPage, pages2, TRAILS.length)
+          : null;
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
                                       : clamp(W * 0.085, 26, 38),
@@ -8644,7 +8678,11 @@
           ctx.font = '700 ' + s * 0.30 + 'px "IBM Plex Mono", monospace';
           ctx.fillText(tPres ? 'PRESTIGE' : 'GELAR', 0, s * 0.42);
         } else if (item.kind === 'pet') {
-          drawPetShape(item.id, 0, 0, s * 1.15,
+          /* rumus pet: heroDisplayedH ikon = tinggi ikon
+             karakter di slot sama (ih = s*1,35 di variant),
+             petH = heroDisplayedH x speciesRatio */
+          drawPetShape(item.id, 0, 0,
+                       petDrawSizeFor(item.id, s * 1.35),
                        { gold: isGold(item.id) });
         } else { /* nyaris */
           var nPres = isGold(item.id);
@@ -8908,12 +8946,12 @@
       }
       function koleksiLayout() {
         var landscape = W > playH * 1.15;
-        var titleY = landscape ? 28 : playH * 0.058;
+        var titleY = landscape ? ui(28) : playH * 0.058;
         var back = pageBackButton(landscape);
-        var pw = Math.min(landscape ? 900 : 440, W - 24);
+        var pw = Math.min(ui(landscape ? 900 : 440), W - ui(24));
         var px = (W - pw) / 2;
-        var top0 = titleY + (landscape ? 44 : 56);
-        var search = { x: px, y: top0, w: pw, h: landscape ? 32 : 38 };
+        var top0 = titleY + ui(landscape ? 44 : 56);
+        var search = { x: px, y: top0, w: pw, h: ui(landscape ? 32 : 38) };
         /* chip filter: kategori + rarity (tap = ganti) + set */
         var chipDefs = KOLEKSI_KINDS.map(function (k) {
           return { kind: 'kind', value: k[0], label: k[1] };
@@ -8931,7 +8969,7 @@
                         label: setLabel });
         var chipCols = landscape ? 5 : 5;
         var chipRows = Math.ceil(chipDefs.length / chipCols);
-        var chipH = landscape ? 26 : 30;
+        var chipH = ui(landscape ? 26 : 30);
         var chips = [];
         for (var ci = 0; ci < chipDefs.length; ci++) {
           var ccol = ci % chipCols, crow = Math.floor(ci / chipCols);
@@ -8948,10 +8986,10 @@
         }
         var top = search.y + search.h + 7 +
                   chipRows * (chipH + 6) + 2;
-        var bot = back.y - 10;
+        var bot = back.y - ui(10);
         var items = koleksiFilteredItems();
         var cols = landscape ? (W > 700 ? 10 : 8) : 4;
-        var minCh = landscape ? 50 : 66;
+        var minCh = ui(landscape ? 50 : 66);
         var rowsFit = Math.max(1, Math.floor(
           (bot - top + 7) / (minCh + 7)));
         var perPage = cols * rowsFit;
@@ -8959,7 +8997,7 @@
         if (pages > 1) {
           /* sisakan ruang pager di bawah grid */
           rowsFit = Math.max(1, Math.floor(
-            (bot - top - 44 + 7) / (minCh + 7)));
+            (bot - top - ui(44) + 7) / (minCh + 7)));
           perPage = cols * rowsFit;
           pages = Math.max(1, Math.ceil(items.length / perPage));
         }
@@ -8968,10 +9006,10 @@
         var pageItems = items.slice(koleksiPage * perPage,
                                     koleksiPage * perPage + perPage);
         var rows = Math.max(1, Math.ceil(pageItems.length / cols));
-        var gridBot = pages > 1 ? bot - 44 : bot;
+        var gridBot = pages > 1 ? bot - ui(44) : bot;
         var cw = (pw - (cols - 1) * 7) / cols;
         var ch = clamp((gridBot - top - (rowsFit - 1) * 7) / rowsFit,
-                       minCh, 92);
+                       minCh, ui(92));
         var cards = [];
         for (var i = 0; i < pageItems.length; i++) {
           var col = i % cols, row = Math.floor(i / cols);
@@ -8982,19 +9020,10 @@
                        centerX: px + col * (cw + 7) + cw / 2,
                        centerY: top + row * (ch + 7) + ch / 2 });
         }
-        var pager = null;
-        if (pages > 1) {
-          var pagerY = bot - 38;
-          pager = {
-            prev: { id: 'kprev', x: px, y: pagerY, w: 92, h: 36,
-                    centerX: px + 46, centerY: pagerY + 18 },
-            next: { id: 'knext', x: px + pw - 92, y: pagerY,
-                    w: 92, h: 36, centerX: px + pw - 46,
-                    centerY: pagerY + 18 },
-            page: koleksiPage, pages: pages,
-            total: items.length
-          };
-        }
+        var pager = pages > 1
+          ? pagerGeom(px, pw, bot, 'kprev', 'knext',
+                      koleksiPage, pages, items.length)
+          : null;
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
                                       : clamp(W * 0.085, 26, 38),
@@ -9239,7 +9268,7 @@
            boxH = tinggi kotak gambar per s, dipilih biar
            badan TERLIHAT = hk x s, jadi tinggi terlihat
            pet = ratio spesies x tinggi karakter yg tampil
-           (kunang 0,38 mungil, kucing 0,50 di bawah
+           (kunang 0,29 mungil, kucing 0,38 di bawah
            karakter) konsisten menu + in-game. Prestige:
            glow emas + mahkota kecil + sparkle di atas
            sprite. Frame belum ke-load -> prosedural lama. */
@@ -9254,8 +9283,8 @@
                           aspect: 1.5, boxH: 1.445, dur: 0.15,
                           glow: null, crown: [0.64, -0.56, 0.34] },
           /* proporsi 5 pet sisa (ratio PET_SPECIES): kodok
-             0,46, kelelawar 0,52, drone 0,44, hantu 0,56,
-             siput 0,42 — boxH dikalibrasi bbox alpha sheet
+             0,35, kelelawar 0,39, drone 0,33, hantu 0,42,
+             siput 0,32 — boxH dikalibrasi bbox alpha sheet
              biar tinggi terlihat rata-rata = hk x s */
           'pet-kodok': { imgs: (typeof PET_KODOK_FRAME_IMGS !== 'undefined')
                             ? PET_KODOK_FRAME_IMGS : null,
@@ -9356,7 +9385,7 @@
              koleksi/gacha, base, kartu) karena semua lewat
              drawPetShape ini. Proporsi per spesies: kotak
              gambar 1,255s -> badan terlihat ~1,15s = hk,
-             jadi tinggi terlihat = 0,58x tinggi karakter
+             jadi tinggi terlihat = 0,44x tinggi karakter
              yg tampil (PET_SPECIES), menu + in-game sama.
              Prestige Tempe Terbang: sayap putih mengepak +
              glow emas + sparkle di atas sprite-nya. */
@@ -11391,16 +11420,25 @@
           ? lerp(petPos.tilt, tiltWant, Math.min(1, dt * 7))
           : tiltWant;
       }
-      /* PROPORSI PET PER SPESIES (Kathleen 2026-12-13):
-         rasio = tinggi render pet / tinggi render karakter
-         yg sedang tampil (menu hero showcase besar maupun
-         in-game kecil — pet ikut skala karakter, konsisten).
-         Hewan gede jauh lebih besar: Naga Iblis riding sheet
-         season tetap gede (komposit sheet, tidak lewat sini).
-         Pet kecil proporsional kecil: kunang/kucing/siput
-         mungil, tempe/hantu medium, Kucing Tolol gendut
-         tapi tetap jelas di bawah Milos. hk = tinggi render
-         bentuk pet per satuan s di drawPetShape. */
+      /* RUMUS SKALA PET PERMANEN (Kathleen 2026-12-13:
+         "turunin skala pet lagi bandingin sama skala
+         karakter jadiin itu rumus!"):
+           petH = heroDisplayedH x speciesRatio
+         SATU fungsi (petHeightFor/petDrawSizeFor) buat
+         SEMUA permukaan — menu/in-game heroDisplayedH =
+         tinggi render karakter yg tampil (charRenderH),
+         ikon koleksi/gacha = tinggi ikon karakter di slot
+         yg sama (1,35s), base = tinggi karakter di lantai
+         markas, kartu = tinggi art favorit (ah). Tidak ada
+         clamp/ukuran tetap per permukaan lagi: rasio pet
+         thd karakter eksak di mana pun. Rasio pet biasa
+         diturunkan lagi x0,75 dari rework sebelumnya.
+         PENGECUALIAN hewan gede: Naga Iblis 1,60 (jauh
+         lebih besar dari karakter) dan KUDA SUKI — kuda
+         bukan pet, komposit riding-nya sendiri (dw x1,42,
+         Suki duduk di punggung), TIDAK ikut rumus pet dan
+         tidak diturunkan. hk = tinggi render bentuk pet
+         per satuan s di drawPetShape. */
       /* ATURAN SKILL PET (Kathleen 2026-12-13): pet biasa
          TIDAK punya ability/skill — cuma follow kosmetik
          (gerakan khas spesies di updatePet itu animasi,
@@ -11410,32 +11448,38 @@
          Ambalanak. Jangan tambah skill/lore skill ke pet
          biasa di koleksi/gacha/HUD. */
       var PET_SPECIES = {
-        'pet-tempe':        { ratio: 0.58, hk: 1.15, wk: 0.95 },
-        'pet-kunang':       { ratio: 0.38, hk: 0.95, wk: 1.15 },
-        'pet-kucing':       { ratio: 0.50, hk: 1.12, wk: 1.71 },
-        'pet-kodok':        { ratio: 0.46, hk: 1.05, wk: 1.43 },
-        'pet-kelelawar':    { ratio: 0.52, hk: 0.85, wk: 0.92 },
-        'pet-drone':        { ratio: 0.44, hk: 0.85, wk: 1.95 },
-        'pet-burung-hantu': { ratio: 0.56, hk: 1.10, wk: 1.11 },
-        'pet-siput-tempe':  { ratio: 0.42, hk: 0.95, wk: 1.32 },
-        'pet-kucing-tolol': { ratio: 0.68, hk: 1.88, wk: 1.15 },
+        'pet-kunang':       { ratio: 0.29, hk: 0.95, wk: 1.15 },
+        'pet-siput-tempe':  { ratio: 0.32, hk: 0.95, wk: 1.32 },
+        'pet-drone':        { ratio: 0.33, hk: 0.85, wk: 1.95 },
+        'pet-kodok':        { ratio: 0.35, hk: 1.05, wk: 1.43 },
+        'pet-kucing':       { ratio: 0.38, hk: 1.12, wk: 1.71 },
+        'pet-kelelawar':    { ratio: 0.39, hk: 0.85, wk: 0.92 },
+        'pet-burung-hantu': { ratio: 0.42, hk: 1.10, wk: 1.11 },
+        'pet-tempe':        { ratio: 0.44, hk: 1.15, wk: 0.95 },
+        /* eksklusif Milos: gendut, tetap jelas di bawah Milos */
+        'pet-kucing-tolol': { ratio: 0.51, hk: 1.88, wk: 1.15 },
         /* naga = hewan gede: jauh lebih besar dari karakter */
         'pet-legend-naga':  { ratio: 1.60, hk: 1.10, wk: 2.2 }
       };
       function petSpecies(pet) {
-        return PET_SPECIES[pet.id] || { ratio: 0.55, hk: 1.1 };
+        var id = typeof pet === 'string' ? pet : pet.id;
+        return PET_SPECIES[id] || { ratio: 0.41, hk: 1.1 };
       }
       function charRenderH() {
         return charDrawH() * birdScale;
       }
+      /* RUMUS TUNGGAL: petH = heroDisplayedH x speciesRatio */
+      function petHeightFor(pet, heroDisplayedH) {
+        return heroDisplayedH * petSpecies(pet).ratio;
+      }
+      /* satuan s buat drawPetShape dari rumus yg sama */
+      function petDrawSizeFor(pet, heroDisplayedH) {
+        return petHeightFor(pet, heroDisplayedH) /
+               petSpecies(pet).hk;
+      }
+      /* menu/in-game: hero yg tampil = karakter render */
       function petDrawSize(pet) {
-        var sp = petSpecies(pet);
-        var targetH = charRenderH() * sp.ratio;
-        /* lantai keterbacaan di layar kecil, langit-langit
-           biar tidak mendominasi frame showcase */
-        targetH = clamp(targetH, 17,
-                        pet.id === 'pet-legend-naga' ? 240 : 92);
-        return targetH / sp.hk;
+        return petDrawSizeFor(pet, charRenderH());
       }
       function petRenderH(pet) {
         return petDrawSize(pet) * petSpecies(pet).hk;
@@ -11462,6 +11506,10 @@
            sembunyi (equip tetap kesimpen, skill off) */
         if (pet.id === 'pet-kucing-tolol' &&
             selectedChar.id !== 'milos') return;
+        /* blueprint tab konten portrait: hero+pet tidak
+           tampil (konten 85%), landscape hero kiri tetap */
+        if (state === 'title' && menuTab !== 'mode' &&
+            W <= playH * 1.15) return;
         /* menu skin season: sheet riding showcase di
            drawBird, pet follow tidak digambar lagi */
         if (pet.id === 'pet-legend-naga' &&
@@ -15131,14 +15179,22 @@
                       '"IBM Plex Mono", monospace', 10, W / n - 4, 7);
           ctx.fillText(baseName, cx, floorY + 14);
         });
-        /* pet jalan-jalan di lantai markas */
+        /* pet jalan-jalan di lantai markas: rumus pet dgn
+           heroDisplayedH = tinggi karakter di lantai yg
+           sama (ih karakter base), bukan ukuran tetap */
+        var baseHeroH = clamp(playH * 0.20, 74, 128);
         updateBasePets(1 / 60, { x: 10, y: floorY - 120, w: W - 20, h: 90 });
         basePets.forEach(function (b) {
+          var bPetH = petHeightFor(b.id, baseHeroH);
           ctx.fillStyle = 'rgba(0,0,0,0.28)';
           ctx.beginPath();
-          ctx.ellipse(b.x, b.y + 18, 15, 4.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(b.x, b.y + bPetH * 0.5, bPetH * 0.42,
+                      Math.max(2.5, bPetH * 0.12), 0, 0,
+                      Math.PI * 2);
           ctx.fill();
-          drawPetShape(b.id, b.x, b.y, 36, { gold: isGold(b.id) });
+          drawPetShape(b.id, b.x, b.y,
+                       petDrawSizeFor(b.id, baseHeroH),
+                       { gold: isGold(b.id) });
         });
         if (!baseOwnedPets().length) {
           ctx.fillStyle = 'rgba(219,230,255,0.85)';
@@ -15967,8 +16023,11 @@
           var pet = equippedItem('pet');
           if (pet) {
             var keepCtx3 = ctx; ctx = c;
+            /* rumus pet: heroDisplayedH kartu = ah (tinggi
+               art favorit yg tampil), petH = ah x ratio */
             drawPetShape(pet.id, x + w / 2 - aw * 0.72,
-                         artCy + ah * 0.30, clamp(w * 0.13, 24, 90),
+                         artCy + ah * 0.30,
+                         petDrawSizeFor(pet.id, ah),
                          { ghost: false,
                            ghostAlpha: 0.70 });
             ctx = keepCtx3;
@@ -16331,9 +16390,16 @@
         { id: 'koleksi', label: 'KOLEKSI', icon: '★' },
         { id: 'profil',  label: 'PROFIL',  icon: '▣' }
       ];
+      /* BLUEPRINT MENU (Kathleen 2026-12-13, file
+         blueprint-menu-ambalamuse.md): MODE grid 16 isi
+         (8 mode + raid/gacha/base/foto/jukebox/cara/suara/
+         baru), tab HARIAN/KOLEKSI/PROFIL tetap lengkap —
+         tidak ada satu menu pun yg hilang. */
       var MENU_CARDS = {
         mode:    ['cerita', 'versus', 'bot', 'turnamen',
-                  'bossrush', 'ritme', 'rogue', 'ghost'],
+                  'bossrush', 'ritme', 'rogue', 'ghost',
+                  'raid', 'gacha', 'base', 'foto',
+                  'jukebox', 'cara', 'suara', 'baru'],
         harian:  ['tantangan', 'season', 'komunitas', 'raid', 'liga',
                   'kalender', 'papan'],
         koleksi: ['karakter', 'trail', 'gacha', 'koleksi', 'pencapaian'],
@@ -16493,52 +16559,33 @@
             cachedTitleGeom.eventOn === eventOn) {
           return cachedTitleGeom;
         }
+        /* BLUEPRINT LAYOUT (Kathleen 2026-12-13): zona turunan
+           viewport — portrait header 8% / hero+pet 42% /
+           MAIN 8% / grid mode 24% / footer tab 7% (sisa =
+           gap+stats di dalam zona hero); tab HARIAN/KOLEKSI/
+           PROFIL header 8% / konten 85% / footer 7%.
+           Landscape header 12% / hero kiri 55%W / panel
+           kanan 45%W / footer 12%. Font turunan min(W,H)
+           lewat uiScale/uiFont, hero BESAR tanpa frame,
+           pet = heroH x rasio spesies (rumus pet). */
         var landscape = W > playH * 1.15;
-        var titleSize = landscape
-          ? clamp(Math.min(W * 0.045, playH * 0.09), 24, 32)
-          : clamp(Math.min(W * 0.098, playH * 0.052), 28, 40);
+        var headerH = playH * (landscape ? 0.12 : 0.08);
+        var tabH = playH * (landscape ? 0.12 : 0.07);
+        var titleSize = clamp(uiFont(landscape ? 26 : 30),
+                              uiFont(20), Math.min(W, playH) * 0.085);
         var g = { W: W, playH: playH, landscape: landscape,
-                  titleSize: titleSize, tab: menuTab, eventOn: eventOn,
-                  charId: selectedChar.id, charH: charH };
-        /* SHOWCASE HERO MENU (koreksi Kathleen 2026-12-13):
-           shrink karakter HANYA in-game (PLAY_CHAR_SCALE).
-           Homescreen hero tampil BESAR di frame/blok showcase
-           khusus: skala menu (previewScale) dihitung terpisah
-           dari gameplay, hero di-fit CONTAIN memenuhi slot
-           frame (minus strip nama di dasar frame + allowance
-           bob/hop), jadi kepala tidak masuk zona quote dan
-           kaki tidak nabrak nama. Pet anchor di pojok kiri
-           bawah frame, proporsional per spesies (petDrawSize).
-           Stack vertikal tetap: judul -> quote -> frame
-           showcase (hero+pet+nama) -> stats -> MAIN -> kartu
-           -> tab bar. Tidak ada zona yg overlap. */
-        function heroFit() {
-          var sc = g.showcase;
-          var bob = Math.min(10, playH * 0.016);
-          var nameStrip = 30;
-          var slotH = Math.max(44, sc.h - nameStrip - 6 - bob * 1.2);
-          var slotW = Math.max(60, sc.w - 28);
-          var dh0 = charDrawH(), dw0 = charDrawW();
-          var scale = Math.min(slotH / dh0, slotW / dw0);
-          g.previewScale = scale;
-          g.heroH = dh0 * scale;
-          g.heroW = dw0 * scale;
-          g.heroTop = sc.y + 6;
-          g.heroBottom = sc.y + sc.h - nameStrip;
-          g.nameY = sc.y + sc.h - nameStrip / 2;
-          /* hero geser kanan dikit: ruang pet di kiri frame */
-          g.previewX = sc.x + sc.w / 2 + (landscape ? 16 : 20);
-          g.previewY = sc.y + 6 + slotH / 2 + bob * 0.4;
-          g.petAnchor = { x: sc.x + 46,
-                          y: sc.y + sc.h - nameStrip - 30 };
-        }
-        var quoteFont = clamp(titleSize * 0.36, 12, 16);
-        g.quoteFont = quoteFont;
-        function mk(id, x, y, w, h) {
-          return { id: id, x: x, y: y, w: w, h: h,
+                  uiScale: uiScale(), headerH: headerH,
+                  titleSize: titleSize, tab: menuTab,
+                  eventOn: eventOn, charId: selectedChar.id,
+                  charH: charH, hintY: 0,
+                  zones: { header: headerH / playH,
+                           footer: tabH / playH } };
+        g.quoteFont = clamp(titleSize * 0.42,
+                            uiFont(11), uiFont(15));
+        function mk(id, x, y, w, h, tile) {
+          return { id: id, x: x, y: y, w: w, h: h, tile: !!tile,
                    centerX: x + w / 2, centerY: y + h / 2 };
         }
-        var tabH = landscape ? 52 : 64;
         g.tabBar = { x: 0, y: playH - tabH, w: W, h: tabH };
         g.tabs = MENU_TABS.map(function (t, i) {
           var tw = W / MENU_TABS.length;
@@ -16548,88 +16595,140 @@
         });
         var cardIds = MENU_CARDS[menuTab];
         var contentBottom = playH - tabH;
+        /* hero fit CONTAIN di zona hero: quote di atas,
+           nama+world+stats strip di bawah, pet kiri bawah */
+        function heroFit() {
+          var sc = g.showcase;
+          var bob = Math.min(ui(10), playH * 0.016);
+          var topPad = ui(30), botStrip = ui(66);
+          var slotH = Math.max(ui(44),
+                               sc.h - topPad - botStrip - bob);
+          var slotW = Math.max(ui(60), sc.w - ui(28));
+          var dh0 = charDrawH(), dw0 = charDrawW();
+          var scale = Math.min(slotH / dh0, slotW / dw0);
+          g.previewScale = scale;
+          g.heroH = dh0 * scale;
+          g.heroW = dw0 * scale;
+          g.heroTop = sc.y + topPad;
+          g.heroBottom = sc.y + sc.h - botStrip;
+          g.nameY = sc.y + sc.h - ui(52);
+          g.worldY = sc.y + sc.h - ui(36);
+          g.statsY = sc.y + sc.h - ui(16);
+          g.previewX = sc.x + sc.w / 2 + ui(landscape ? 14 : 22);
+          g.previewY = sc.y + topPad + slotH / 2 + bob * 0.4;
+          g.petAnchor = { x: sc.x + ui(48),
+                          y: sc.y + sc.h - botStrip - ui(26) };
+        }
+        function gridTiles(ids, x, y, w, h, cols) {
+          var gap = ui(6);
+          var rows = Math.ceil(ids.length / cols);
+          var tw = (w - gap * (cols - 1)) / cols;
+          var th = (h - gap * (rows - 1)) / rows;
+          var out = [];
+          for (var i = 0; i < ids.length; i++) {
+            var c = i % cols, r = Math.floor(i / cols);
+            out.push(mk(ids[i], x + c * (tw + gap),
+                        y + r * (th + gap), tw, th, true));
+          }
+          return out;
+        }
         if (landscape) {
-          var leftW = Math.min(332, W * 0.40);
-          g.leftW = leftW; g.pw = leftW - 32;
-          g.titleX = leftW / 2;
-          g.titleY = 21;
-          g.quoteY = g.titleY + titleSize / 2 + 5 + quoteFont / 2;
+          var leftW = W * 0.55, panelX = leftW;
+          var panelW = W - leftW;
+          g.leftW = leftW; g.pw = panelW - ui(24);
+          g.titleX = ui(16); g.titleY = headerH / 2;
           g.statsX = leftW / 2;
-          var mainW = leftW - 32, mainH = 44;
-          var mainYL = contentBottom - mainH - 8;
-          g.statsY = mainYL - 20;
-          var scYL = g.quoteY + 14;
-          g.showcase = { x: 16, y: scYL, w: leftW - 32,
-                         h: Math.max(72, g.statsY - 18 - scYL) };
+          g.showcase = { x: ui(10), y: headerH,
+                         w: leftW - ui(20),
+                         h: contentBottom - headerH };
+          g.quoteY = headerH + ui(16);
           heroFit();
-          g.buttons = [mk('main', (leftW - mainW) / 2,
-                          mainYL, mainW, mainH)];
-          /* kartu: grid 2 kolom di kanan; tinggi kartu tetap
-             (basis 3 baris) biar pindah tab ga lompat-lompat */
-          var areaX = leftW + 6, areaW = W - areaX - 16;
-          var bannerH = eventOn ? 38 : 0;
-          g.bannerX = areaX + areaW / 2;
-          g.bannerY = 22;
-          var areaTop = 12 + bannerH;
-          var areaH = contentBottom - areaTop - 10;
-          var gapL = 9;
-          var rowsL = Math.ceil(cardIds.length / 2);
-          var cardHL = clamp((areaH - gapL * (Math.max(3, rowsL) - 1)) /
-                             Math.max(3, rowsL), 40, 66);
-          var blockHL = cardHL * rowsL + gapL * (rowsL - 1);
-          var topL = areaTop + Math.max(0, (areaH - blockHL) / 2);
-          var cardWL = (areaW - gapL) / 2;
-          for (var li = 0; li < cardIds.length; li++) {
-            var lc = li % 2, lr = Math.floor(li / 2);
-            g.buttons.push(mk(cardIds[li],
-              areaX + lc * (cardWL + gapL),
-              topL + lr * (cardHL + gapL), cardWL, cardHL));
+          g.zones.heroW = leftW / W;
+          g.zones.panelW = panelW / W;
+          g.zones.content = (contentBottom - headerH) / playH;
+          var px = panelX + ui(12), pw2 = panelW - ui(24);
+          var mainH = playH * 0.11;
+          var mainY = headerH + ui(6);
+          g.buttons = [mk('main', px, mainY, pw2, mainH)];
+          var gridY = mainY + mainH + ui(6);
+          var gridH = contentBottom - gridY - ui(6);
+          g.zones.main = mainH / playH;
+          g.zones.grid = gridH / playH;
+          if (menuTab === 'mode') {
+            g.buttons = g.buttons.concat(
+              gridTiles(cardIds, px, gridY, pw2, gridH, 4));
+          } else {
+            /* panel kanan: kartu 2 kolom (label+specialty) */
+            var gapL = ui(7);
+            var rowsL = Math.ceil(cardIds.length / 2);
+            var cardHL = (gridH - gapL * (rowsL - 1)) / rowsL;
+            var cardWL = (pw2 - gapL) / 2;
+            for (var li = 0; li < cardIds.length; li++) {
+              var lc = li % 2, lr = Math.floor(li / 2);
+              g.buttons.push(mk(cardIds[li],
+                px + lc * (cardWL + gapL),
+                gridY + lr * (cardHL + gapL), cardWL, cardHL));
+            }
           }
-          g.hintY = 0;
-        } else {
-          g.titleX = W / 2;
-          g.titleY = clamp(playH * 0.037, 24, 32);
-          g.quoteY = g.titleY + titleSize / 2 + 6 + quoteFont / 2;
-          g.statsX = W / 2;
-          var pw = Math.min(360, W - 32);
+          g.bannerX = panelX + panelW / 2;
+          g.bannerY = headerH + ui(16);
+        } else if (menuTab === 'mode') {
+          var pw = Math.min(ui(430), W - ui(24));
           g.leftW = W; g.pw = pw;
-          var bannerHP = eventOn ? 38 : 0;
-          /* budget vertikal eksplisit, tidak overlap:
-             showcase + stats(40) + MAIN(50+10) + kartu
-             (target >=38px/kartu) + banner + tab bar.
-             Tab padat (PROFIL 9) frame sedikit lebih pendek,
-             hero tetap jauh lebih besar dari slot lama. */
-          var gapP = cardIds.length > 6 ? 6 : 8;
-          var scYP = g.quoteY + 15;
-          var cardsNeed = 38 * cardIds.length +
-                          gapP * (cardIds.length - 1);
-          var scHP = contentBottom - bannerHP - 8 - cardsNeed -
-                     10 - 50 - 40 - scYP;
-          scHP = clamp(scHP, 76, 158);
-          g.showcase = { x: W / 2 - pw / 2, y: scYP, w: pw, h: scHP };
-          g.statsY = scYP + scHP + 20;
+          g.titleX = ui(16); g.titleY = headerH / 2;
+          g.statsX = W / 2;
+          var heroH = playH * 0.47; /* blueprint 42 + sisa zona */
+          g.showcase = { x: (W - pw) / 2, y: headerH,
+                         w: pw, h: heroH };
+          g.quoteY = headerH + ui(16);
           heroFit();
-          var mainHP = 50;
-          var mainY = g.statsY + 20;
-          g.buttons = [mk('main', W / 2 - pw / 2, mainY, pw, mainHP)];
+          var mainHP = playH * 0.075;
+          var mainYP = headerH + heroH + ui(6);
+          g.buttons = [mk('main', (W - pw) / 2, mainYP, pw, mainHP)];
+          var gridYP = mainYP + mainHP + ui(6);
+          var gridHP = contentBottom - gridYP - ui(6);
+          g.buttons = g.buttons.concat(gridTiles(
+            cardIds, (W - pw) / 2, gridYP, pw, gridHP, 4));
+          g.zones.hero = heroH / playH;
+          g.zones.main = mainHP / playH;
+          g.zones.grid = gridHP / playH;
+          g.zones.content = (contentBottom - headerH) / playH;
           g.bannerX = W / 2;
-          g.bannerY = contentBottom - 22;
-          var cardsTop = mainY + mainHP + 10;
-          var cardsAvail = contentBottom - bannerHP - 8 - cardsTop;
-          var basisP = Math.max(6, cardIds.length);
-          var cardHP = Math.min(57,
-            (cardsAvail - gapP * (basisP - 1)) / basisP);
-          var blockHP = cardHP * cardIds.length +
-                        gapP * (cardIds.length - 1);
-          var topP = cardsTop + Math.max(0, (cardsAvail - blockHP) / 2);
+          g.bannerY = gridYP + ui(16);
+        } else {
+          /* tab konten: header 8 / konten 85 / footer 7,
+             hero+pet tidak tampil, MAIN pill di header */
+          var pw3 = Math.min(ui(440), W - ui(24));
+          g.leftW = W; g.pw = pw3;
+          g.titleX = ui(16); g.titleY = headerH / 2;
+          g.statsX = W / 2;
+          var contentH = contentBottom - headerH;
+          g.showcase = { x: (W - pw3) / 2, y: headerH,
+                         w: pw3, h: contentH };
+          g.quoteY = headerH + ui(16);
+          g.previewScale = 1; g.heroH = 0; g.heroW = 0;
+          g.previewX = W / 2; g.previewY = headerH + contentH / 2;
+          g.petAnchor = null;
+          g.nameY = 0; g.worldY = 0; g.statsY = -100;
+          var mainW3 = ui(104), mainH3 = headerH - ui(14);
+          g.buttons = [mk('main', W - ui(12) - mainW3, ui(7),
+                          mainW3, mainH3)];
+          var gapP = ui(7);
+          var cardHP = Math.min(ui(76),
+            (contentH - ui(12) - gapP * (cardIds.length - 1)) /
+            cardIds.length);
+          var blockH = cardHP * cardIds.length +
+                       gapP * (cardIds.length - 1);
+          var topP = headerH + (contentH - blockH) / 2;
           for (var pi = 0; pi < cardIds.length; pi++) {
-            g.buttons.push(mk(cardIds[pi], W / 2 - pw / 2,
-              topP + pi * (cardHP + gapP), pw, cardHP));
+            g.buttons.push(mk(cardIds[pi], (W - pw3) / 2,
+              topP + pi * (cardHP + gapP), pw3, cardHP));
           }
-          /* hint kontrol cuma kalau ada ruang sisa di bawah kartu */
-          var hintCand = topP + blockHP + 20;
-          g.hintY = (!eventOn && hintCand < contentBottom - 12)
-            ? hintCand : 0;
+          g.zones.content = contentH / playH;
+          g.zones.main = mainH3 / playH;
+          g.zones.grid = blockH / playH;
+          g.bannerX = W / 2;
+          g.bannerY = headerH + ui(16);
         }
         cachedTitleGeom = g;
         return g;
@@ -16644,25 +16743,28 @@
       function charLayout() {
         var landscape = W > playH * 1.15;
         var cards = [], i, cw, ch;
-        var backW = landscape ? 168 : Math.min(220, W - 96);
-        var backH = landscape ? 40 : 46;
+        var backW = landscape ? ui(168)
+                              : Math.min(ui(220), W - ui(96));
+        var backH = ui(landscape ? 40 : 46);
         var g = {
           landscape: landscape,
-          titleY: landscape ? 28 : playH * 0.062,
-          titleSize: landscape ? clamp(playH * 0.12, 24, 32) : clamp(W * 0.09, 28, 40),
+          titleY: landscape ? ui(28) : playH * 0.062,
+          titleSize: landscape
+            ? clamp(playH * 0.12, uiFont(24), uiFont(32))
+            : clamp(W * 0.09, uiFont(28), uiFont(40)),
           cards: cards
         };
         if (landscape) {
           /* one row of nine; skin strip + back share the bottom row */
-          cw = Math.min(108, (W - 40 - 80) / CHARACTERS.length);
-          ch = Math.min(playH * 0.47, 150);
+          cw = Math.min(ui(108), (W - ui(120)) / CHARACTERS.length);
+          ch = Math.min(playH * 0.47, ui(150));
           var totalW = cw * CHARACTERS.length + 10 * (CHARACTERS.length - 1);
           var cy = playH * 0.475;
           for (i = 0; i < CHARACTERS.length; i++) {
             cards.push({ x: (W - totalW) / 2 + i * (cw + 10), y: cy - ch / 2, w: cw, h: ch });
           }
-          var stripY = playH - 64;
-          var stripW = Math.min(560, W - backW - 64);
+          var stripY = playH - ui(64);
+          var stripW = Math.min(ui(560), W - backW - ui(64));
           var shardBtnL = { id: 'shard', x: 20 + stripW - 136,
                             y: stripY + 9, w: 128, h: 38,
                             centerX: 20 + stripW - 72,
@@ -16678,12 +16780,12 @@
         } else {
           /* three columns, rows of 3/3/2 (last row centered);
              skin strip above the back button */
-          var backY = playH - backH - 16;
+          var backY = playH - backH - ui(16);
           g.back = { id: 'back', x: (W - backW) / 2, y: backY, w: backW, h: backH,
                      centerX: W / 2, centerY: backY + backH / 2 };
-          var stripH = 92;
-          var stripW2 = Math.min(440, W - 28);
-          var stripY2 = backY - stripH - 10;
+          var stripH = ui(92);
+          var stripW2 = Math.min(ui(440), W - ui(28));
+          var stripY2 = backY - stripH - ui(10);
           var btnXP = (W + stripW2) / 2 - 132;
           var shardBtnP = { id: 'shard', x: btnXP, y: stripY2 + 7,
                             w: 124, h: 36, centerX: btnXP + 62,
@@ -16694,7 +16796,7 @@
           g.skin = { x: (W - stripW2) / 2, y: stripY2, w: stripW2,
                      h: stripH, button: skinBtnP,
                      shardButton: shardBtnP };
-          cw = Math.min(114, (W - 44) / 3);
+          cw = Math.min(ui(114), (W - ui(44)) / 3);
           var availTop = playH * 0.145;
           var availBot = stripY2 - 10;
           var rowsP = Math.ceil(CHARACTERS.length / 3);
@@ -17091,17 +17193,21 @@
       /* tutorial / changelog: one centered panel, both orientations */
       function panelLayout() {
         var landscape = W > playH * 1.15;
-        var pw = landscape ? Math.min(580, W - 32) : Math.min(440, W - 32);
-        var ph = Math.min(playH - 20, landscape ? 292 : 540);
+        var pw = Math.min(ui(landscape ? 580 : 440), W - ui(32));
+        var ph = Math.min(playH - ui(20), ui(landscape ? 292 : 540));
         var px = (W - pw) / 2, py = (playH - ph) / 2;
-        var btnW = Math.min(220, pw - 64), btnH = landscape ? 44 : 50;
+        var btnW = Math.min(ui(220), pw - ui(64));
+        var btnH = ui(landscape ? 44 : 50);
         return {
           landscape: landscape,
           panel: { x: px, y: py, w: pw, h: ph },
-          next: { id: 'next', x: W / 2 - btnW / 2, y: py + ph - btnH - 16,
-                  w: btnW, h: btnH, centerX: W / 2, centerY: py + ph - btnH / 2 - 16 },
-          skip: { id: 'skip', x: px + pw - 96, y: py + 12, w: 84, h: 38,
-                  centerX: px + pw - 54, centerY: py + 31 }
+          next: { id: 'next', x: W / 2 - btnW / 2,
+                  y: py + ph - btnH - ui(16),
+                  w: btnW, h: btnH, centerX: W / 2,
+                  centerY: py + ph - btnH / 2 - ui(16) },
+          skip: { id: 'skip', x: px + pw - ui(96), y: py + ui(12),
+                  w: ui(84), h: ui(38),
+                  centerX: px + pw - ui(54), centerY: py + ui(31) }
         };
       }
 
@@ -33974,48 +34080,21 @@
         top.addColorStop(1, 'rgba(6,14,30,0)');
         ctx.fillStyle = top;
         ctx.fillRect(0, 0, W, g.quoteY + 36);
-        /* FRAME SHOWCASE HERO: blok khusus hero besar + pet
-           di samping + strip nama di dasar. Digambar di lapis
-           background (sebelum hero/pet) supaya hero di depan
-           plate; plate cukup opak biar teks/tanda world di
-           belakang frame tidak tembus nabrak hero/nama. */
+        /* TANPA FRAME (Kathleen 2026-12-13: "hapus frame
+           karakter di homescreen, frame-nya saja"): plate,
+           border, strip, aksen sudut showcase DIHAPUS.
+           Geometri showcase tetap jadi slot layout hero
+           besar + anchor pet (previewScale/pet rumus tidak
+           berubah), hero tampil langsung di world-nya.
+           Cuma bayangan lantai biar hero napak. */
         var sc = g.showcase;
-        if (sc) {
-          var plate = ctx.createLinearGradient(0, sc.y, 0,
-                                               sc.y + sc.h);
-          plate.addColorStop(0, 'rgba(8,18,36,0.52)');
-          plate.addColorStop(1, 'rgba(8,18,36,0.72)');
-          ctx.fillStyle = plate;
-          rr(sc.x, sc.y, sc.w, sc.h, 20); ctx.fill();
-          ctx.strokeStyle = hexA(selectedChar.accent, 0.65);
-          ctx.lineWidth = 1.8;
-          rr(sc.x, sc.y, sc.w, sc.h, 20); ctx.stroke();
-          /* strip nama di dasar frame */
-          ctx.fillStyle = 'rgba(6,12,26,0.55)';
-          rr(sc.x + 8, sc.y + sc.h - 34, sc.w - 16, 26, 13);
-          ctx.fill();
-          /* bayangan lantai hero */
+        if (sc && (g.landscape || menuTab === 'mode')) {
           ctx.fillStyle = 'rgba(0,0,0,0.30)';
           ctx.beginPath();
           ctx.ellipse(g.previewX, sc.y + sc.h - 38,
                       Math.max(34, g.heroW * 0.42), 8,
                       0, 0, Math.PI * 2);
           ctx.fill();
-          /* aksen sudut frame */
-          ctx.strokeStyle = hexA(selectedChar.accent, 0.95);
-          ctx.lineWidth = 3;
-          ctx.lineCap = 'round';
-          var cl = 16;
-          [[sc.x + 6, sc.y + 6, 1, 1],
-           [sc.x + sc.w - 6, sc.y + 6, -1, 1]].forEach(
-            function (c) {
-              ctx.beginPath();
-              ctx.moveTo(c[0] + cl * c[2], c[1]);
-              ctx.lineTo(c[0], c[1]);
-              ctx.lineTo(c[0], c[1] + cl * c[3]);
-              ctx.stroke();
-            });
-          ctx.lineCap = 'butt';
         }
       }
 
@@ -36335,7 +36414,7 @@
           ctx.fillStyle = 'rgba(15,118,110,0.9)';
           rr(tx5 + tw * 0.30, ty - th * 0.66, tw * 0.40, 22, 4);
           ctx.fill();
-          ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+          ctx.font = '700 ' + uiFont(11) + 'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = '#ffffff';
           ctx.fillText('RONGAWI', tx5 + tw / 2, ty - th * 0.66 + 11);
         }
@@ -37112,12 +37191,12 @@
           : (alert ? 'rgba(255,122,107,0.85)' : 'rgba(148,197,255,0.45)');
         ctx.lineWidth = 1.6;
         rr(-b.w / 2, -b.h / 2, b.w, b.h, b.h / 2); ctx.stroke();
-        var labelSize = clamp(b.h * 0.40, 16, 23);
+        var labelSize = clamp(b.h * 0.40, uiFont(16), uiFont(23));
         ctx.font = '700 ' + labelSize + 'px Fredoka, system-ui, sans-serif';
         /* shrink to fit narrow buttons (BAGIKAN / COBA LAGI row) */
         var labelW = ctx.measureText(label).width;
         if (labelW > b.w - 18) {
-          labelSize = Math.max(9, labelSize * (b.w - 18) / labelW);
+          labelSize = Math.max(uiFont(9), labelSize * (b.w - ui(18)) / labelW);
           ctx.font = '700 ' + labelSize + 'px Fredoka, system-ui, sans-serif';
           labelW = ctx.measureText(label).width;
         }
@@ -37147,38 +37226,39 @@
         grad.addColorStop(0, 'rgba(20,42,78,0.86)');
         grad.addColorStop(1, 'rgba(10,24,48,0.90)');
         ctx.fillStyle = grad;
-        rr(b.x, b.y, b.w, b.h, 16); ctx.fill();
+        rr(b.x, b.y, b.w, b.h, ui(16)); ctx.fill();
         ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.75)'
                                      : hexA(meta.color, 0.45);
         ctx.lineWidth = 1.4;
-        rr(b.x, b.y, b.w, b.h, 16); ctx.stroke();
+        rr(b.x, b.y, b.w, b.h, ui(16)); ctx.stroke();
         /* chip ikon */
-        var chip = Math.min(42, b.h - 14);
-        var chipX = b.x + 10, chipY = b.y + (b.h - chip) / 2;
+        var chip = Math.min(ui(42), b.h - ui(14));
+        var chipX = b.x + ui(10), chipY = b.y + (b.h - chip) / 2;
         ctx.fillStyle = hexA(meta.color, 0.18);
-        rr(chipX, chipY, chip, chip, 12); ctx.fill();
+        rr(chipX, chipY, chip, chip, ui(12)); ctx.fill();
         ctx.strokeStyle = hexA(meta.color, 0.65);
         ctx.lineWidth = 1.3;
-        rr(chipX, chipY, chip, chip, 12); ctx.stroke();
+        rr(chipX, chipY, chip, chip, ui(12)); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + (meta.icon.length > 1 ? 14 : 19) +
+        ctx.font = '700 ' + uiFont(meta.icon.length > 1 ? 14 : 19) +
                    'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = meta.color;
         ctx.fillText(meta.icon, chipX + chip / 2, b.y + b.h / 2 + 1);
         /* judul + specialty */
-        var textX = chipX + chip + 12;
-        var textMax = b.x + b.w - 34 - textX;
+        var textX = chipX + chip + ui(12);
+        var textMax = b.x + b.w - ui(34) - textX;
         ctx.textAlign = 'left';
-        ctx.font = '700 ' + clamp(b.h * 0.32, 15, 18) +
+        ctx.font = '700 ' + clamp(b.h * 0.32, uiFont(15), uiFont(18)) +
                    'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = meta.alert ? '#ffb3a3' : '#ffffff';
         /* subtitle: kecilin font dulu biar muat, baru wrap
            2 baris (landscape), ellipsis pilihan terakhir */
         fitTextSize(meta.sub, '500',
-                    '"IBM Plex Mono", monospace', 11, textMax, 9);
+                    '"IBM Plex Mono", monospace',
+                    uiFont(11), textMax, uiFont(9));
         var subLines = [meta.sub];
-        if (ctx.measureText(meta.sub).width > textMax && b.h >= 42) {
-          ctx.font = '500 10px "IBM Plex Mono", monospace';
+        if (ctx.measureText(meta.sub).width > textMax && b.h >= ui(42)) {
+          ctx.font = '500 ' + uiFont(10) + 'px "IBM Plex Mono", monospace';
           var words = meta.sub.split(' '), line1 = '';
           while (words.length &&
                  ctx.measureText(line1 + (line1 ? ' ' : '') + words[0])
@@ -37188,15 +37268,21 @@
           if (line1 && words.length) subLines = [line1, words.join(' ')];
         }
         var twoLine = subLines.length > 1;
-        ctx.font = '700 ' + clamp(b.h * 0.32, 15, 18) +
-                   'px Fredoka, system-ui, sans-serif';
+        var labelFs = clamp(b.h * 0.32, uiFont(15), uiFont(18));
+        ctx.font = '700 ' + labelFs + 'px Fredoka, system-ui, sans-serif';
+        while (labelFs > uiFont(10) &&
+               ctx.measureText(meta.label).width > textMax) {
+          labelFs -= 0.5;
+          ctx.font = '700 ' + labelFs + 'px Fredoka, system-ui, sans-serif';
+        }
         ctx.fillStyle = meta.alert ? '#ffb3a3' : '#ffffff';
         ctx.fillText(meta.label, textX,
-                     b.y + b.h / 2 - (twoLine ? (b.h >= 54 ? 17 : 14)
-                                              : 11));
+                     b.y + b.h / 2 - (twoLine
+                       ? ui(b.h >= ui(54) ? 17 : 14) : ui(11)));
         if (!twoLine) fitTextSize(meta.sub, '500',
-                    '"IBM Plex Mono", monospace', 11, textMax, 9);
-        else ctx.font = '500 10px "IBM Plex Mono", monospace';
+                    '"IBM Plex Mono", monospace',
+                    uiFont(11), textMax, uiFont(9));
+        else ctx.font = '500 ' + uiFont(10) + 'px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.78)';
         for (var si = 0; si < subLines.length; si++) {
           var sub = subLines[si];
@@ -37206,22 +37292,82 @@
           if (sub !== subLines[si]) sub = sub.slice(0, -1) + '…';
           ctx.fillText(sub, textX,
                        b.y + b.h / 2 + (twoLine
-                         ? (b.h >= 54 ? 3 + si * 14 : 1 + si * 13)
-                         : 12));
+                         ? ui(b.h >= ui(54) ? 3 + si * 14
+                                            : 1 + si * 13)
+                         : ui(12)));
         }
         /* chevron */
         ctx.textAlign = 'center';
-        ctx.font = '700 20px Fredoka, system-ui, sans-serif';
+        ctx.font = '700 ' + uiFont(20) + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = 'rgba(190,205,255,0.45)';
-        ctx.fillText('›', b.x + b.w - 18, b.y + b.h / 2);
+        ctx.fillText('›', b.x + b.w - ui(18), b.y + b.h / 2);
         /* badge klaim di pojok */
         if (meta.badge) {
-          var bx = b.x + b.w - 4, by = b.y + 4;
+          var bx = b.x + b.w - ui(4), by = b.y + ui(4);
           ctx.fillStyle = meta.badge === '★' ? '#ffd166' : '#ff5a4e';
-          ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(bx, by, ui(10), 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = 'rgba(6,12,26,0.9)'; ctx.lineWidth = 2;
           ctx.stroke();
           ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+          ctx.fillStyle = meta.badge === '★' ? '#3a2a05' : '#ffffff';
+          ctx.fillText(meta.badge, bx, by + 0.5);
+        }
+        ctx.restore();
+      }
+
+      /* tile grid menu (blueprint MODE 16 isi): ikon +
+         label 2 baris maks, badge klaim, specialty penuh
+         tetap di kartu tab lain + halaman modenya */
+      function drawMenuTile(b) {
+        var meta = menuCardMeta(b.id);
+        var short = { 'JUKEBOX RONGAWI': 'JUKEBOX',
+          'PENGATURAN SUARA': 'SUARA',
+          'ROGUELIKE RUN': 'ROGUELIKE',
+          'MODE RITME': 'RITME', 'APA YG BARU': 'BARU',
+          'GHOST OFF': 'GHOST' }[meta.label] || meta.label;
+        ctx.save();
+        var grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+        grad.addColorStop(0, 'rgba(20,42,78,0.86)');
+        grad.addColorStop(1, 'rgba(10,24,48,0.90)');
+        ctx.fillStyle = grad;
+        rr(b.x, b.y, b.w, b.h, ui(12)); ctx.fill();
+        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.75)'
+                                     : hexA(meta.color, 0.45);
+        ctx.lineWidth = 1.3;
+        rr(b.x, b.y, b.w, b.h, ui(12)); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + uiFont(meta.icon.length > 1 ? 13 : 17) +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = meta.color;
+        ctx.fillText(meta.icon, b.centerX, b.y + b.h * 0.30);
+        var words = short.split(' ');
+        var lines = words.length > 1 && b.w < ui(110)
+          ? [words.slice(0, Math.ceil(words.length / 2)).join(' '),
+             words.slice(Math.ceil(words.length / 2)).join(' ')]
+          : [short];
+        var ls = uiFont(10.5);
+        ctx.font = '700 ' + ls + 'px Fredoka, system-ui, sans-serif';
+        while (ls > uiFont(7.5) && lines.some(function (ln) {
+                 return ctx.measureText(ln).width > b.w - ui(8);
+               })) {
+          ls -= 0.5;
+          ctx.font = '700 ' + ls + 'px Fredoka, system-ui, sans-serif';
+        }
+        ctx.fillStyle = meta.alert ? '#ffb3a3' : '#ffffff';
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], b.centerX,
+                       b.y + b.h * (lines.length > 1
+                         ? 0.58 + i * 0.24 : 0.70));
+        }
+        if (meta.badge) {
+          var bx = b.x + b.w - ui(3), by = b.y + ui(3);
+          ctx.fillStyle = meta.badge === '★' ? '#ffd166' : '#ff5a4e';
+          ctx.beginPath();
+          ctx.arc(bx, by, ui(8.5), 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(6,12,26,0.9)'; ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.font = '700 ' + uiFont(9.5) +
+                     'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = meta.badge === '★' ? '#3a2a05' : '#ffffff';
           ctx.fillText(meta.badge, bx, by + 0.5);
         }
@@ -37233,23 +37379,22 @@
         var rank = rankInfo();
         var aset2 = activeSet();
         var items = [
-          { text: wallet + ' tempe', icon: true },
           { text: 'best ' + best },
           { text: aset2 ? aset2.icon + ' ' + aset2.gelar : rank.title,
             gold: true }
         ];
-        ctx.font = '700 11.5px "IBM Plex Mono", monospace';
+        ctx.font = '700 ' + uiFont(11.5) + 'px "IBM Plex Mono", monospace';
         var widths = items.map(function (it) {
-          return ctx.measureText(it.text).width + (it.icon ? 44 : 26);
+          return ctx.measureText(it.text).width + ui(it.icon ? 44 : 26);
         });
-        var total = widths[0] + widths[1] + widths[2] + 16;
+        var total = widths[0] + widths[1] + ui(8);
         var maxW = geom.landscape ? geom.leftW - 24 : W - 24;
         if (total > maxW) {
           /* layar sempit: buang pill best (bukan gelar turun
              baris — baris ekstra itu nabrak nama karakter) */
-          items = [items[0], items[2]];
-          widths = [widths[0], widths[2]];
-          total = widths[0] + widths[1] + 8;
+          items = [items[1]];
+          widths = [widths[1]];
+          total = widths[0];
           if (total > maxW) {
             items = [items[0]]; widths = [widths[0]];
             total = widths[0];
@@ -37257,18 +37402,18 @@
         }
         var x = geom.statsX - total / 2;
         for (var i = 0; i < items.length; i++) {
-          var w = widths[i], h = 28, y = geom.statsY - h / 2;
+          var w = widths[i], h = ui(28), y = geom.statsY - h / 2;
           ctx.fillStyle = 'rgba(8,18,36,0.90)';
           rr(x, y, w, h, h / 2); ctx.fill();
           ctx.strokeStyle = items[i].gold ? 'rgba(255,209,102,0.55)'
                                           : hexA(selectedChar.accent, 0.45);
           ctx.lineWidth = 1.2;
           rr(x, y, w, h, h / 2); ctx.stroke();
-          if (items[i].icon) drawCollectibleIcon(ctx, x + 17, geom.statsY, 10, 0.7);
+          if (items[i].icon) drawCollectibleIcon(ctx, x + ui(17), geom.statsY, ui(10), 0.7);
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = items[i].gold ? '#ffd166' : 'rgba(243,227,194,0.95)';
           ctx.fillText(items[i].text,
-                       x + w / 2 + (items[i].icon ? 9 : 0), geom.statsY + 0.5);
+                       x + w / 2 + (items[i].icon ? ui(9) : 0), geom.statsY + 0.5);
           x += w + 8;
         }
       }
@@ -37286,31 +37431,31 @@
           var active = t.tabId === menuTab;
           if (active) {
             ctx.fillStyle = hexA(selectedChar.accent, 0.20);
-            rr(t.x + 7, t.y + 6, t.w - 14, t.h - 12, 14); ctx.fill();
+            rr(t.x + ui(7), t.y + ui(6), t.w - ui(14),
+               t.h - ui(12), ui(14)); ctx.fill();
             ctx.strokeStyle = hexA(selectedChar.accent, 0.65);
             ctx.lineWidth = 1.3;
-            rr(t.x + 7, t.y + 6, t.w - 14, t.h - 12, 14); ctx.stroke();
+            rr(t.x + ui(7), t.y + ui(6), t.w - ui(14),
+               t.h - ui(12), ui(14)); ctx.stroke();
           }
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = '700 ' + (geom.landscape ? 16 : 18) +
+          ctx.font = '700 ' + uiFont(geom.landscape ? 16 : 18) +
                      'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = active ? selectedChar.accent
                                  : 'rgba(190,205,255,0.55)';
-          ctx.fillText(t.icon, t.centerX,
-                       t.y + (geom.landscape ? 18 : 22));
-          ctx.font = '700 ' + (geom.landscape ? 11 : 12) +
+          ctx.fillText(t.icon, t.centerX, t.y + t.h * 0.34);
+          ctx.font = '700 ' + uiFont(geom.landscape ? 11 : 12) +
                      'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = active ? '#ffffff' : 'rgba(190,205,255,0.60)';
-          ctx.fillText(t.label, t.centerX,
-                       t.y + t.h - (geom.landscape ? 13 : 16));
+          ctx.fillText(t.label, t.centerX, t.y + t.h * 0.78);
           var badge = menuTabBadge(t.tabId);
           if (badge && !active) {
-            var bx = t.centerX + 24, by = t.y + 13;
+            var bx = t.centerX + ui(24), by = t.y + ui(13);
             ctx.fillStyle = badge === '★' ? '#ffd166' : '#ff5a4e';
-            ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(bx, by, ui(9), 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = 'rgba(6,12,26,0.9)'; ctx.lineWidth = 2;
             ctx.stroke();
-            ctx.font = '700 10.5px Fredoka, system-ui, sans-serif';
+            ctx.font = '700 ' + uiFont(10.5) + 'px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = badge === '★' ? '#3a2a05' : '#ffffff';
             ctx.fillText(badge, bx, by + 0.5);
           }
@@ -37324,19 +37469,69 @@
            drawPet). Karakter lain + pet non-equip TIDAK
            ditampilkan di menu utama lagi — mereka tetap
            nongkrong di halaman BASE RONGAWI. */
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + geom.titleSize + 'px Fredoka, system-ui, sans-serif';
+        /* HEADER blueprint: logo kiri, tempe kanan, band
+           gelap biar papan world tidak tembus header */
+        ctx.fillStyle = 'rgba(6,14,30,0.72)';
+        ctx.fillRect(0, 0, W, geom.headerH);
+        ctx.fillStyle = hexA(selectedChar.accent, 0.35);
+        ctx.fillRect(0, geom.headerH - 1.5, W, 1.5);
+        /* pill tempe dihitung dulu, logo fit sisa ruang */
+        ctx.font = '700 ' + uiFont(12) + 'px "IBM Plex Mono", monospace';
+        var tempeTxt0 = wallet + ' tempe';
+        var tempeW0 = ctx.measureText(tempeTxt0).width + ui(44);
+        var tempeRight0 = (!geom.landscape && menuTab !== 'mode')
+          ? geom.buttons[0].x - ui(8) : W - ui(12);
+        var logoMaxW = tempeRight0 - tempeW0 - ui(8) - geom.titleX;
+        var logoSize = geom.titleSize;
+        ctx.font = '700 ' + logoSize + 'px Fredoka, system-ui, sans-serif';
+        while (logoSize > uiFont(15) &&
+               ctx.measureText('AMBALAMUSE').width > logoMaxW) {
+          logoSize -= 1;
+          ctx.font = '700 ' + logoSize + 'px Fredoka, system-ui, sans-serif';
+        }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = selectedChar.accent;
         ctx.globalAlpha = 0.9;
         ctx.fillText('AMBALAMUSE', geom.titleX + 2, geom.titleY + 3);
         ctx.globalAlpha = 1;
         ctx.fillStyle = CREAM;
         ctx.fillText('AMBALAMUSE', geom.titleX, geom.titleY);
+        var heroVisible = geom.landscape || menuTab === 'mode';
+        /* pill tempe kanan header (tab konten portrait:
+           geser kiri tombol MAIN di header) */
+        ctx.font = '700 ' + uiFont(12) + 'px "IBM Plex Mono", monospace';
+        var tempeTxt = wallet + ' tempe';
+        var tempeW = ctx.measureText(tempeTxt).width + ui(44);
+        var tempeRight = (!geom.landscape && menuTab !== 'mode')
+          ? geom.buttons[0].x - ui(8) : W - ui(12);
+        var tempeX = tempeRight - tempeW;
+        ctx.fillStyle = 'rgba(8,18,36,0.90)';
+        rr(tempeX, geom.titleY - ui(14), tempeW, ui(28), ui(14));
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,209,102,0.55)';
+        ctx.lineWidth = 1.2;
+        rr(tempeX, geom.titleY - ui(14), tempeW, ui(28), ui(14));
+        ctx.stroke();
+        drawCollectibleIcon(ctx, tempeX + ui(16), geom.titleY,
+                            ui(9), 0.7);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(tempeTxt, tempeX + tempeW / 2 + ui(8),
+                     geom.titleY + 0.5);
+        ctx.textAlign = 'center';
+        if (!heroVisible) {
+          drawMenuButton(geom.buttons[0], '▶ MAIN', true);
+          for (var ci = 1; ci < geom.buttons.length; ci++) {
+            drawMenuCard(geom.buttons[ci]);
+          }
+          drawMenuTabBar(geom);
+          return;
+        }
 
         fitTextSize(charQuote(selectedChar), '600',
                     '"IBM Plex Mono", monospace',
                     geom.quoteFont,
-                    geom.landscape ? geom.leftW - 28 : W - 40, 9);
+                    geom.showcase.w - ui(24), uiFont(9));
         /* pill OPAK + border aksen: quote tidak tembus teks
            papan world di belakangnya (PABRIK KECAP RONGAWI
            dulu tembus pill translusen 0,62 — bug Kathleen).
@@ -37344,43 +37539,59 @@
            quote ini, jadi dua lapis pertahanan. */
         var quoteW = ctx.measureText(charQuote(selectedChar)).width;
         ctx.fillStyle = 'rgba(6,12,26,0.93)';
-        rr(geom.titleX - quoteW / 2 - 12, geom.quoteY - 13,
-           quoteW + 24, 26, 13); ctx.fill();
+        rr(geom.statsX - quoteW / 2 - ui(12), geom.quoteY - ui(13),
+           quoteW + ui(24), ui(26), ui(13)); ctx.fill();
         ctx.strokeStyle = hexA(selectedChar.accent, 0.55);
         ctx.lineWidth = 1.2;
-        rr(geom.titleX - quoteW / 2 - 12, geom.quoteY - 13,
-           quoteW + 24, 26, 13); ctx.stroke();
+        rr(geom.statsX - quoteW / 2 - ui(12), geom.quoteY - ui(13),
+           quoteW + ui(24), ui(26), ui(13)); ctx.stroke();
         ctx.fillStyle = 'rgba(240,246,255,0.97)';
-        ctx.fillText(charQuote(selectedChar), geom.titleX, geom.quoteY);
+        ctx.fillText(charQuote(selectedChar), geom.statsX, geom.quoteY);
 
-        /* nama karakter: strip nama di dasar frame showcase,
-           tengah frame, tidak nempel kaki hero yg bob */
+        /* nama karakter: pill nama di bawah hero (tanpa
+           frame showcase), tidak nempel kaki hero yg bob */
         var heroName = (skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
           : selectedChar.name) +
           (charGoldOn(selectedChar) ? ' ★ EMAS' : '');
         fitTextSize(heroName, '600', '"IBM Plex Mono", monospace',
-                    13, geom.showcase.w - 44, 9);
-        /* plate nama OPAK di lapis UI (di atas kaki/helm/awan
-           hero yg menjorok ke strip nama): nama selalu kebaca */
+                    uiFont(13), geom.showcase.w - ui(44), uiFont(9));
+        /* pill nama OPAK seukuran teks di lapis UI (di atas
+           kaki/helm/awan hero yg menjorok): nama kebaca,
+           bukan strip sisa frame */
+        var nameW = Math.min(geom.showcase.w - ui(16),
+                             ctx.measureText(heroName).width + ui(28));
         ctx.fillStyle = 'rgba(6,12,26,0.92)';
-        rr(geom.showcase.x + 8, geom.showcase.y + geom.showcase.h - 34,
-           geom.showcase.w - 16, 26, 13); ctx.fill();
+        rr(geom.statsX - nameW / 2, geom.nameY - ui(13),
+           nameW, ui(26), ui(13)); ctx.fill();
         ctx.strokeStyle = hexA(selectedChar.accent, 0.35);
         ctx.lineWidth = 1;
-        rr(geom.showcase.x + 8, geom.showcase.y + geom.showcase.h - 34,
-           geom.showcase.w - 16, 26, 13); ctx.stroke();
+        rr(geom.statsX - nameW / 2, geom.nameY - ui(13),
+           nameW, ui(26), ui(13)); ctx.stroke();
         ctx.fillStyle = 'rgba(240,246,255,0.97)';
-        ctx.fillText(heroName,
-                     geom.showcase.x + geom.showcase.w / 2,
-                     geom.nameY);
+        ctx.fillText(heroName, geom.statsX, geom.nameY);
+        /* nama world di bawah nama, tanpa overlap stats */
+        var worldNames = { vm: 'VIRTUAL MACHINE RONGAWI',
+          lake: 'DANAU RONGAWI', bamboo: 'HUTAN BAMBU RONGAWI',
+          ceremony: 'LAPANGAN UPACARA RONGAWI',
+          graveyard: 'KUBURAN RONGAWI',
+          cyber: 'SERVER RONGAWI', hall: 'AULA RONGAWI',
+          mountain: 'GUNUNG RONGAWI', stream: 'RUANG STREAM RONGAWI',
+          disco: 'DISCO RONGAWI', hutan: 'HUTAN GELAP RONGAWI',
+          tebing: 'TEBING SUNGAI RONGAWI',
+          kecap: 'PABRIK KECAP RONGAWI' };
+        ctx.font = '600 ' + uiFont(10) + 'px "IBM Plex Mono", monospace';
+        ctx.fillStyle = hexA(selectedChar.accent, 0.85);
+        ctx.fillText(worldNames[selectedChar.theme] || 'RONGAWI',
+                     geom.statsX, geom.worldY);
 
         drawMenuStats(geom);
 
         /* MAIN besar + kartu tab aktif */
         drawMenuButton(geom.buttons[0], '▶  MAIN', true);
         for (var i = 1; i < geom.buttons.length; i++) {
-          drawMenuCard(geom.buttons[i]);
+          if (geom.buttons[i].tile) drawMenuTile(geom.buttons[i]);
+          else drawMenuCard(geom.buttons[i]);
         }
         drawMenuTabBar(geom);
 
@@ -37388,7 +37599,7 @@
           ctx.font = '600 11px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(255,179,163,0.95)';
           ctx.textAlign = 'right';
-          /* pojok kanan atas frame showcase, zona kosong */
+          /* pojok kanan atas area hero, zona kosong */
           ctx.fillText('suara gagal dimuat',
                        geom.showcase.x + geom.showcase.w - 12,
                        geom.showcase.y + 13);
@@ -38261,46 +38472,47 @@
         var entries = skinEntriesFor(selectedChar);
         var cols = landscape ? 2 : 1;
         var rowsN = Math.ceil(entries.length / cols);
-        var pw = landscape ? Math.min(880, W - 32)
-                           : Math.min(452, W - 24);
-        var headerH = landscape ? 52 : 62;
-        var closeH = landscape ? 40 : 46;
-        var gap = 8;
-        var rowH = landscape ? 60 : 76;
+        /* skin grid: boxing turunan uiScale (rumus proporsi) */
+        var pw = Math.min(ui(landscape ? 880 : 452),
+                          W - ui(landscape ? 32 : 24));
+        var headerH = ui(landscape ? 52 : 62);
+        var closeH = ui(landscape ? 40 : 46);
+        var gap = ui(8);
+        var rowH = ui(landscape ? 60 : 76);
         var ph = headerH + rowsN * rowH + (rowsN - 1) * gap +
-                 closeH + 26;
-        if (ph > playH - 16) {
-          rowH = Math.max(48, Math.floor(
-            (playH - 16 - headerH - closeH - 26 -
+                 closeH + ui(26);
+        if (ph > playH - ui(16)) {
+          rowH = Math.max(ui(48), Math.floor(
+            (playH - ui(16) - headerH - closeH - ui(26) -
              (rowsN - 1) * gap) / rowsN));
           ph = headerH + rowsN * rowH + (rowsN - 1) * gap +
-               closeH + 26;
+               closeH + ui(26);
         }
         var px = (W - pw) / 2, py = (playH - ph) / 2;
-        var colW = (pw - 28 - (cols - 1) * gap) / cols;
+        var colW = (pw - ui(28) - (cols - 1) * gap) / cols;
         var rows = entries.map(function (entry, i) {
           var col = i % cols, row = Math.floor(i / cols);
-          var rx = px + 14 + col * (colW + gap);
+          var rx = px + ui(14) + col * (colW + gap);
           var ry = py + headerH + row * (rowH + gap);
-          var btnW = landscape ? 104 : 112;
+          var btnW = ui(landscape ? 104 : 112);
           return {
             key: entry.key, entry: entry,
             x: rx, y: ry, w: colW, h: rowH,
             centerX: rx + colW / 2, centerY: ry + rowH / 2,
             button: { id: 'skin-' + entry.key,
-                      x: rx + colW - btnW - 8,
-                      y: ry + (rowH - 36) / 2, w: btnW, h: 36,
-                      centerX: rx + colW - btnW / 2 - 8,
+                      x: rx + colW - btnW - ui(8),
+                      y: ry + (rowH - ui(36)) / 2, w: btnW, h: ui(36),
+                      centerX: rx + colW - btnW / 2 - ui(8),
                       centerY: ry + rowH / 2 }
           };
         });
-        var closeW = Math.min(250, pw - 64);
+        var closeW = Math.min(ui(250), pw - ui(64));
         return {
           landscape: landscape, entries: entries, rows: rows,
           panel: { x: px, y: py, w: pw, h: ph },
           headerH: headerH,
           close: { id: 'skinlist-close', x: (W - closeW) / 2,
-                   y: py + ph - closeH - 12, w: closeW, h: closeH,
+                   y: py + ph - closeH - ui(12), w: closeW, h: closeH,
                    centerX: W / 2,
                    centerY: py + ph - closeH / 2 - 12 }
         };
@@ -38349,7 +38561,7 @@
         ctx.restore();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var listTitle = 'LIST SKIN ' + c.name.toUpperCase();
-        var listTitleSize = page.landscape ? 21 : 25;
+        var listTitleSize = uiFont(page.landscape ? 21 : 25);
         ctx.font = '700 ' + listTitleSize +
                    'px Fredoka, system-ui, sans-serif';
         while (listTitleSize > 13 &&
@@ -38837,9 +39049,9 @@
         ctx.lineWidth = 1.5;
         rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + clamp(p.w * 0.062, 22, 30) + 'px Fredoka, system-ui, sans-serif';
+        ctx.font = '700 ' + clamp(p.w * 0.062, uiFont(22), uiFont(30)) + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = CREAM;
-        ctx.fillText(title, W / 2, p.y + 34);
+        ctx.fillText(title, W / 2, p.y + ui(34));
       }
       function drawTutorial() {
         var page = panelLayout();
@@ -38973,6 +39185,10 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ LAYOUT BLUEPRINT MENU: homescreen header logo kiri + tempe kanan, hero besar tanpa frame + pet proporsi spesies + quote + nama world, MAIN besar, grid 16 menu (Cerita sampai Apa Yg Baru), footer tab MODE/HARIAN/KOLEKSI/PROFIL — tab lain header/konten/footer penuh, landscape hero kiri panel kanan. Tidak ada satu menu pun yg hilang',
+          '★ RUMUS PROPORSI UI: font, paginasi, boxing menu, header, dan footer sekarang semua turunan satu skala viewport (design portrait 390x760 / landscape 844x332) — ukuran konsisten di semua layar, diaudit otomatis di QA gate bareng rumus pet',
+          '★ FRAME KARAKTER HOMESCREEN DIHAPUS: hero tetap tampil besar langsung di world-nya tanpa plate/border frame, nama jadi pill kecil di bawah hero, pet tetap proporsi rumus di sampingnya',
+          '★ RUMUS SKALA PET PERMANEN: tinggi pet = tinggi karakter yg tampil x rasio spesies, satu rumus buat menu, in-game, ikon koleksi/gacha, base, dan kartu — pet biasa diturunkan lagi ~25% (kunang 0,29x, siput 0,32x, drone 0,33x, kodok 0,35x, kucing 0,38x, kelelawar 0,39x, hantu 0,42x, tempe 0,44x, Kucing Tolol eksklusif 0,51x). Naga Iblis tetap hewan gede 1,60x dan kuda Suki tetap lebih besar dari karakter (Suki naik di punggungnya), tidak ikut dikecilin',
           '★ REWORK PET LENGKAP: 5 pet sisa sheet Kathleen terpasang — Siput Tempe cangkang tempe (0,42x tinggi karakter), Kodok Danau lompat (0,46x), Drone Mini baling-baling muter (0,44x), Kelelawar Kuburan ungu sayap mengepak (0,52x), Burung Hantu sayap naik-turun (0,56x), background sheet dibersihkan transparan, animasi 4 frame di menu showcase, in-game, ikon koleksi/gacha, base, kartu. Prestige-nya bermahkota emas + glow di atas sprite baru. ATURAN PET: pet biasa cuma follow kosmetik TANPA skill — skill hanya pet eksklusif (Kucing Tolol buat Milos, Naga Iblis buat skin season Ambalanak)',
           '★ PET KUNANG + PET KUCING REWORK SHEET KATHLEEN: kunang lentera menyala sayap mengepak (proporsi mungil 0,38x tinggi karakter) dan kucing oranye belang lari-renang (0,50x, jelas di bawah karakter), animasi 4 frame utuh di menu showcase, in-game, ikon koleksi/gacha, base, dan kartu. Prestige Ratu Kunang + Kucing Sultan Rongawi pakai mahkota emas + glow di atas sprite barunya',
           '★ PET TEMPE REWORK SHEET KATHLEEN: maskot balok tempe goreng berkaki melangkah + tangan melambai, animasi 4 frame utuh di menu showcase, in-game, ikon koleksi/gacha, base, dan kartu — renderer prosedural lama cuma fallback pas frame belum ke-load. Proporsi per spesies dijaga: tinggi terlihat 0,58x tinggi karakter yg tampil, konsisten hero menu besar maupun in-game kecil. Prestige Tempe Terbang tetap bersayap putih mengepak + glow emas di atas sprite barunya',
@@ -40574,7 +40790,9 @@
             state !== 'season' && state !== 'komunitas' &&
             state !== 'base' && state !== 'kartu' &&
             state !== 'raid' && state !== 'jukebox' &&
-            state !== 'suara') drawBird();
+            state !== 'suara' &&
+            !(state === 'title' && menuTab !== 'mode' &&
+              W <= playH * 1.15)) drawBird();
         if (!legendPetEquipped()) drawPet();
         drawSetBonusFx();
         drawPowerAura();
@@ -41047,6 +41265,49 @@
         },
         qaPets: function () {
           return Object.keys(PET_SPECIES);
+        },
+        /* QA RUMUS PET: petH utk hero 100px harus = ratio*100
+           di semua spesies (gate data:application/octet-stream;base64,IyEvdXNyL2Jpbi9lbnYgbm9kZQovKiA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KICAgUUEgVEVYVCBHQVRFIEFNQkFMQU1VU0Ug4oCUIHdvcmtmbG93IHBlcm1hbmVuIHNlYmVsdW0gcHVibGlzaAogICAoS2F0aGxlZW4gMjAyNi0xMi0xMzogImNlayB0dWxpc2FuIHRhYnJha2FuLCBiaWtpbiB3b3JrZmxvdwogICB5ZyBiZW5lciwgY2FwZSBndyBidWcgcmVjZWggbXVsdSIpCgogICBHQVRFOiBzY3JlZW5zaG90IG1hdHJpeCBzZW11YSBrYXJha3RlciB4IHBlcm11a2FhbiB1dGFtYQogICAobWVudSA0IHRhYiwga2FyYWt0ZXIsIGtvbGVrc2ksIHByb2ZpbCwgaGFsYW1hbiBtZXRhLCBIVUQKICAgZ2FtZXBsYXksIHNlbXVhIHBldCkgcG9ydHJhaXQgKyBsYW5kc2NhcGUsIFBMVVMgYXVkaXQgYmJveAogICB0ZWtzIG90b21hdGlzIGRhcmkgcmVnaXN0cnkgZGkgaW5kZXguaHRtbAogICAod2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhVGV4dEF1ZGl0KToKICAgICAtIFVJLXZzLVVJIG92ZXJsYXAgICAgICAgIC0+IEdBR0FMCiAgICAgLSBiYWNrZ3JvdW5kLXZzLVVJIGxvbG9zICAtPiBHQUdBTCAocmVnaXN0cnkgaGFydXMgbWVuYWhhbikKICAgICAtIHRla3MgVUkga2VsdWFyIGxheWFyICAgIC0+IEdBR0FMCiAgICAgLSBoZXJvIG1lbnUgPCA4NHB4IHBvcnRyYWl0IC8gcGV0IHJhc2lvIG1lbGVzZXQgLT4gR0FHQUwKICAgR0FHQUwgPSBUSURBSyBQVUJMSVNILiBQZXJiYWlraSBsYXlvdXQtbnlhLCBqYW5nYW4gdGFtYmFoCiAgIGFsbG93bGlzdCBrZWN1YWxpIHBhc2FuZ2FuIHRla3MgeWcgbWVtYW5nIHNlbmdhamEgYmVybGFwaXMKICAgKHR1bGlzIGFsYXNhbm55YSBkaSBBTExPVyBkaSBiYXdhaCkuCgogICBQYWthaTogIG5vZGUgYXNzZXRzL3FhLXRleHQtZ2F0ZS5tanMgW291dERpcl0KICAgRW52OiAgICBRQV9DSFJPTUU9L3BhdGgvY2hyb21lICBRQV9QTEFZV1JJR0hUPS9wYXRoL3BsYXl3cmlnaHQKICAgPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ICovCmltcG9ydCBodHRwIGZyb20gJ25vZGU6aHR0cCc7CmltcG9ydCBmcyBmcm9tICdub2RlOmZzJzsKaW1wb3J0IHBhdGggZnJvbSAnbm9kZTpwYXRoJzsKaW1wb3J0IHsgZmlsZVVSTFRvUGF0aCB9IGZyb20gJ25vZGU6dXJsJzsKCmNvbnN0IHJvb3QgPSBwYXRoLnJlc29sdmUocGF0aC5kaXJuYW1lKGZpbGVVUkxUb1BhdGgoaW1wb3J0Lm1ldGEudXJsKSksICcuLicpOwpjb25zdCBvdXREaXIgPSBwcm9jZXNzLmFyZ3ZbMl0gfHwgcGF0aC5qb2luKHJvb3QsICdxYS10ZXh0LWdhdGUtb3V0Jyk7CmZzLm1rZGlyU3luYyhvdXREaXIsIHsgcmVjdXJzaXZlOiB0cnVlIH0pOwoKLyogcGFzYW5nYW4gVUkgeWcgc2VuZ2FqYSBiZXJsYXBpcyAoYWxhc2FuIHdhamliKSAqLwpjb25zdCBBTExPVyA9IFsKICAvLyBjb250b2g6IHsgYTogJ0FNQkFMQU1VU0UnLCBiOiAnQU1CQUxBTVVTRScsIHdoeTogJ3NoYWRvdyBqdWR1bCcgfSwKXTsKY29uc3QgYWxsb3dlZCA9IChwKSA9PiBBTExPVy5zb21lKCh4KSA9PgogICh4LmEgPT09IHAuYSAmJiB4LmIgPT09IHAuYikgfHwgKHguYSA9PT0gcC5iICYmIHguYiA9PT0gcC5hKSk7CgovKiBSVU1VUyBTS0FMQSBQRVQgUEVSTUFORU4gKEthdGhsZWVuIDIwMjYtMTItMTMpOgogICBwZXRIID0gaGVyb0Rpc3BsYXllZEggeCBzcGVjaWVzUmF0aW8gZGkgc2VtdWEgcGVybXVrYWFuLgogICBHYXRlIGdhZ2FsIGthbGF1IHJhc2lvIHJlbmRlciBtZW51L2luLWdhbWUgbWVsZXNldCBkYXJpCiAgIHRhYmVsIGluaSwgYXRhdSBxYVBldFNjYWxlIChwZXRIIGhlcm8gMTAwcHgpIHRpZGFrIGVrc2FrLgogICBOYWdhIElibGlzIDEsNjAgKyBrdWRhIFN1a2kgPSBoZXdhbiBnZWRlLCB0aWRhayBkaXR1cnVua2FuLiAqLwpjb25zdCBQRVRfUkFUSU8gPSB7CiAgJ3BldC1rdW5hbmcnOiAwLjI5LCAncGV0LXNpcHV0LXRlbXBlJzogMC4zMiwgJ3BldC1kcm9uZSc6IDAuMzMsCiAgJ3BldC1rb2Rvayc6IDAuMzUsICdwZXQta3VjaW5nJzogMC4zOCwgJ3BldC1rZWxlbGF3YXInOiAwLjM5LAogICdwZXQtYnVydW5nLWhhbnR1JzogMC40MiwgJ3BldC10ZW1wZSc6IDAuNDQsCiAgJ3BldC1rdWNpbmctdG9sb2wnOiAwLjUxLCAncGV0LWxlZ2VuZC1uYWdhJzogMS42MCwKfTsKZnVuY3Rpb24gcGV0UmF0aW9GYWlsKGhlcm8pIHsKICBpZiAoIWhlcm8ucGV0SWQgfHwgIShoZXJvLnBldElkIGluIFBFVF9SQVRJTykpIHJldHVybiBudWxsOwogIGNvbnN0IHdhbnQgPSBQRVRfUkFUSU9baGVyby5wZXRJZF07CiAgcmV0dXJuIE1hdGguYWJzKGhlcm8ucGV0UmF0aW8gLSB3YW50KSA+IDAuMDE1CiAgICA/IHsgZmFpbDogYHJhc2lvIHBldCAke2hlcm8ucGV0SWR9ICR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDMpfSAhPSAke3dhbnR9YCB9CiAgICA6IG51bGw7Cn0KCmNvbnN0IE1JTUUgPSB7ICcuaHRtbCc6ICd0ZXh0L2h0bWwnLCAnLmpzJzogJ3RleHQvamF2YXNjcmlwdCcsCiAgJy5tanMnOiAndGV4dC9qYXZhc2NyaXB0JywgJy5wbmcnOiAnaW1hZ2UvcG5nJywgJy5qcGcnOiAnaW1hZ2UvanBlZycsCiAgJy53ZWJwJzogJ2ltYWdlL3dlYnAnLCAnLm1wMyc6ICdhdWRpby9tcGVnJywgJy5qc29uJzogJ2FwcGxpY2F0aW9uL2pzb24nIH07CmNvbnN0IHNlcnZlciA9IGh0dHAuY3JlYXRlU2VydmVyKChyZXEsIHJlcykgPT4gewogIGNvbnN0IHVybCA9IGRlY29kZVVSSUNvbXBvbmVudChyZXEudXJsLnNwbGl0KCc/JylbMF0pOwogIGNvbnN0IGZpbGUgPSBwYXRoLmpvaW4ocm9vdCwgdXJsID09PSAnLycgPyAnaW5kZXguaHRtbCcgOiB1cmwpOwogIGlmICghZmlsZS5zdGFydHNXaXRoKHJvb3QpIHx8ICFmcy5leGlzdHNTeW5jKGZpbGUpIHx8CiAgICAgIGZzLnN0YXRTeW5jKGZpbGUpLmlzRGlyZWN0b3J5KCkpIHsgcmVzLndyaXRlSGVhZCg0MDQpOyByZXMuZW5kKCk7IHJldHVybjsgfQogIHJlcy53cml0ZUhlYWQoMjAwLCB7ICdjb250ZW50LXR5cGUnOiBNSU1FW3BhdGguZXh0bmFtZShmaWxlKV0gfHwgJ2FwcGxpY2F0aW9uL29jdGV0LXN0cmVhbScgfSk7CiAgZnMuY3JlYXRlUmVhZFN0cmVhbShmaWxlKS5waXBlKHJlcyk7Cn0pOwphd2FpdCBuZXcgUHJvbWlzZSgocikgPT4gc2VydmVyLmxpc3RlbigwLCAnMTI3LjAuMC4xJywgcikpOwpjb25zdCBiYXNlID0gYGh0dHA6Ly8xMjcuMC4wLjE6JHtzZXJ2ZXIuYWRkcmVzcygpLnBvcnR9L2A7Cgphc3luYyBmdW5jdGlvbiBsb2FkUGxheXdyaWdodCgpIHsKICBjb25zdCBjYW5kaWRhdGVzID0gW3Byb2Nlc3MuZW52LlFBX1BMQVlXUklHSFQsICdwbGF5d3JpZ2h0JywKICAgICcvb3B0L211c2UvYXNzZXRzL3NwYWNlcy90cy1ydW50aW1lL2Rpc3Qvbm9kZV9tb2R1bGVzL3BsYXl3cmlnaHQvaW5kZXgubWpzJ107CiAgZm9yIChjb25zdCBjIG9mIGNhbmRpZGF0ZXMpIHsKICAgIGlmICghYykgY29udGludWU7CiAgICB0cnkgeyByZXR1cm4gYXdhaXQgaW1wb3J0KGMpOyB9IGNhdGNoIHsgLyogbmV4dCAqLyB9CiAgfQogIHRocm93IG5ldyBFcnJvcigncGxheXdyaWdodCB0aWRhayBrZXRlbXU7IHNldCBRQV9QTEFZV1JJR0hUJyk7Cn0KY29uc3QgeyBjaHJvbWl1bSB9ID0gYXdhaXQgbG9hZFBsYXl3cmlnaHQoKTsKY29uc3QgZXhlID0gcHJvY2Vzcy5lbnYuUUFfQ0hST01FIHx8IHVuZGVmaW5lZDsgLyogZGVmYXVsdDogY2hyb21pdW0gYnVuZGxlZCBwbGF5d3JpZ2h0ICovCmNvbnN0IGJyb3dzZXIgPSBhd2FpdCBjaHJvbWl1bS5sYXVuY2goeyBleGVjdXRhYmxlUGF0aDogZXhlLAogIGFyZ3M6IFsnLS1hdXRvcGxheS1wb2xpY3k9bm8tdXNlci1nZXN0dXJlLXJlcXVpcmVkJ10gfSk7Cgpjb25zdCByZXN1bHRzID0gW107CmxldCBmYWlsdXJlcyA9IDA7CmZ1bmN0aW9uIHJlY29yZChuYW1lLCBhdWRpdCwgZXh0cmEpIHsKICBjb25zdCB1aVVpID0gKGF1ZGl0LnVpVWkgfHwgW10pLmZpbHRlcigocCkgPT4gIWFsbG93ZWQocCkpOwogIGNvbnN0IGJhZCA9IHVpVWkubGVuZ3RoIHx8IGF1ZGl0LmJnVWkubGVuZ3RoIHx8IGF1ZGl0Lm9mZnNjcmVlbi5sZW5ndGggfHwKICAgICAgICAgICAgICAoZXh0cmEgJiYgZXh0cmEuZmFpbCk7CiAgaWYgKGJhZCkgZmFpbHVyZXMrKzsKICByZXN1bHRzLnB1c2goeyBuYW1lLCBvazogIWJhZCwgdWlVaSwgYmdVaTogYXVkaXQuYmdVaSwKICAgICAgICAgICAgICAgICBvZmZzY3JlZW46IGF1ZGl0Lm9mZnNjcmVlbiwKICAgICAgICAgICAgICAgICBzdXBwcmVzc2VkOiBhdWRpdC5zdXBwcmVzc2VkLCBjb3VudHM6IGF1ZGl0LmNvdW50cywKICAgICAgICAgICAgICAgICBleHRyYTogZXh0cmEgfHwgbnVsbCB9KTsKICBjb25zb2xlLmxvZyhgJHtiYWQgPyAnRkFJTCcgOiAnb2sgICd9ICR7bmFtZX1gICsKICAgICh1aVVpLmxlbmd0aCA/IGAgdWlVaT0ke0pTT04uc3RyaW5naWZ5KHVpVWkpfWAgOiAnJykgKwogICAgKGF1ZGl0LmJnVWkubGVuZ3RoID8gYCBiZ1VpPSR7SlNPTi5zdHJpbmdpZnkoYXVkaXQuYmdVaSl9YCA6ICcnKSArCiAgICAoYXVkaXQub2Zmc2NyZWVuLmxlbmd0aCA/IGAgb2ZmPSR7SlNPTi5zdHJpbmdpZnkoYXVkaXQub2Zmc2NyZWVuKX1gIDogJycpICsKICAgIChleHRyYSAmJiBleHRyYS5mYWlsID8gYCAke2V4dHJhLmZhaWx9YCA6ICcnKSk7Cn0KCmFzeW5jIGZ1bmN0aW9uIHNldHRsZShwYWdlLCBtcyA9IDQ1MCkgewogIGF3YWl0IHBhZ2Uud2FpdEZvclRpbWVvdXQobXMpOwogIC8qIGR1YSBmcmFtZSBsYWdpOiB6b25hIFVJIGZyYW1lIHNlYmVsdW1ueWEgc3VkYWggdGVyaXNpLAogICAgIHN1cHByZXNzaW9uIGJhY2tncm91bmQgYWt0aWYgcGVudWggKi8KICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IG5ldyBQcm9taXNlKChyKSA9PgogICAgcmVxdWVzdEFuaW1hdGlvbkZyYW1lKCgpID0+IHJlcXVlc3RBbmltYXRpb25GcmFtZShyKSkpKTsKfQphc3luYyBmdW5jdGlvbiBzaG90KHBhZ2UsIG5hbWUpIHsKICBhd2FpdCBwYWdlLnNjcmVlbnNob3QoeyBwYXRoOiBwYXRoLmpvaW4ob3V0RGlyLCBuYW1lICsgJy5wbmcnKSB9KTsKICByZXR1cm4gcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFUZXh0QXVkaXQoKSk7Cn0KCmZvciAoY29uc3QgdnAgb2YgW3sgaWQ6ICdwb3J0cmFpdCcsIHdpZHRoOiAzOTAsIGhlaWdodDogODQ0IH0sCiAgICAgICAgICAgICAgICAgIHsgaWQ6ICdsYW5kc2NhcGUnLCB3aWR0aDogODQ0LCBoZWlnaHQ6IDM5MCB9XSkgewogIGNvbnN0IHBhZ2UgPSBhd2FpdCBicm93c2VyLm5ld1BhZ2UoeyB2aWV3cG9ydDogdnAgfSk7CiAgcGFnZS5vbigncGFnZWVycm9yJywgKGUpID0+IHsgZmFpbHVyZXMrKzsgY29uc29sZS5sb2coJ1BBR0VFUlJPUicsIHZwLmlkLCBlLm1lc3NhZ2UpOyB9KTsKICBhd2FpdCBwYWdlLmdvdG8oYmFzZSwgeyB3YWl0VW50aWw6ICdsb2FkJyB9KTsKICBhd2FpdCBwYWdlLndhaXRGb3JGdW5jdGlvbigoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18pOwogIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgY29uc3QgQSA9IHdpbmRvdy5fX0FNQkFMQU1VU0VfXzsKICAgIEEuZGVidWdTZXRXYWxsZXQoOTk5OTkpOwogICAgQS5kZWJ1Z0dyYW50Q2hhcmFjdGVyKCdzdWtpLWxpYXInLCAncWEnKTsKICAgIEEuZGVidWdHcmFudEl0ZW0oJ3BldC10ZW1wZScpOwogICAgQS5kZWJ1Z09wZW5QYWdlKCd0aXRsZScpOwogIH0pOwogIGF3YWl0IHNldHRsZShwYWdlLCA5MDApOwoKICAvKiBydW11cyBwZXQgZWtzYWs6IHBldEgoaGVybz0xMDApID0gcmF0aW8geCAxMDAgc2VtdWEgc3Blc2llcyAqLwogIGNvbnN0IHNjYWxlID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PgogICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhUGV0U2NhbGUoKSk7CiAgY29uc3Qgc2NhbGVCYWQgPSBzY2FsZS5maWx0ZXIoKHgpID0+CiAgICAhKHguaWQgaW4gUEVUX1JBVElPKSB8fAogICAgTWF0aC5hYnMoeC5yYXRpbyAtIFBFVF9SQVRJT1t4LmlkXSkgPiAwLjAwMSB8fAogICAgTWF0aC5hYnMoeC5wZXRIMTAwIC0gUEVUX1JBVElPW3guaWRdICogMTAwKSA+IDAuMDEpOwogIHJlY29yZChgJHt2cC5pZH0gcnVtdXMgcGV0IGAgKwogICAgICAgICBzY2FsZS5tYXAoKHgpID0+IGAke3guaWQucmVwbGFjZSgncGV0LScsICcnKX09JHt4LnJhdGlvfWApLmpvaW4oJyAnKSwKICAgICAgICAgeyB1aVVpOiBbXSwgYmdVaTogW10sIG9mZnNjcmVlbjogW10sIHN1cHByZXNzZWQ6IDAsIGNvdW50czoge30gfSwKICAgICAgICAgc2NhbGVCYWQubGVuZ3RoCiAgICAgICAgICAgPyB7IGZhaWw6IGBxYVBldFNjYWxlIG1lbGVzZXQgJHtKU09OLnN0cmluZ2lmeShzY2FsZUJhZCl9YCB9CiAgICAgICAgICAgOiBudWxsKTsKCiAgLyogUlVNVVMgUFJPUE9SU0kgVUkgKyBCTFVFUFJJTlQgTUVOVTogem9uYSBoZWFkZXIvaGVyby8KICAgICBNQUlOL2dyaWQvZm9vdGVyIHR1cnVuYW4gdmlld3BvcnQsIGZvbnQvcGFnaW5hc2kvbWVudQogICAgIGJveGluZyB0dXJ1bmFuIHVpU2NhbGUsIHNlbXVhIG1lbnUgZXhpc3RpbmcgdGV0YXAgYWRhICovCiAgY29uc3QgdSA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhVWlTY2FsZSgpKTsKICBjb25zdCBuZWFyID0gKHYsIGRlc2lnbikgPT4gTWF0aC5hYnModiAvIHUuc2NhbGUgLSBkZXNpZ24pIDw9IGRlc2lnbiAqIDAuMDIgKyAwLjY7CiAgY29uc3QgdWlCYWQgPSBbXTsKICBpZiAoISh1LnNjYWxlID49IDAuODAgJiYgdS5zY2FsZSA8PSAxLjMwKSkgdWlCYWQucHVzaChgc2NhbGU9JHt1LnNjYWxlfWApOwogIGlmICghbmVhcih1LmJhY2tILCB1LmxhbmRzY2FwZSA/IDQwIDogNDYpKSB1aUJhZC5wdXNoKGBiYWNrSD0ke3UuYmFja0h9YCk7CiAgaWYgKCFuZWFyKHUucGFnZXJXLCA5MikgfHwgIW5lYXIodS5wYWdlckgsIDM2KSkKICAgIHVpQmFkLnB1c2goYHBhZ2VyPSR7dS5wYWdlcld9eCR7dS5wYWdlckh9YCk7CiAgaWYgKCEodS50aXRsZVNpemUgLyB1LnNjYWxlID49IDE5ICYmIHUudGl0bGVTaXplIC8gdS5zY2FsZSA8PSAzMikpCiAgICB1aUJhZC5wdXNoKGB0aXRsZUZvbnQ9JHt1LnRpdGxlU2l6ZX1gKTsKICBpZiAoISh1LnF1b3RlRm9udCAvIHUuc2NhbGUgPj0gMTAuNSAmJiB1LnF1b3RlRm9udCAvIHUuc2NhbGUgPD0gMTUuNSkpCiAgICB1aUJhZC5wdXNoKGBxdW90ZUZvbnQ9JHt1LnF1b3RlRm9udH1gKTsKICBpZiAoISh1LmZvbnRCdG4gLyB1LnNjYWxlID49IDE1LjUgJiYgdS5mb250QnRuIC8gdS5zY2FsZSA8PSAyMy41KSkKICAgIHVpQmFkLnB1c2goYGZvbnRCdG49JHt1LmZvbnRCdG59YCk7CiAgaWYgKCEodS5oZWFkZXJIIC8gdS5IID49IDAuMDMgJiYgdS5oZWFkZXJIIC8gdS5IIDw9IDAuMDkpKQogICAgdWlCYWQucHVzaChgaGVhZGVyVk09JHt1LmhlYWRlckh9LyR7dS5IfWApOwogIGNvbnN0IHogPSB1LnpvbmVzIHx8IHt9OwogIGNvbnN0IHpvbmVOZWFyID0gKHYsIHdhbnQsIHRvbCwgbmFtZSkgPT4gewogICAgaWYgKHYgPT0gbnVsbCB8fCBNYXRoLmFicyh2IC0gd2FudCkgPiB0b2wpCiAgICAgIHVpQmFkLnB1c2goYCR7bmFtZX09JHt2ICYmIHYudG9GaXhlZCgzKX0hPSR7d2FudH1gKTsKICB9OwogIGlmICh1LmxhbmRzY2FwZSkgewogICAgem9uZU5lYXIoei5oZWFkZXIsIDAuMTIsIDAuMDE1LCAnaGVhZGVyJyk7CiAgICB6b25lTmVhcih6LmZvb3RlciwgMC4xMiwgMC4wMTUsICdmb290ZXInKTsKICAgIHpvbmVOZWFyKHouaGVyb1csIDAuNTUsIDAuMDIsICdoZXJvVycpOwogICAgem9uZU5lYXIoei5wYW5lbFcsIDAuNDUsIDAuMDIsICdwYW5lbFcnKTsKICB9IGVsc2UgewogICAgem9uZU5lYXIoei5oZWFkZXIsIDAuMDgsIDAuMDE1LCAnaGVhZGVyJyk7CiAgICB6b25lTmVhcih6Lmhlcm8sIDAuNDcsIDAuMDIsICdoZXJvJyk7IC8qIGJsdWVwcmludCA0MiArIHNpc2EgKi8KICAgIHpvbmVOZWFyKHoubWFpbiwgMC4wNzUsIDAuMDIsICdtYWluJyk7CiAgICB6b25lTmVhcih6LmdyaWQsIDAuMjgsIDAuMDMsICdncmlkJyk7IC8qIGJsdWVwcmludCAyNCArIHNpc2EgKi8KICAgIHpvbmVOZWFyKHouZm9vdGVyLCAwLjA3LCAwLjAxNSwgJ2Zvb3RlcicpOwogIH0KICBjb25zdCBtYyA9IHUubWVudUNvdW50cyB8fCB7fTsKICBpZiAobWMubW9kZSAhPT0gMTYgfHwgbWMuaGFyaWFuICE9PSA3IHx8IG1jLmtvbGVrc2kgIT09IDUgfHwKICAgICAgbWMucHJvZmlsICE9PSA5KSB1aUJhZC5wdXNoKGBtZW51Q291bnRzPSR7SlNPTi5zdHJpbmdpZnkobWMpfWApOwogIGNvbnN0IGRpc3RpbmN0ID0gbmV3IFNldCh1Lm1lbnVJZHMgfHwgW10pOwogIGZvciAoY29uc3QgaWQgb2YgWydjZXJpdGEnLCd2ZXJzdXMnLCdib3QnLCd0dXJuYW1lbicsJ2Jvc3NydXNoJywKICAgICdyaXRtZScsJ3JvZ3VlJywnZ2hvc3QnLCdyYWlkJywnZ2FjaGEnLCdiYXNlJywnZm90bycsJ2p1a2Vib3gnLAogICAgJ2NhcmEnLCdzdWFyYScsJ2JhcnUnLCd0YW50YW5nYW4nLCdzZWFzb24nLCdrb211bml0YXMnLCdsaWdhJywKICAgICdrYWxlbmRlcicsJ3BhcGFuJywna2FyYWt0ZXInLCd0cmFpbCcsJ2tvbGVrc2knLCdwZW5jYXBhaWFuJywKICAgICdwcm9maWwnLCdrYXJ0dScsJ2RibHRhcCddKQogICAgaWYgKCFkaXN0aW5jdC5oYXMoaWQpKSB1aUJhZC5wdXNoKGBtZW51IGhpbGFuZyAke2lkfWApOwogIHJlY29yZChgJHt2cC5pZH0gYmx1ZXByaW50K3J1bXVzIFVJIHNjYWxlPSR7dS5zY2FsZS50b0ZpeGVkKDMpfSBgICsKICAgICAgICAgYHpvbmEgaGVhZGVyPSR7KHouaGVhZGVyKjEwMCkudG9GaXhlZCgwKX0lIGAgKwogICAgICAgICAodS5sYW5kc2NhcGUgPyBgaGVyb1c9JHsoei5oZXJvVyoxMDApLnRvRml4ZWQoMCl9JSBwYW5lbD0keyh6LnBhbmVsVyoxMDApLnRvRml4ZWQoMCl9JSBgCiAgICAgICAgICAgICAgICAgICAgICA6IGBoZXJvPSR7KHouaGVybyoxMDApLnRvRml4ZWQoMCl9JSBtYWluPSR7KHoubWFpbioxMDApLnRvRml4ZWQoMCl9JSBncmlkPSR7KHouZ3JpZCoxMDApLnRvRml4ZWQoMCl9JSBgKSArCiAgICAgICAgIGBmb290ZXI9JHsoei5mb290ZXIqMTAwKS50b0ZpeGVkKDApfSUgbWVudT0ke2Rpc3RpbmN0LnNpemV9IGAgKwogICAgICAgICBgcGFnZXI9JHtNYXRoLnJvdW5kKHUucGFnZXJXKX14JHtNYXRoLnJvdW5kKHUucGFnZXJIKX0gYCArCiAgICAgICAgIGBmb250IGp1ZHVsPSR7dS50aXRsZVNpemV9IHRvbWJvbD0ke3UuZm9udEJ0bi50b0ZpeGVkKDEpfWAsCiAgICAgICAgIHsgdWlVaTogW10sIGJnVWk6IFtdLCBvZmZzY3JlZW46IFtdLCBzdXBwcmVzc2VkOiAwLCBjb3VudHM6IHt9IH0sCiAgICAgICAgIHVpQmFkLmxlbmd0aCA/IHsgZmFpbDogYGJsdWVwcmludC9VSSBtZWxlc2V0ICR7dWlCYWQuam9pbignICcpfWAgfSA6IG51bGwpOwoKICBjb25zdCBjaGFycyA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhQ2hhcmFjdGVycygpKTsKICBmb3IgKGNvbnN0IGNoYXJJZCBvZiBjaGFycykgewogICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoaWQpID0+IHsKICAgICAgY29uc3QgQSA9IHdpbmRvdy5fX0FNQkFMQU1VU0VfXzsKICAgICAgQS5kZWJ1Z0dyYW50SXRlbShpZCA9PT0gJ21pbG9zJyA/ICdwZXQta3VjaW5nLXRvbG9sJyA6ICdwZXQtdGVtcGUnKTsKICAgICAgQS5zZWxlY3RDaGFyYWN0ZXIoaWQpOwogICAgICBBLnFhT3BlblRhYignbW9kZScpOwogICAgfSwgY2hhcklkKTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCA2NTApOwogICAgY29uc3QgaGVybyA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhSGVyb1BldCgpKTsKICAgIGNvbnN0IGF1ZGl0ID0gYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tbWVudS0ke2NoYXJJZH1gKTsKICAgIGNvbnN0IG1pbkhlcm8gPSB2cC5pZCA9PT0gJ3BvcnRyYWl0JyA/IDg0IDogNjI7CiAgICByZWNvcmQoYCR7dnAuaWR9IG1lbnUgJHtjaGFySWR9IGhlcm9IPSR7TWF0aC5yb3VuZChoZXJvLmhlcm9IKX0gYCArCiAgICAgICAgICAgYHBldD0ke2hlcm8ucGV0SWR9IHJhdGlvPSR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDIpfWAsIGF1ZGl0LAogICAgICBoZXJvLmhlcm9IIDwgbWluSGVybyA/IHsgZmFpbDogYGhlcm8gbWVudSBrZWtlY2lsYW4gJHtNYXRoLnJvdW5kKGhlcm8uaGVyb0gpfTwke21pbkhlcm99YCB9CiAgICAgICAgOiBwZXRSYXRpb0ZhaWwoaGVybykpOwoKICAgIC8qIGdhbWVwbGF5IEhVRCBrYXJha3RlciBpbmkgKi8KICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhU3RhcnRQbGF5aW5nKCkpOwogICAgZm9yIChsZXQgaSA9IDA7IGkgPCAzOyBpKyspIHsKICAgICAgYXdhaXQgcGFnZS53YWl0Rm9yVGltZW91dCg0MjApOwogICAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5wcmVzcygpKTsKICAgIH0KICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnNldFFhRnJlZXplKHRydWUpKTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCAxMjApOwogICAgY29uc3QgZ0F1ZGl0ID0gYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tZ2FtZS0ke2NoYXJJZH1gKTsKICAgIGNvbnN0IGdIZXJvID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFIZXJvUGV0KCkpOwogICAgcmVjb3JkKGAke3ZwLmlkfSBnYW1lICR7Y2hhcklkfSBjaGFySD0ke01hdGgucm91bmQoZ0hlcm8uY2hhclJlbmRlckgpfSBgICsKICAgICAgICAgICBgcGV0UmF0aW89JHtnSGVyby5wZXRSYXRpby50b0ZpeGVkKDIpfWAsIGdBdWRpdCwKICAgICAgICAgICBwZXRSYXRpb0ZhaWwoZ0hlcm8pKTsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uc2V0UWFGcmVlemUoZmFsc2UpOwogICAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdPcGVuUGFnZSgndGl0bGUnKTsKICAgIH0pOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDM1MCk7CiAgfQoKICAvKiBwZXJtdWthYW4gdXRhbWE6IHRhYiBtZW51ICsgaGFsYW1hbiBtZXRhIChSZXphIEtlY2FwOgogICAgIHdvcmxkIHRlcmFuZyArIHBhcGFuIHBhYnJpaywga2FzdXMgdGFicmFrYW4gYXNsaW55YSkgKi8KICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHsKICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5zZWxlY3RDaGFyYWN0ZXIoJ3JlemEta2VjYXAnKTsKICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z0dyYW50SXRlbSgncGV0LXRlbXBlJyk7CiAgfSk7CiAgZm9yIChjb25zdCB0YWIgb2YgWydtb2RlJywgJ2hhcmlhbicsICdrb2xla3NpJywgJ3Byb2ZpbCddKSB7CiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCh0KSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFPcGVuVGFiKHQpLCB0YWIpOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDUwMCk7CiAgICByZWNvcmQoYCR7dnAuaWR9IHRhYiAke3RhYn1gLAogICAgICAgICAgIGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXRhYi0ke3RhYn1gKSwgbnVsbCk7CiAgfQogIGZvciAoY29uc3QgcGcgb2YgWydjaGFyYWN0ZXJzJywgJ2tvbGVrc2knLCAncHJvZmlsZScsICdsZWFkZXJib2FyZCcsCiAgICAgICAgICAgICAgICAgICAgJ2RhaWx5JywgJ2FjaGlldmVtZW50cycsICdnYWNoYScsICdzZWFzb24nLCAncmFpZCcsCiAgICAgICAgICAgICAgICAgICAgJ2p1a2Vib3gnLCAnc3VhcmEnLCAnc3RvcnknLCAndHJhaWxzaG9wJywgJ2xpZ2EnLAogICAgICAgICAgICAgICAgICAgICdrYWxlbmRlcicsICdrb211bml0YXMnLCAnYmFzZScsICdrYXJ0dScsICdmdXNpb24nLAogICAgICAgICAgICAgICAgICAgICdnaG9zdHNoYXJlJywgJ2R1ZWxzZXR1cCcsICd2ZXJzdXNzZWxlY3QnLCAnY2hhbmdlbG9nJ10pIHsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKHApID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z09wZW5QYWdlKHApLCBwZyk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNTAwKTsKICAgIHJlY29yZChgJHt2cC5pZH0gcGFnZSAke3BnfWAsCiAgICAgICAgICAgYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tcGFnZS0ke3BnfWApLCBudWxsKTsKICB9CiAgLyogc2VtdWEgcGV0IGRpIG1lbnUgKHByb3BvcnNpIHBlciBzcGVzaWVzKSAqLwogIGNvbnN0IHBldHMgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYVBldHMoKSk7CiAgZm9yIChjb25zdCBwZXRJZCBvZiBwZXRzKSB7CiAgICBjb25zdCBvayA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKGlkKSA9PiB7CiAgICAgIGNvbnN0IEEgPSB3aW5kb3cuX19BTUJBTEFNVVNFX187CiAgICAgIEEuc2VsZWN0Q2hhcmFjdGVyKGlkID09PSAncGV0LWt1Y2luZy10b2xvbCcgPyAnbWlsb3MnCiAgICAgICAgOiBpZCA9PT0gJ3BldC1sZWdlbmQtbmFnYScgPyAnYW1iYWxhbmFrJyA6ICdhbWJhbGFtdXNlJyk7CiAgICAgIGNvbnN0IGdyYW50ZWQgPSBBLmRlYnVnR3JhbnRJdGVtKGlkKTsKICAgICAgQS5xYU9wZW5UYWIoJ21vZGUnKTsKICAgICAgcmV0dXJuIGdyYW50ZWQ7CiAgICB9LCBwZXRJZCk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNjUwKTsKICAgIGNvbnN0IGhlcm8gPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYUhlcm9QZXQoKSk7CiAgICBjb25zdCBhdWRpdCA9IGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXBldC0ke3BldElkfWApOwogICAgcmVjb3JkKGAke3ZwLmlkfSBwZXQgJHtwZXRJZH0gZXF1aXA9JHtva30gcmF0aW89JHtoZXJvLnBldFJhdGlvLnRvRml4ZWQoMil9YCwKICAgICAgICAgICBhdWRpdCwgaGVyby5wZXRJZCA9PT0gcGV0SWQgPyBwZXRSYXRpb0ZhaWwoaGVybykgOiBudWxsKTsKICB9CiAgLyogcG9wdXAgdXBkYXRlIGRpIGF0YXMgbWVudSAqLwogIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLmRlYnVnT3BlblBhZ2UoJ3RpdGxlJyk7CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdUcmlnZ2VyVXBkYXRlKCk7CiAgfSk7CiAgYXdhaXQgc2V0dGxlKHBhZ2UsIDYwMCk7CiAgcmVjb3JkKGAke3ZwLmlkfSBwb3B1cCB1cGRhdGVgLAogICAgICAgICBhd2FpdCBzaG90KHBhZ2UsIGAke3ZwLmlkfS1wb3B1cC11cGRhdGVgKSwgbnVsbCk7CgogIGF3YWl0IHBhZ2UuY2xvc2UoKTsKfQoKYXdhaXQgYnJvd3Nlci5jbG9zZSgpOwpzZXJ2ZXIuY2xvc2UoKTsKZnMud3JpdGVGaWxlU3luYyhwYXRoLmpvaW4ob3V0RGlyLCAncmVwb3J0Lmpzb24nKSwKICAgICAgICAgICAgICAgICBKU09OLnN0cmluZ2lmeSh7IGZhaWx1cmVzLCByZXN1bHRzIH0sIG51bGwsIDIpKTsKY29uc29sZS5sb2coYFxuJHtyZXN1bHRzLmxlbmd0aH0gcGVybXVrYWFuIGRpY2VrLCAke2ZhaWx1cmVzfSBHQUdBTC4gYCArCiAgICAgICAgICAgIGBTY3JlZW5zaG90ICsgcmVwb3J0Lmpzb24gZGkgJHtvdXREaXJ9YCk7CmlmIChmYWlsdXJlcykgewogIGNvbnNvbGUubG9nKCdHQVRFIEdBR0FMID0gVElEQUsgUFVCTElTSC4gUGVyYmFpa2kgbGF5b3V0LW55YSBkdWx1LicpOwogIHByb2Nlc3MuZXhpdCgxKTsKfQpjb25zb2xlLmxvZygnR0FURSBMT0xPUy4nKTsK) */
+        /* QA RUMUS PROPORSI UI: header/footer/menu boxing/
+           paginasi/font semua turunan uiScale (gate cek rasio
+           thd design: tab 52/64, back 40/46, pager 92x36,
+           main 44/50, judul/quote font design) */
+        qaUiScale: function () {
+          var g = menuLayout();
+          var kol = koleksiLayout();
+          var back = pageBackButton(g.landscape);
+          return {
+            W: W, H: H, playH: playH, landscape: g.landscape,
+            scale: uiScale(), headerH: titleBarH,
+            groundH: groundH, titleSize: g.titleSize,
+            quoteFont: g.quoteFont, tabH: g.tabBar.h,
+            mainH: g.buttons[0].h,
+            cardH: g.buttons.length > 1 ? g.buttons[1].h : 0,
+            menuW: g.pw, backW: back.w, backH: back.h,
+            pagerW: kol.pager ? kol.pager.prev.w : ui(92),
+            pagerH: kol.pager ? kol.pager.prev.h : ui(36),
+            fontBtn: clamp(g.buttons[0].h * 0.40,
+                           uiFont(16), uiFont(23)),
+            fontCard: g.buttons.length > 1
+              ? clamp(g.buttons[1].h * 0.32, uiFont(15), uiFont(18))
+              : 0,
+            zones: g.zones, tab: menuTab,
+            menuCounts: {
+              mode: MENU_CARDS.mode.length,
+              harian: MENU_CARDS.harian.length,
+              koleksi: MENU_CARDS.koleksi.length,
+              profil: MENU_CARDS.profil.length
+            },
+            menuIds: MENU_CARDS.mode.concat(MENU_CARDS.harian,
+              MENU_CARDS.koleksi, MENU_CARDS.profil)
+          };
+        },
+        qaPetScale: function () {
+          return Object.keys(PET_SPECIES).map(function (id) {
+            return { id: id, ratio: PET_SPECIES[id].ratio,
+                     petH100: petHeightFor(id, 100),
+                     drawS100: petDrawSizeFor(id, 100) };
+          });
         },
         milosPose: function () { return milosDancePose(); },
         setMilosDancePhase: function (beats) {
