@@ -131,6 +131,280 @@
       var ghostInput = document.getElementById('ghostInput');
       var searchInput = document.getElementById('searchInput');
 
+      /* ============================================================
+         TEXT COLLISION GATE (permanen, perintah Kathleen
+         2026-12-13 "cek tulisan tabrakan, bikin workflow yg
+         bener, cape gw bug receh mulu"):
+         SEMUA fillText/strokeText canvas dicatat bbox-nya tiap
+         frame, diklasifikasi layer:
+           bg      = background/world/obstacle/trail (dekorasi)
+           ui      = judul, quote, kartu, HUD, panel (wajib kebaca)
+           overlay = banner/toast/countdown/popup (plate opak,
+                     transient, memang di atas)
+         Aturan keras di render: teks bg yang bbox-nya nabrak
+         zona teks ui frame sebelumnya TIDAK digambar. Papan
+         world (PABRIK KECAP RONGAWI), alert donasi, label botol,
+         chat monitor, token cyber otomatis kalah dari
+         judul/quote/kartu/HUD di semua karakter, permukaan, dan
+         orientasi — bukan fix per papan lagi.
+         UI-vs-UI tidak disembunyikan (itu bug layout beneran):
+         qaTextAudit() melaporkannya dan gate publish
+         (assets/qa-text-gate.mjs: screenshot matrix semua
+         karakter x permukaan utama portrait+landscape + audit
+         bbox ini) GAGAL = tidak publish.
+         ============================================================ */
+      var textLayer = 'ui';
+      var textFrame = [];      /* teks frame berjalan */
+      var textLastFrame = [];  /* frame selesai terakhir (audit) */
+      var textPrevUI = [];     /* zona ui frame sebelumnya */
+      var textSuppressed = []; /* bg yg ditahan frame terakhir */
+      var textMeasureCache = {};
+      var rawFillText = ctx.fillText.bind(ctx);
+      var rawStrokeText = ctx.strokeText.bind(ctx);
+      function textMeasure(text) {
+        var key = ctx.font + '|' + text;
+        var hit = textMeasureCache[key];
+        if (hit) return hit;
+        var m = ctx.measureText(text);
+        var size = parseFloat(
+          (ctx.font.match(/([\d.]+)px/) || [])[1]) || 12;
+        hit = { w: m.width, size: size,
+                asc: m.actualBoundingBoxAscent || size * 0.8,
+                desc: m.actualBoundingBoxDescent || size * 0.25,
+                left: m.actualBoundingBoxLeft,
+                right: m.actualBoundingBoxRight };
+        if (Object.keys(textMeasureCache).length > 700) {
+          textMeasureCache = {};
+        }
+        textMeasureCache[key] = hit;
+        return hit;
+      }
+      function textBBox(text, x, y, maxW) {
+        var m = textMeasure(text);
+        var w = m.w, x0, x1;
+        if (m.left != null && m.right != null &&
+            (m.left > 0 || m.right > 0)) {
+          x0 = x - m.left; x1 = x + m.right;
+        } else if (ctx.textAlign === 'center') {
+          x0 = x - w / 2; x1 = x + w / 2;
+        } else if (ctx.textAlign === 'right' ||
+                   ctx.textAlign === 'end') {
+          x0 = x - w; x1 = x;
+        } else { x0 = x; x1 = x + w; }
+        if (maxW && x1 - x0 > maxW) {
+          var k = maxW / (x1 - x0);
+          if (ctx.textAlign === 'center') {
+            x0 = x - (x - x0) * k; x1 = x + (x1 - x) * k;
+          } else if (ctx.textAlign === 'right' ||
+                     ctx.textAlign === 'end') {
+            x0 = x1 - maxW;
+          } else { x1 = x0 + maxW; }
+        }
+        var h = m.asc + m.desc, y0, y1;
+        if (ctx.textBaseline === 'middle') {
+          y0 = y - h / 2; y1 = y + h / 2;
+        } else if (ctx.textBaseline === 'top' ||
+                   ctx.textBaseline === 'hanging') {
+          y0 = y; y1 = y + h;
+        } else if (ctx.textBaseline === 'bottom' ||
+                   ctx.textBaseline === 'ideographic') {
+          y0 = y - h; y1 = y;
+        } else { y0 = y - m.asc; y1 = y + m.desc; }
+        /* transform canvas -> koordinat layar CSS px */
+        var t = ctx.getTransform ? ctx.getTransform() : null;
+        if (t && typeof DPR === 'number' && DPR > 0) {
+          var pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
+          var nx0 = 1e9, ny0 = 1e9, nx1 = -1e9, ny1 = -1e9;
+          for (var i = 0; i < 4; i++) {
+            var px = (t.a * pts[i][0] + t.c * pts[i][1] + t.e) / DPR;
+            var py = (t.b * pts[i][0] + t.d * pts[i][1] + t.f) / DPR;
+            if (px < nx0) nx0 = px;
+            if (px > nx1) nx1 = px;
+            if (py < ny0) ny0 = py;
+            if (py > ny1) ny1 = py;
+          }
+          x0 = nx0; y0 = ny0; x1 = nx1; y1 = ny1;
+        }
+        return { x: x0, y: y0, w: Math.max(0, x1 - x0),
+                 h: Math.max(0, y1 - y0), size: m.size };
+      }
+      function textOverlap(a, b, pad) {
+        pad = pad || 0;
+        var ix = Math.min(a.x + a.w, b.x + b.w + pad) -
+                 Math.max(a.x, b.x - pad);
+        var iy = Math.min(a.y + a.h, b.y + b.h + pad) -
+                 Math.max(a.y, b.y - pad);
+        if (ix <= 0 || iy <= 0) return 0;
+        return ix * iy;
+      }
+      function textIsShadowDup(a, b) {
+        /* shadow/stroke teks yg sama, geser <=6px: bukan tabrakan */
+        return a.text === b.text &&
+          Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) <= 6 &&
+          Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) <= 6;
+      }
+      function recordText(text, x, y, maxW) {
+        text = String(text);
+        if (!text || ctx.globalAlpha < 0.06) return null;
+        var bb = textBBox(text, x, y, maxW);
+        if (bb.w < 1 || bb.h < 1) return null;
+        /* di luar layar penuh: tidak usah dicatat/dicek */
+        if (typeof W === 'number' && W > 0 &&
+            (bb.x + bb.w < -4 || bb.y + bb.h < -4 ||
+             bb.x > W + 4 ||
+             (typeof H === 'number' && H > 0 && bb.y > H + 4))) {
+          return null;
+        }
+        var rec = { text: text, layer: textLayer,
+                    x: bb.x, y: bb.y, w: bb.w, h: bb.h,
+                    size: bb.size, alpha: ctx.globalAlpha };
+        if (textLayer === 'bg') {
+          for (var i = 0; i < textPrevUI.length; i++) {
+            var u = textPrevUI[i];
+            var inter = textOverlap(rec, u, 2);
+            if (inter > 0.10 * Math.min(rec.w * rec.h, u.w * u.h) &&
+                inter > 24) {
+              rec.suppressedBy = u.text;
+              textSuppressed.push(rec);
+              return rec; /* caller: jangan gambar */
+            }
+          }
+          for (var ri = 0; ri < textReserved.length; ri++) {
+            var rz = textReserved[ri];
+            if (textOverlap(rec, rz, 0) > 0.06 * rec.w * rec.h) {
+              rec.suppressedBy = '[zona UI]';
+              textSuppressed.push(rec);
+              return rec;
+            }
+          }
+        }
+        textFrame.push(rec);
+        return rec;
+      }
+      ctx.fillText = function (text, x, y, maxW) {
+        var rec = recordText(text, x, y, maxW);
+        if (rec && rec.suppressedBy) return;
+        if (maxW) rawFillText(text, x, y, maxW);
+        else rawFillText(text, x, y);
+      };
+      ctx.strokeText = function (text, x, y, maxW) {
+        var rec = recordText(text, x, y, maxW);
+        if (rec && rec.suppressedBy) return;
+        if (maxW) rawStrokeText(text, x, y, maxW);
+        else rawStrokeText(text, x, y);
+      };
+      var textReserved = [];
+      /* zona plate UI (kartu/tab bar/frame showcase/HUD):
+         teks bg yg masuk zona ini ditahan juga, biar tidak
+         ada fragmen tulisan world nongol di tepi kartu
+         ("RONGAWI" kepotong tab bar, "BANGO" di belakang
+         kartu) — tulisan utuh di luar zona tetap tampil. */
+      function textComputeReserved() {
+        var out = [];
+        try {
+          if (typeof state === 'undefined' || !W) return out;
+          function add(r) {
+            if (r) out.push({ x: r.x, y: r.y + playTop,
+                              w: r.w, h: r.h });
+          }
+          if (state === 'title' &&
+              typeof menuLayout === 'function') {
+            var g = menuLayout();
+            add(g.showcase); add(g.tabBar);
+            g.buttons.forEach(add);
+            out.push({ x: g.statsX - g.pw / 2,
+                       y: g.statsY - 14 + playTop,
+                       w: g.pw, h: 28 });
+          } else if (state === 'playing' || state === 'paused') {
+            var ww = Math.max(168, Math.min(216, W * 0.52));
+            var wh = Math.max(44, Math.min(56, playH * 0.11));
+            add({ x: (W - ww) / 2, y: 8, w: ww, h: wh });
+            add({ x: 8, y: 8, w: 118, h: 38 });
+            if (typeof abilityButtonRect === 'function') {
+              var ab = abilityButtonRect();
+              add({ x: ab.x - 8, y: ab.y - 34,
+                    w: ab.w + 16, h: ab.h + 42 });
+            }
+          } else if (state === 'versus' &&
+                     typeof versusLaneH === 'function') {
+            var lh = versusLaneH();
+            add({ x: 8, y: 8, w: 180, h: 58 });
+            add({ x: 8, y: lh + 8, w: 180, h: 58 });
+            add({ x: W - 98, y: 10, w: 86, h: 38 });
+          }
+        } catch (e) { /* layout belum siap: text zone saja */ }
+        return out;
+      }
+      function textBeginFrame() {
+        textPrevUI = textLastFrame.filter(function (r) {
+          return r.layer === 'ui';
+        });
+        textFrame = [];
+        textSuppressed = [];
+        textReserved = textComputeReserved();
+        textLayer = 'bg';
+      }
+      function textEndFrame() {
+        textLastFrame = textFrame;
+      }
+      /* Audit bbox satu frame selesai: ui-vs-ui + bg-vs-ui yg
+         lolos suppression (harus nol) + teks ui keluar layar.
+         Dipakai gate publish; overlay dilaporkan terpisah. */
+      function qaTextAudit() {
+        var ui = [], bg = [], overlay = [], i, j;
+        textLastFrame.forEach(function (r) {
+          if (r.layer === 'ui') ui.push(r);
+          else if (r.layer === 'overlay') overlay.push(r);
+          else bg.push(r);
+        });
+        function pairs(listA, listB, same) {
+          var out = [];
+          for (i = 0; i < listA.length; i++) {
+            for (j = same ? i + 1 : 0; j < listB.length; j++) {
+              var a = listA[i], b = listB[j];
+              if (textIsShadowDup(a, b)) continue;
+              var inter = textOverlap(a, b, 0);
+              var minArea = Math.min(a.w * a.h, b.w * b.h);
+              if (inter > 0.12 * minArea && inter > 30) {
+                out.push({ a: a.text, b: b.text,
+                           aBox: [Math.round(a.x), Math.round(a.y),
+                                  Math.round(a.w), Math.round(a.h)],
+                           bBox: [Math.round(b.x), Math.round(b.y),
+                                  Math.round(b.w), Math.round(b.h)],
+                           overlap: Math.round(inter) });
+              }
+            }
+          }
+          return out;
+        }
+        var offscreen = ui.filter(function (r) {
+          return r.x < -2 || r.y < -2 ||
+                 (W > 0 && r.x + r.w > W + 2) ||
+                 (H > 0 && r.y + r.h > H + 2);
+        }).map(function (r) {
+          return { text: r.text,
+                   box: [Math.round(r.x), Math.round(r.y),
+                         Math.round(r.w), Math.round(r.h)] };
+        });
+        var uiUi = pairs(ui, ui, true);
+        var bgUi = pairs(bg, ui, false);
+        return {
+          state: typeof state !== 'undefined' ? state : null,
+          charId: typeof selectedChar !== 'undefined' &&
+                  selectedChar ? selectedChar.id : null,
+          W: W, H: H,
+          counts: { ui: ui.length, bg: bg.length,
+                    overlay: overlay.length,
+                    suppressed: textSuppressed.length },
+          suppressed: textSuppressed.map(function (r) {
+            return { text: r.text, by: r.suppressedBy };
+          }),
+          uiUi: uiUi, bgUi: bgUi, offscreen: offscreen,
+          ok: uiUi.length === 0 && bgUi.length === 0 &&
+              offscreen.length === 0
+        };
+      }
+
       /* ---------------- constants / content ---------------- */
       var SNIPPETS = [
         'prompt...', 'error 503', 'token habis', 'gas', 'benerin semuanya',
@@ -223,19 +497,19 @@
       var titleBarH = 30, playTop = 30;
       var groundH = 48, playH = 0;
       var birdTargetX = 120, charH = 80, charW = 65, hitR = 26;
-      /* Kathleen play-test: flying character felt too big — gameplay
-         sprite + hitbox at 80% for both characters. Menu preview scale
-         compensates below so the preview/cards keep their size, and
-         gap/speed tuning is untouched.
-         2026-12-13 Kathleen: "size semua karakter dikecilin kecuali
-         petnya" — HERO_SHRINK 0,8 mengecilkan render SEMUA karakter
-         + skin ~20% lagi lewat skala terpusat ini (gameplay, menu
-         hero, ghost, versus semua membaca PLAY_CHAR_SCALE /
-         charDrawH yang sama, sistem adaptasi hero->skin tidak
-         berubah). Hitbox (hitR) + charW ikut proporsional biar adil.
-         PET TIDAK dikecilkan: ukuran pet basisnya charH mentah
-         (petDrawSize), bukan PLAY_CHAR_SCALE. Kartu/list skin tetap
-         ukuran lama (thumbnail UI, bukan render hero). */
+      /* SKALA KARAKTER TERPISAH MENU vs GAMEPLAY
+         (koreksi Kathleen 2026-12-13):
+         - GAMEPLAY (in-game/ghost/versus): PLAY_CHAR_SCALE
+           0,64 — karakter dikecilin ~20% dari basis lama,
+           hitbox ikut proporsional biar adil nyelip celah.
+         - MENU hero: previewScale showcase (menuLayout
+           heroFit) — hero BESAR memenuhi frame showcase,
+           TIDAK ikut shrink gameplay. birdScale menjembatani:
+           title -> previewScale, playing -> 1.
+         - PET: proporsi per spesies relatif tinggi render
+           karakter yg tampil (PET_SPECIES/petDrawSize),
+           naga jauh lebih besar, kunang/kucing mungil.
+         Kartu/list skin thumbnail tetap ukuran lama. */
       var HERO_SHRINK = 0.8;
       var PLAY_CHAR_SCALE = 0.8 * HERO_SHRINK; /* = 0,64 */
       var baseSpeed = 180, spacing = 300, bubbleW = 90;
@@ -2848,7 +3122,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-karakter-kecil';
+      var BUILD_VERSION = '2026.12.13-showcase-teks-gate';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -4926,6 +5200,10 @@
          side by side never pulse in lockstep. */
       function drawTrailLivePreview(kind, headX, cy, length, pScale,
                                     charSize) {
+        /* glyph preview trail = dekorasi bg: kalah dari teks
+           UI kartu (badge rarity/nama/harga) di registry */
+        var keepLayer = textLayer;
+        textLayer = 'bg';
         var seed = 0;
         for (var si = 0; si < kind.length; si++) {
           seed = (seed * 31 + kind.charCodeAt(si)) % 997;
@@ -4970,6 +5248,7 @@
           });
         }
         drawTrailPreviewChar(headX, headY, charSize);
+        textLayer = keepLayer;
       }
       function trailLayout() {
         var landscape = W > playH * 1.15;
@@ -6095,6 +6374,7 @@
          lane height, like a short solo screen) so each world keeps
          its own proportions instead of stretching over both lanes. */
       function drawVersusLane(pl) {
+        textLayer = 'bg'; /* world lane kalah dari HUD lane */
         var laneH = versusLaneH(), laneTop = versusLaneTop(pl);
         var keepChar = selectedChar, keepPlayH = playH;
         ctx.save();
@@ -6152,10 +6432,12 @@
         drawTrailFx();
         drawVersusBird(pl);
         drawParticles();
+        textLayer = 'overlay';
         drawPopups();
         ctx.restore();
         selectedChar = keepChar;
         playH = keepPlayH;
+        textLayer = 'ui';
         /* lane HUD on a dark pill so it reads over bright worlds */
         var label = (versus && versus.kind === 'bot' && pl.lane === 1
                      ? 'BOT · ' : 'P' + (pl.lane + 1) + ' · ') +
@@ -10675,6 +10957,22 @@
         if (!pet || state === 'versus' || state === 'versusselect') return;
         var tx = bird.x - charDrawW() * birdScale * 0.88 - 18;
         var ty = bird.y + charDrawH() * birdScale * 0.32;
+        if (state === 'title') {
+          /* menu: pet di pojok kiri bawah frame showcase,
+             di samping hero besar, tidak nutup hero/nama.
+             Pet lebar (kelelawar/hantu/drone) digeser masuk
+             biar sayapnya tidak keluar frame/layar. */
+          var gMenu = menuLayout();
+          var anchor = gMenu.petAnchor;
+          if (anchor) {
+            var halfW = petRenderW(pet) / 2;
+            tx = clamp(anchor.x,
+                       gMenu.showcase.x + halfW + 6,
+                       gMenu.showcase.x + gMenu.showcase.w -
+                         halfW - 6);
+            ty = anchor.y;
+          }
+        }
         /* GERAKAN KHAS SPESIES (pet real): tiap pet mengejar
            dengan cara hewannya sendiri, bukan spring seragam. */
         var k = 42, d = 7.5, tiltExtra = 0;
@@ -10733,7 +11031,7 @@
              nempel di belakang Milos, jangan sampai kepotong
              tepi kiri (badan kucing lebar) */
           tx += Math.sin(uiTime * 1.7) * 8 +
-                (state === 'title' ? -22 : 18) +
+                (state === 'title' ? 6 : 18) +
                 (kucingTolol.shoutT > 0 ? 14 : 0);
           if (state !== 'title') tx = Math.max(tx, 56);
           ty += 6;
@@ -10793,6 +11091,16 @@
         } else {
           ty += Math.sin(uiTime * 3.4) * 8;
         }
+        if (state === 'title' && pet.id !== 'pet-legend-naga') {
+          /* offset wander spesies tidak boleh dorong pet
+             keluar frame showcase */
+          var scM = menuLayout().showcase;
+          var halfWM = petRenderW(pet) / 2;
+          tx = clamp(tx, scM.x + halfWM + 6,
+                     scM.x + scM.w - halfWM - 6);
+          ty = clamp(ty, scM.y + petRenderH(pet) / 2 + 4,
+                     scM.y + scM.h - 34 - petRenderH(pet) / 2);
+        }
         if (petPos.x < -40) { petPos.x = tx; petPos.y = ty; }
         petPos.vx += (-k * (petPos.x - tx) -
                       d * (petPos.vx - tvx)) * dt;
@@ -10814,15 +11122,49 @@
           ? lerp(petPos.tilt, tiltWant, Math.min(1, dt * 7))
           : tiltWant;
       }
-      /* ukuran dasar pet: basis charH MENTAH, sengaja TIDAK
-         lewat PLAY_CHAR_SCALE/HERO_SHRINK — perintah Kathleen
-         karakter dikecilin, pet tetap ukuran lama */
+      /* PROPORSI PET PER SPESIES (Kathleen 2026-12-13):
+         rasio = tinggi render pet / tinggi render karakter
+         yg sedang tampil (menu hero showcase besar maupun
+         in-game kecil — pet ikut skala karakter, konsisten).
+         Hewan gede jauh lebih besar: Naga Iblis riding sheet
+         season tetap gede (komposit sheet, tidak lewat sini).
+         Pet kecil proporsional kecil: kunang/kucing/siput
+         mungil, tempe/hantu medium, Kucing Tolol gendut
+         tapi tetap jelas di bawah Milos. hk = tinggi render
+         bentuk pet per satuan s di drawPetShape. */
+      var PET_SPECIES = {
+        'pet-tempe':        { ratio: 0.58, hk: 1.15, wk: 1.35 },
+        'pet-kunang':       { ratio: 0.38, hk: 0.95, wk: 1.6 },
+        'pet-kucing':       { ratio: 0.50, hk: 1.12, wk: 1.5 },
+        'pet-kodok':        { ratio: 0.46, hk: 1.05, wk: 1.3 },
+        'pet-kelelawar':    { ratio: 0.52, hk: 0.85, wk: 2.4 },
+        'pet-drone':        { ratio: 0.44, hk: 0.85, wk: 2.0 },
+        'pet-burung-hantu': { ratio: 0.56, hk: 1.10, wk: 2.3 },
+        'pet-siput-tempe':  { ratio: 0.42, hk: 0.95, wk: 1.5 },
+        'pet-kucing-tolol': { ratio: 0.68, hk: 1.88, wk: 1.15 },
+        /* naga = hewan gede: jauh lebih besar dari karakter */
+        'pet-legend-naga':  { ratio: 1.60, hk: 1.10, wk: 2.2 }
+      };
+      function petSpecies(pet) {
+        return PET_SPECIES[pet.id] || { ratio: 0.55, hk: 1.1 };
+      }
+      function charRenderH() {
+        return charDrawH() * birdScale;
+      }
       function petDrawSize(pet) {
-        return clamp(charH * 0.42, 26, 40) *
-          (pet.id === 'pet-burung-hantu' ? 0.76
-           : pet.id === 'pet-kelelawar' ? 0.85
-           : pet.id === 'pet-kodok' ? 0.90
-           : pet.id === 'pet-kucing-tolol' ? 1.16 : 1);
+        var sp = petSpecies(pet);
+        var targetH = charRenderH() * sp.ratio;
+        /* lantai keterbacaan di layar kecil, langit-langit
+           biar tidak mendominasi frame showcase */
+        targetH = clamp(targetH, 17,
+                        pet.id === 'pet-legend-naga' ? 240 : 92);
+        return targetH / sp.hk;
+      }
+      function petRenderH(pet) {
+        return petDrawSize(pet) * petSpecies(pet).hk;
+      }
+      function petRenderW(pet) {
+        return petRenderH(pet) * (petSpecies(pet).wk || 1.3);
       }
       function drawPet() {
         var pet = legendPetEquipped()
@@ -13552,7 +13894,12 @@
       }
       function drawAbilityButton() {
         if (state !== 'playing') return;
+        /* label ghost nempel rintangan = layer bg, kalah
+           dari tombol ability/HUD kalau rintangan lewat
+           di belakangnya (registry teks) */
+        textLayer = 'bg';
         drawAbilityGhost();
+        textLayer = 'ui';
         /* TANPA ring lingkaran kebal habis aktivasi skill
            (dihapus Kathleen: lingkaran merah di badan Milos
            ganggu; kebal tetap kebaca dari blink karakter) */
@@ -14801,9 +15148,11 @@
                        m.x + 14, m.y + 15);
           ctx.restore();
         });
-        /* alert donasi pop-up berkala di atas (zona aman menu: pudar) */
+        /* alert donasi pop-up berkala: HANYA gameplay.
+           Di menu plate-nya persis di zona judul+quote —
+           pudar saja tidak cukup, tetap tabrakan tulisan. */
         var alertPh = (uiTime % 9) / 9;
-        if (alertPh < 0.42) {
+        if (!uiPageState() && alertPh < 0.42) {
           var aIn = Math.min(1, alertPh / 0.05) *
                     Math.min(1, (0.42 - alertPh) / 0.06);
           var aw = clamp(W * 0.52, 190, 320), ah = 54;
@@ -15869,45 +16218,44 @@
         }
         var landscape = W > playH * 1.15;
         var titleSize = landscape
-          ? clamp(Math.min(W * 0.055, playH * 0.11), 26, 36)
-          : clamp(Math.min(W * 0.108, playH * 0.058), 30, 46);
+          ? clamp(Math.min(W * 0.045, playH * 0.09), 24, 32)
+          : clamp(Math.min(W * 0.098, playH * 0.052), 28, 40);
         var g = { W: W, playH: playH, landscape: landscape,
                   titleSize: titleSize, tab: menuTab, eventOn: eventOn,
                   charId: selectedChar.id, charH: charH };
-        /* GAP judul → quote → karakter → nama → pill (Kathleen:
-           quote "dendam pocong!" nabrak kepala Ambacong).
-           Hero di-fit ke slot antara quote dan nama: karakter
-           tinggi (Ambacong/Ambalanak drawH 1.36-1.40) di-scale
-           turun secukupnya + allowance di atas kepala
-           + bob/hop, jadi kepala tidak pernah masuk zona
-           quote/judul dan kaki tidak nabrak nama/pill. */
-        function heroFit(baseScale) {
-          var dh0 = charH * selectedChar.drawH * PLAY_CHAR_SCALE;
-          var bob = Math.min(12, playH * 0.02);
-          var bobTop = selectedChar.id === 'ambacong' ? bob * 1.5
-                                                      : bob * 1.15;
-          var bobBot = selectedChar.id === 'ambacong' ? 0 : bob * 1.15;
-          var top = g.quoteY + 16, bottom = g.statsY - 42;
-          var slot = Math.max(54, bottom - top);
-          /* Milos: sprite full-body ramping, allowance
-             generik bikin dia kekecilan di menu —
-             faktor fit lebih rapat biar muka + dance idle
-             kebaca, kepala/kaki tetap di slot quote-nama */
-          var fitK = selectedChar.id === 'milos' ? 0.94 : 1.14;
-          /* need dari dh0 pra-shrink: previewScale identik
-             sebelum/sesudah HERO_SHRINK, jadi hero menu tepat
-             -20% (termasuk yang slot-fit), tidak balik gede */
-          var need = (dh0 / HERO_SHRINK) * baseScale * fitK +
-                     bobTop + bobBot;
-          var scale = baseScale * Math.min(1, slot / need);
-          var dh = dh0 * scale;
+        /* SHOWCASE HERO MENU (koreksi Kathleen 2026-12-13):
+           shrink karakter HANYA in-game (PLAY_CHAR_SCALE).
+           Homescreen hero tampil BESAR di frame/blok showcase
+           khusus: skala menu (previewScale) dihitung terpisah
+           dari gameplay, hero di-fit CONTAIN memenuhi slot
+           frame (minus strip nama di dasar frame + allowance
+           bob/hop), jadi kepala tidak masuk zona quote dan
+           kaki tidak nabrak nama. Pet anchor di pojok kiri
+           bawah frame, proporsional per spesies (petDrawSize).
+           Stack vertikal tetap: judul -> quote -> frame
+           showcase (hero+pet+nama) -> stats -> MAIN -> kartu
+           -> tab bar. Tidak ada zona yg overlap. */
+        function heroFit() {
+          var sc = g.showcase;
+          var bob = Math.min(10, playH * 0.016);
+          var nameStrip = 30;
+          var slotH = Math.max(44, sc.h - nameStrip - 6 - bob * 1.2);
+          var slotW = Math.max(60, sc.w - 28);
+          var dh0 = charDrawH(), dw0 = charDrawW();
+          var scale = Math.min(slotH / dh0, slotW / dw0);
           g.previewScale = scale;
-          g.heroTop = top; g.heroBottom = bottom;
-          g.nameY = g.statsY - 27;
-          g.previewY = (top + bottom) / 2 +
-            ((bobTop + dh * 0.63) - (bobBot + dh * 0.5)) / 2;
+          g.heroH = dh0 * scale;
+          g.heroW = dw0 * scale;
+          g.heroTop = sc.y + 6;
+          g.heroBottom = sc.y + sc.h - nameStrip;
+          g.nameY = sc.y + sc.h - nameStrip / 2;
+          /* hero geser kanan dikit: ruang pet di kiri frame */
+          g.previewX = sc.x + sc.w / 2 + (landscape ? 16 : 20);
+          g.previewY = sc.y + 6 + slotH / 2 + bob * 0.4;
+          g.petAnchor = { x: sc.x + 46,
+                          y: sc.y + sc.h - nameStrip - 30 };
         }
-        var quoteFont = clamp(titleSize * 0.34, 12, 20);
+        var quoteFont = clamp(titleSize * 0.36, 12, 16);
         g.quoteFont = quoteFont;
         function mk(id, x, y, w, h) {
           return { id: id, x: x, y: y, w: w, h: h,
@@ -15924,19 +16272,21 @@
         var cardIds = MENU_CARDS[menuTab];
         var contentBottom = playH - tabH;
         if (landscape) {
-          var leftW = Math.min(310, W * 0.38);
-          g.leftW = leftW; g.pw = leftW - 36;
+          var leftW = Math.min(332, W * 0.40);
+          g.leftW = leftW; g.pw = leftW - 32;
           g.titleX = leftW / 2;
-          g.titleY = 27;
-          g.quoteY = g.titleY + titleSize / 2 +
-            Math.max(8, titleSize * 0.18) + quoteFont / 2;
-          g.previewX = leftW / 2;
+          g.titleY = 21;
+          g.quoteY = g.titleY + titleSize / 2 + 5 + quoteFont / 2;
           g.statsX = leftW / 2;
-          g.statsY = contentBottom - 84;
-          heroFit(0.80 * HERO_SHRINK / PLAY_CHAR_SCALE);
-          var mainW = leftW - 36, mainH = 48;
+          var mainW = leftW - 32, mainH = 44;
+          var mainYL = contentBottom - mainH - 8;
+          g.statsY = mainYL - 20;
+          var scYL = g.quoteY + 14;
+          g.showcase = { x: 16, y: scYL, w: leftW - 32,
+                         h: Math.max(72, g.statsY - 18 - scYL) };
+          heroFit();
           g.buttons = [mk('main', (leftW - mainW) / 2,
-                          contentBottom - mainH - 10, mainW, mainH)];
+                          mainYL, mainW, mainH)];
           /* kartu: grid 2 kolom di kanan; tinggi kartu tetap
              (basis 3 baris) biar pindah tab ga lompat-lompat */
           var areaX = leftW + 6, areaW = W - areaX - 16;
@@ -15961,34 +16311,34 @@
           g.hintY = 0;
         } else {
           g.titleX = W / 2;
-          g.titleY = clamp(playH * 0.042, 26, 38);
-          g.quoteY = g.titleY + titleSize / 2 +
-            Math.max(8, titleSize * 0.18) + quoteFont / 2;
-          g.previewX = W / 2;
+          g.titleY = clamp(playH * 0.037, 24, 32);
+          g.quoteY = g.titleY + titleSize / 2 + 6 + quoteFont / 2;
           g.statsX = W / 2;
-          /* tab padat (MODE 8 / PROFIL 9 kartu): hero
-             dikecilin dikit biar kartu terakhir ga ketutup
-             tab bar (Kathleen: menu ga boleh nabrak) */
-          g.statsY = g.quoteY + (cardIds.length > 8
-            ? clamp(playH * 0.175, 118, 146)
-            : cardIds.length > 6
-              ? clamp(playH * 0.185, 124, 150)
-              : clamp(playH * 0.235, 148, 186));
-          heroFit(0.86 * HERO_SHRINK / PLAY_CHAR_SCALE);
           var pw = Math.min(360, W - 32);
           g.leftW = W; g.pw = pw;
-          var mainHP = clamp(playH * 0.068, 50, 58);
-          var mainY = g.statsY + 32;
-          g.buttons = [mk('main', W / 2 - pw / 2, mainY, pw, mainHP)];
-          /* kartu: list 1 kolom; tinggi basis 6 kartu tetap,
-             blok di-center di sisa ruang (tab 4 kartu ga
-             kelihatan kopong, tab 6 kartu tetap muat) */
           var bannerHP = eventOn ? 38 : 0;
+          /* budget vertikal eksplisit, tidak overlap:
+             showcase + stats(40) + MAIN(50+10) + kartu
+             (target >=38px/kartu) + banner + tab bar.
+             Tab padat (PROFIL 9) frame sedikit lebih pendek,
+             hero tetap jauh lebih besar dari slot lama. */
+          var gapP = cardIds.length > 6 ? 6 : 8;
+          var scYP = g.quoteY + 15;
+          var cardsNeed = 38 * cardIds.length +
+                          gapP * (cardIds.length - 1);
+          var scHP = contentBottom - bannerHP - 8 - cardsNeed -
+                     10 - 50 - 40 - scYP;
+          scHP = clamp(scHP, 76, 158);
+          g.showcase = { x: W / 2 - pw / 2, y: scYP, w: pw, h: scHP };
+          g.statsY = scYP + scHP + 20;
+          heroFit();
+          var mainHP = 50;
+          var mainY = g.statsY + 20;
+          g.buttons = [mk('main', W / 2 - pw / 2, mainY, pw, mainHP)];
           g.bannerX = W / 2;
           g.bannerY = contentBottom - 22;
-          var cardsTop = mainY + mainHP + 12;
+          var cardsTop = mainY + mainHP + 10;
           var cardsAvail = contentBottom - bannerHP - 8 - cardsTop;
-          var gapP = cardIds.length > 6 ? 6 : 8;
           var basisP = Math.max(6, cardIds.length);
           var cardHP = Math.min(57,
             (cardsAvail - gapP * (basisP - 1)) / basisP);
@@ -33288,6 +33638,16 @@
          drawMenuScrim memberi alas gelap lembut di belakang
          kolom UI supaya dunia tetap terlihat di tepi layar. */
       function menuCalm() { return state === 'title'; }
+      /* halaman UI (menu/panel): tanda world berteks besar
+         (papan pabrik, alert donasi) tidak digambar sama
+         sekali — plate-nya pun nabrak judul/quote/frame.
+         Di gameplay tanda itu identitas world, tetap tampil
+         di zona bebas HUD. Registry teks menahan sisa teks
+         bg lain yg nabrak zona UI. */
+      function uiPageState() {
+        return state !== 'playing' && state !== 'paused' &&
+               state !== 'dead' && state !== 'versus';
+      }
       function menuFade(x, y, w, h) {
         if (!menuCalm()) return 1;
         var g = menuLayout();
@@ -33304,10 +33664,9 @@
       function menuSkyAnchor(side, r) {
         var g = menuLayout();
         if (g.landscape) {
-          /* di samping hero, di bawah quote — bukan di pojok
-             judul (bulan/matahari nabrak huruf AMBALAMUSE) */
-          return { x: side < 0 ? 36 : g.leftW - 36,
-                   y: g.quoteY + 46 };
+          /* pojok kanan atas area kartu — bukan di frame
+             showcase hero (bulan/matahari nabrak hero/pet) */
+          return { x: W - 42, y: 36 };
         }
         var half = g.titleSize * 2.85;
         return { x: clamp(g.titleX + side * (half + r + 10), r + 6, W - r - 6),
@@ -33338,6 +33697,49 @@
         top.addColorStop(1, 'rgba(6,14,30,0)');
         ctx.fillStyle = top;
         ctx.fillRect(0, 0, W, g.quoteY + 36);
+        /* FRAME SHOWCASE HERO: blok khusus hero besar + pet
+           di samping + strip nama di dasar. Digambar di lapis
+           background (sebelum hero/pet) supaya hero di depan
+           plate; plate cukup opak biar teks/tanda world di
+           belakang frame tidak tembus nabrak hero/nama. */
+        var sc = g.showcase;
+        if (sc) {
+          var plate = ctx.createLinearGradient(0, sc.y, 0,
+                                               sc.y + sc.h);
+          plate.addColorStop(0, 'rgba(8,18,36,0.52)');
+          plate.addColorStop(1, 'rgba(8,18,36,0.72)');
+          ctx.fillStyle = plate;
+          rr(sc.x, sc.y, sc.w, sc.h, 20); ctx.fill();
+          ctx.strokeStyle = hexA(selectedChar.accent, 0.65);
+          ctx.lineWidth = 1.8;
+          rr(sc.x, sc.y, sc.w, sc.h, 20); ctx.stroke();
+          /* strip nama di dasar frame */
+          ctx.fillStyle = 'rgba(6,12,26,0.55)';
+          rr(sc.x + 8, sc.y + sc.h - 34, sc.w - 16, 26, 13);
+          ctx.fill();
+          /* bayangan lantai hero */
+          ctx.fillStyle = 'rgba(0,0,0,0.30)';
+          ctx.beginPath();
+          ctx.ellipse(g.previewX, sc.y + sc.h - 38,
+                      Math.max(34, g.heroW * 0.42), 8,
+                      0, 0, Math.PI * 2);
+          ctx.fill();
+          /* aksen sudut frame */
+          ctx.strokeStyle = hexA(selectedChar.accent, 0.95);
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          var cl = 16;
+          [[sc.x + 6, sc.y + 6, 1, 1],
+           [sc.x + sc.w - 6, sc.y + 6, -1, 1]].forEach(
+            function (c) {
+              ctx.beginPath();
+              ctx.moveTo(c[0] + cl * c[2], c[1]);
+              ctx.lineTo(c[0], c[1]);
+              ctx.lineTo(c[0], c[1] + cl * c[3]);
+              ctx.stroke();
+            });
+          ctx.lineCap = 'butt';
+        }
       }
 
       function drawLakeBackground() {
@@ -35717,25 +36119,31 @@
           ctx.arc(lampX, lampY + 4, 7.5, 0, Math.PI * 2);
           ctx.fill();
         }
-        /* papan nama pabrik */
-        ctx.save();
-        ctx.globalAlpha = 0.88;
-        var signW = Math.min(340, W * 0.62);
-        rr(W / 2 - signW / 2, playH * 0.075, signW, 40, 9);
-        ctx.fillStyle = 'rgba(15,60,54,0.82)';
-        ctx.fill();
-        ctx.strokeStyle = '#f5b301'; ctx.lineWidth = 2.4;
-        rr(W / 2 - signW / 2, playH * 0.075, signW, 40, 9);
-        ctx.stroke();
-        ctx.font = '700 ' + Math.max(13, signW * 0.062) +
-                   'px Fredoka, system-ui, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText('PABRIK KECAP RONGAWI', W / 2 + 14,
-                     playH * 0.075 + 20);
-        drawBangoBird(W / 2 - signW / 2 + 24,
-                      playH * 0.075 + 20, 32);
-        ctx.restore();
+        /* papan nama pabrik: HANYA gameplay, di bawah zona
+           HUD skor. Di menu/panel papan ini persis nabrak
+           judul + quote "kecap bango, flex dulu!" (screenshot
+           Kathleen) — identitas world di menu sudah dari
+           title bar + botol/tong/burung Bango. */
+        if (!uiPageState()) {
+          ctx.save();
+          ctx.globalAlpha = 0.88;
+          var signW = Math.min(340, W * 0.62);
+          var signY = Math.max(72, playH * 0.13);
+          rr(W / 2 - signW / 2, signY, signW, 40, 9);
+          ctx.fillStyle = 'rgba(15,60,54,0.82)';
+          ctx.fill();
+          ctx.strokeStyle = '#f5b301'; ctx.lineWidth = 2.4;
+          rr(W / 2 - signW / 2, signY, signW, 40, 9);
+          ctx.stroke();
+          ctx.font = '700 ' + Math.max(13, signW * 0.062) +
+                     'px Fredoka, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('PABRIK KECAP RONGAWI', W / 2 + 14,
+                       signY + 20);
+          drawBangoBird(W / 2 - signW / 2 + 24, signY + 20, 32);
+          ctx.restore();
+        }
         /* lantai sheen kecap di dasar playfield */
         var floorG = ctx.createLinearGradient(0, playH * 0.90,
                                               0, playH);
@@ -36558,7 +36966,7 @@
           return ctx.measureText(it.text).width + (it.icon ? 44 : 26);
         });
         var total = widths[0] + widths[1] + widths[2] + 16;
-        var maxW = geom.landscape ? Math.min(310, W * 0.38) - 16 : W - 24;
+        var maxW = geom.landscape ? geom.leftW - 24 : W - 24;
         if (total > maxW) {
           /* layar sempit: buang pill best (bukan gelar turun
              baris — baris ekstra itu nabrak nama karakter) */
@@ -36573,7 +36981,7 @@
         var x = geom.statsX - total / 2;
         for (var i = 0; i < items.length; i++) {
           var w = widths[i], h = 28, y = geom.statsY - h / 2;
-          ctx.fillStyle = 'rgba(8,18,36,0.72)';
+          ctx.fillStyle = 'rgba(8,18,36,0.90)';
           rr(x, y, w, h, h / 2); ctx.fill();
           ctx.strokeStyle = items[i].gold ? 'rgba(255,209,102,0.55)'
                                           : hexA(selectedChar.accent, 0.45);
@@ -36650,33 +37058,45 @@
 
         fitTextSize(charQuote(selectedChar), '600',
                     '"IBM Plex Mono", monospace',
-                    geom.quoteFont, W - 24, 9);
-        /* pill gelap: quote tidak nabrak teks papan world
-           di belakangnya (PABRIK KECAP RONGAWI dll) */
+                    geom.quoteFont,
+                    geom.landscape ? geom.leftW - 28 : W - 40, 9);
+        /* pill OPAK + border aksen: quote tidak tembus teks
+           papan world di belakangnya (PABRIK KECAP RONGAWI
+           dulu tembus pill translusen 0,62 — bug Kathleen).
+           Registry teks juga menahan teks bg yg nabrak zona
+           quote ini, jadi dua lapis pertahanan. */
         var quoteW = ctx.measureText(charQuote(selectedChar)).width;
-        ctx.fillStyle = 'rgba(6,12,26,0.62)';
+        ctx.fillStyle = 'rgba(6,12,26,0.93)';
         rr(geom.titleX - quoteW / 2 - 12, geom.quoteY - 13,
            quoteW + 24, 26, 13); ctx.fill();
-        ctx.fillStyle = 'rgba(219,230,255,0.92)';
+        ctx.strokeStyle = hexA(selectedChar.accent, 0.55);
+        ctx.lineWidth = 1.2;
+        rr(geom.titleX - quoteW / 2 - 12, geom.quoteY - 13,
+           quoteW + 24, 26, 13); ctx.stroke();
+        ctx.fillStyle = 'rgba(240,246,255,0.97)';
         ctx.fillText(charQuote(selectedChar), geom.titleX, geom.quoteY);
 
-        /* nama karakter: posisi tetap di slot nama (heroBottom
-           + gap), tidak lagi nempel kaki karakter yang bob */
+        /* nama karakter: strip nama di dasar frame showcase,
+           tengah frame, tidak nempel kaki hero yg bob */
         var heroName = (skinEquipped(selectedChar)
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
           : selectedChar.name) +
           (charGoldOn(selectedChar) ? ' ★ EMAS' : '');
         fitTextSize(heroName, '600', '"IBM Plex Mono", monospace',
-                    13, W - 24, 9);
-        /* pill gelap: nama tetap kebaca di world terang
-           (Pabrik Kecap teal-krem) maupun world gelap */
-        var nameW = ctx.measureText(heroName).width;
-        var nameY = geom.nameY;
-        ctx.fillStyle = 'rgba(6,12,26,0.55)';
-        rr(geom.previewX - nameW / 2 - 10, nameY - 11,
-           nameW + 20, 22, 11); ctx.fill();
-        ctx.fillStyle = 'rgba(219,230,255,0.92)';
-        ctx.fillText(heroName, geom.previewX, nameY);
+                    13, geom.showcase.w - 44, 9);
+        /* plate nama OPAK di lapis UI (di atas kaki/helm/awan
+           hero yg menjorok ke strip nama): nama selalu kebaca */
+        ctx.fillStyle = 'rgba(6,12,26,0.92)';
+        rr(geom.showcase.x + 8, geom.showcase.y + geom.showcase.h - 34,
+           geom.showcase.w - 16, 26, 13); ctx.fill();
+        ctx.strokeStyle = hexA(selectedChar.accent, 0.35);
+        ctx.lineWidth = 1;
+        rr(geom.showcase.x + 8, geom.showcase.y + geom.showcase.h - 34,
+           geom.showcase.w - 16, 26, 13); ctx.stroke();
+        ctx.fillStyle = 'rgba(240,246,255,0.97)';
+        ctx.fillText(heroName,
+                     geom.showcase.x + geom.showcase.w / 2,
+                     geom.nameY);
 
         drawMenuStats(geom);
 
@@ -36688,12 +37108,14 @@
         drawMenuTabBar(geom);
 
         if (audioLoadFailed()) {
-          ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+          ctx.font = '600 11px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(255,179,163,0.95)';
+          ctx.textAlign = 'right';
+          /* pojok kanan atas frame showcase, zona kosong */
+          ctx.fillText('suara gagal dimuat',
+                       geom.showcase.x + geom.showcase.w - 12,
+                       geom.showcase.y + 13);
           ctx.textAlign = 'center';
-          /* di celah pill → MAIN, bukan di zona kepala hero */
-          ctx.fillText('suara gagal dimuat', geom.statsX,
-                       geom.statsY + (geom.landscape ? 20 : 22));
         }
         var calEv = calendarToday();
         if (calEv && !jumatKliwonActive()) {
@@ -38275,7 +38697,10 @@
         drawPanel(page, 'APA YG BARU');
         var items = [
           '★ SHEET RIDING RATU KLIWON x NAGA IBLIS TERPASANG: 4 frame kuntilanak duduk astride megang kekang ungu di naga merah-hitam sayap rune ungu — pet EKSKLUSIF skin season Ambalanak hadiah season minggu depan, skinnya masih TERKUNCI belum bisa dipakai, skin/karakter lain tidak bisa pakai Naga Iblis. Ukuran naga riding tidak ikut dikecilin',
-          '★ SEMUA KARAKTER DIKECILIN ~20% (perintah Kathleen): render semua karakter + semua skin di gameplay dan menu hero lebih kecil lewat skala hero terpusat, hitbox ikut mengecil proporsional biar tetap adil nyelip celah. PET TIDAK dikecilin — ukuran pet tetap persis kayak sebelumnya. Kartu karakter + list skin tetap ukuran lama',
+          '★ HERO MENU BESAR DI FRAME SHOWCASE (koreksi Kathleen): shrink karakter HANYA in-game — homescreen hero sekarang tampil besar memenuhi frame showcase khusus (pet di samping pojok frame, nama di strip dasar frame, quote pill opak di atas frame), skala menu terpisah dari skala gameplay. Quote tidak tabrakan lagi sama papan nama world (PABRIK KECAP RONGAWI dll): papan world berteks besar hanya tampil di gameplay, dan registry teks permanen menahan teks background apa pun yg nabrak zona teks UI di semua karakter/permukaan/orientasi',
+          '★ PROPORSI PET PER SPESIES: ukuran pet relatif tinggi karakter yg tampil, konsisten menu + in-game — kunang/kucing/siput mungil proporsional, tempe/hantu medium, Kucing Tolol gendut tapi jelas di bawah Milos, Naga Iblis hewan gede jauh lebih besar dari karakter (sheet riding season tetap gede). Tidak disamakan semua pet',
+          '★ WORKFLOW QA TEKS PERMANEN: gate sebelum publish = screenshot matrix semua karakter x permukaan utama (menu semua tab, karakter, koleksi, profil, HUD) portrait + landscape + cek bbox teks overlap otomatis (UI-vs-UI, background-vs-UI, keluar layar). Gagal = tidak publish. Bug receh tulisan tabrakan ketangkap mesin, bukan mata Kathleen lagi',
+          '★ SEMUA KARAKTER DIKECILIN ~20% IN-GAME SAJA (perintah Kathleen): render semua karakter + semua skin pas main lebih kecil lewat skala gameplay terpusat, hitbox ikut mengecil proporsional biar tetap adil nyelip celah. Hero menu TIDAK ikut kecil (frame showcase di atas). Kartu karakter + list skin tetap ukuran lama',
           '★ SEMUA NAGA DIHAPUS DARI GAME (perintah Kathleen): pet LEGEND, Ghost Dragon, riding, dan skill naga dicabut total dari gacha, koleksi, equip, menu, gameplay, versus, fusion, dan prestige. Pemilik pet naga dapat refund tempe setara LEGEND (150 per item + duplikat, prestige dihitung 3x) dan equip-nya dilepas otomatis — save lama aman. Kucing Tolol dan pet lain tetap ada, Suki Liar jadi satu-satunya isi pool LEGEND gacha (0,8% + pity 80). Naga Iblis di-render ulang jadi pet EKSKLUSIF skin season Ambalanak hadiah season minggu depan — skinnya sudah ada di LIST SKIN Ambalanak tapi TERKUNCI, art menyusul, skin/karakter lain tidak bisa pakai Naga Iblis',
           '★ PABRIK KECAP TERANG TEAL-KREM + LOGO BURUNG BANGO: base world Reza Kecap diganti terang teal-krem Bango biar biji kedelai hitam + badan near-black-nya kontras jelas (dinding coklat gelap lama bikin tenggelam), rintangan botol/sendok tetap gelap terbaca. Logo burung bango putih beneran sekarang ada di label teal botol ransel tiap frame, rintangan botol, botol raksasa world, dan papan pabrik — bukan cuma tulisan BANGO',
           '★ FIX BIJI KEDELAI HITAM JADI BENING (play-test Kathleen: "kok jadi bubble bening"): bijinya sekarang HITAM SOLID pekat dan lebih gede — tidak tembus pandang lagi, cincin terang keliling biji dihapus, kilau putih dikecilin, hilum kremnya jelas kebaca di HP. Berlaku preview menu, solo, versus/bot/turnamen, burst tap flex',
@@ -38544,8 +38969,12 @@
                               i * 1.1);
           ctx.fillStyle = 'rgba(232,242,255,0.95)';
           for (var li = 0; li < row.lines.length; li++) {
-            ctx.fillText(row.lines[li], p.x + 46,
-                         ry + lineH / 2 + li * lineH);
+            var ly = ry + lineH / 2 + li * lineH;
+            /* baris parsial di tepi viewport jangan digambar:
+               kepotong tombol OKE GAS = tulisan tabrakan */
+            if (ly - lineH / 2 < listTop - 1 ||
+                ly + lineH / 2 > listBottom + 1) continue;
+            ctx.fillText(row.lines[li], p.x + 46, ly);
           }
           if (i < changelogCache.rows.length - 1) {
             ctx.strokeStyle = 'rgba(148,197,255,0.12)';
@@ -39764,6 +40193,7 @@
       }
 
       function draw() {
+        textBeginFrame(); /* layer bg: world kalah dari teks UI */
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
         /* desktop inside the VM window, below the title bar */
@@ -39873,10 +40303,12 @@
 
         drawParticles();
         /* NYARIS! / +1 popups float up from the character */
+        textLayer = 'overlay';
         drawPopups();
         }
         ctx.restore();
 
+        textLayer = 'ui';
         if (state === 'title') drawTitle();
         else if (state === 'characters') drawCharacters();
         else if (state === 'leaderboard') drawLeaderboard();
@@ -39908,13 +40340,16 @@
         else if (state === 'playing') { drawBossPresence(); drawScore(); drawModeChip(); drawGhostHud(); drawHintBanner(); drawRitmeHud(); drawRaidHud(); drawAbilityButton(); drawRoguePick(); }
         else if (state === 'paused') { drawScore(); drawModeChip(); drawPause(); }
         else drawGameOver();
+        textLayer = 'overlay';
         if (state === 'playing' || state === 'versus') drawBanner();
         drawCountdown();
         drawToast();
         ctx.restore();
 
+        textLayer = 'ui';
         drawTaskbar();
         drawTitleBar();
+        textLayer = 'overlay';
         drawGlitch();
         drawBsod();
 
@@ -39923,6 +40358,7 @@
           ctx.fillRect(0, 0, W, H);
         }
         drawRipples();
+        textEndFrame();
       }
 
       /* ---------------- main loop (fixed-step physics) ---------------- */
@@ -40293,6 +40729,45 @@
       window.__AMBALAMUSE__ = {
         press: press,
         setQaFreeze: function (v) { qaFrozen = !!v; },
+        /* QA TEXT GATE (permanen): audit bbox teks frame
+           terakhir + info hero/pet buat gate publish
+           assets/qa-text-gate.mjs. Gagal = tidak publish. */
+        qaTextAudit: function () { return qaTextAudit(); },
+        qaHeroPet: function () {
+          var g = menuLayout();
+          var pet = legendPetEquipped()
+            ? { id: 'pet-legend-naga' } : equippedItem('pet');
+          var charHNow = charRenderH();
+          return {
+            state: state, charId: selectedChar.id,
+            landscape: g.landscape,
+            showcase: g.showcase, heroH: g.heroH, heroW: g.heroW,
+            previewScale: g.previewScale, birdScale: birdScale,
+            charRenderH: charHNow,
+            playCharH: charDrawH(), playCharScale: PLAY_CHAR_SCALE,
+            petId: pet ? pet.id : null,
+            petRenderH: pet ? petRenderH(pet) : 0,
+            petRatio: pet && charHNow
+              ? petRenderH(pet) / charHNow : 0,
+            petX: petPos.x, petY: petPos.y,
+            quoteY: g.quoteY, nameY: g.nameY, statsY: g.statsY
+          };
+        },
+        qaOpenTab: function (tab) {
+          state = 'title'; menuTab = tab;
+          cachedTitleGeom = null;
+          return menuTab;
+        },
+        qaStartPlaying: function () {
+          startPlaying('normal');
+          return state;
+        },
+        qaCharacters: function () {
+          return CHARACTERS.map(function (c) { return c.id; });
+        },
+        qaPets: function () {
+          return Object.keys(PET_SPECIES);
+        },
         milosPose: function () { return milosDancePose(); },
         setMilosDancePhase: function (beats) {
           milosDanceOffset = beats * (60 / MILOS_BPM) - uiTime;
