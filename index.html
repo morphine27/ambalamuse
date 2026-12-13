@@ -386,7 +386,11 @@
                    box: [Math.round(r.x), Math.round(r.y),
                          Math.round(r.w), Math.round(r.h)] };
         });
-        var uiUi = pairs(ui, ui, true);
+        /* overlay-vs-overlay juga diaudit: panel opak
+           (list skin, preview, popup) tidak boleh tabrakan
+           sesamanya; yg di belakang panel memang tertutup */
+        var uiUi = pairs(ui, ui, true).concat(
+          pairs(overlay, overlay, true));
         var bgUi = pairs(bg, ui, false);
         return {
           state: typeof state !== 'undefined' ? state : null,
@@ -3242,7 +3246,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-blueprint-menu';
+      var BUILD_VERSION = '2026.12.13-tutorial-landscape';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -4323,10 +4327,11 @@
 
       /* shared page shell: soft panel + title + subtitle, so every
          page shares one composition rhythm in both orientations */
-      function drawPageShell(title, sub, titleY, titleSize) {
+      function drawPageShell(title, sub, titleY, titleSize,
+                             iconId, iconColor) {
         ctx.fillStyle = 'rgba(4,8,18,0.42)';
         ctx.fillRect(0, 0, W, playH);
-        drawPageTitle(title, titleY, titleSize);
+        drawPageTitle(title, titleY, titleSize, iconId, iconColor);
         if (sub) {
           var subSize = uiFont(12);
           ctx.font = '600 ' + subSize + 'px "IBM Plex Mono", monospace';
@@ -5449,7 +5454,7 @@
           'tempe: ' + wallet + ' · UMUM ' + TRAIL_PRICES.umum +
           ' · LANGKA ' + TRAIL_PRICES.langka +
           ' · EPIK ' + TRAIL_PRICES.epik + ' · tap buat beli/pakai',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'trail', '#2dd4bf');
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i];
           var def = TRAILS[card.index];
@@ -5616,10 +5621,11 @@
       function drawLiga() {
         ligaRollover();
         var page = ligaLayout();
-        drawPageShell('♜ LIGA RONGAWI',
+        drawPageShell('LIGA RONGAWI',
                       'minggu ini · reset Senin · ' + ligaDaysLeft() +
                       ' hari lagi · hadiah s.d. 50 tempe',
-                      page.titleY, page.titleSize);
+                      page.titleY, page.titleSize, 'liga',
+                      MODE_ID.liga.color);
         var medals = ['#ffd166', '#e8eef7', '#f0a868'];
         for (var i = 0; i < 10; i++) {
           var y = page.listTop + i * page.rowH;
@@ -7060,9 +7066,10 @@
           ? MODE_ID.turnamen
           : versusPick && versusPick.kind === 'bot' ? MODE_ID.bot
           : MODE_ID.versus;
-        drawPageTitle(selDef.icon + ' ' + selDef.name +
+        drawPageTitle(selDef.name +
                       (versusPick && versusPick.tournament ? ' BO5' : ''),
-                      page.titleY, page.titleSize);
+                      page.titleY, page.titleSize,
+                      modeIconId(selDef), selDef.color);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var subY = page.titleY + (page.landscape ? 25 : 34);
         var subLabel = turn === 1 ? 'P1 PILIH KARAKTER'
@@ -7259,7 +7266,8 @@
                       (aset3 ? ' · ' + aset3.icon + ' ' + aset3.gelar
                              : gelar ? ' · ' + itemTitleText(gelar)
                              : ''),
-                      page.titleY, page.titleSize);
+                      page.titleY, page.titleSize, 'profil',
+                      '#8ab4ff');
         var top = page.titleY + (page.landscape ? 48 : 60);
         var bot = page.back.y - 12;
         var pw = Math.min(page.landscape ? 760 : 440, W - 28);
@@ -7640,11 +7648,12 @@
       function drawKalender() {
         var page = calendarLayout();
         var now = calendarOverride ? new Date(calendarOverride) : new Date();
-        drawPageShell('▦ KALENDER',
+        drawPageShell('KALENDER',
           'hari ini ' + DAYS_ID[now.getDay()] + ', ' + now.getDate() + ' ' +
           MONTHS_ID[now.getMonth()] + ' ' + now.getFullYear() +
           ' · waktu lokal HP',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'kalender',
+          MODE_ID.kalender.color);
         var events = upcomingCalendar(8);
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i], ev = events[i];
@@ -8713,11 +8722,12 @@
       function drawGacha() {
         updateGachaAnim();
         var page = gachaLayout();
-        drawPageShell('★ GACHA TEMPE',
+        drawPageShell('GACHA TEMPE',
           wallet + ' tempe · koleksi ' + gachaOwnedCount() + '/' +
           GACHA_ITEMS.length + ' · pity epik+ dalam ' +
           (10 - gachaState.pity) + ' pull',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'gacha',
+          MODE_ID.gacha.color);
         var m = page.machine;
         /* glass dome machine */
         ctx.save();
@@ -9037,7 +9047,7 @@
           gachaOwnedCount() + '/' + GACHA_ITEMS.length + ' dimiliki' +
           (aset ? ' · ' + aset.icon + ' ' + aset.name + ' AKTIF'
                 : ' · filter kategori/rarity/set + cari'),
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'koleksi', '#e3b341');
         /* chip filter */
         page.chips.forEach(function (chip) {
           var on = (chip.kind === 'kind' &&
@@ -11397,7 +11407,7 @@
           tx = clamp(tx, scM.x + halfWM + 6,
                      scM.x + scM.w - halfWM - 6);
           ty = clamp(ty, scM.y + petRenderH(pet) / 2 + 4,
-                     scM.y + scM.h - 34 - petRenderH(pet) / 2);
+                     scM.y + scM.h - ui(86) - petRenderH(pet) / 2);
         }
         if (petPos.x < -40) { petPos.x = tx; petPos.y = ty; }
         petPos.vx += (-k * (petPos.x - tx) -
@@ -11451,7 +11461,9 @@
         'pet-kunang':       { ratio: 0.29, hk: 0.95, wk: 1.15 },
         'pet-siput-tempe':  { ratio: 0.32, hk: 0.95, wk: 1.32 },
         'pet-drone':        { ratio: 0.33, hk: 0.85, wk: 1.95 },
-        'pet-kodok':        { ratio: 0.35, hk: 1.05, wk: 1.43 },
+        /* kodok diturunkan lagi 0,35 -> 0,27 (fix 1089:
+           kegedean dibanding hero duduk di kursi) */
+        'pet-kodok':        { ratio: 0.27, hk: 1.05, wk: 1.43 },
         'pet-kucing':       { ratio: 0.38, hk: 1.12, wk: 1.71 },
         'pet-kelelawar':    { ratio: 0.39, hk: 0.85, wk: 0.92 },
         'pet-burung-hantu': { ratio: 0.42, hk: 1.10, wk: 1.11 },
@@ -12290,9 +12302,10 @@
         var page = fusionLayout();
         var odds = fusionOdds(item);
         var dupes = dupeCount(item.id);
-        drawPageShell('⚗ FUSION PRESTIGE',
+        drawPageShell('FUSION PRESTIGE',
           '3 duplikat → evolusi PRESTIGE unik · gagal hilang 1 + pity',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'fusion',
+          MODE_ID.fusion.color);
         var cx = page.landscape ? W * 0.30 : W / 2;
         var cy = page.landscape ? playH * 0.44 : playH * 0.30;
         var shake = 0;
@@ -12532,11 +12545,12 @@
         seasonRollover();
         var page = seasonLayout();
         var info = seasonLevel();
-        drawPageShell('✿ SEASON RONGAWI ' + seasonState.num,
+        drawPageShell('SEASON RONGAWI ' + seasonState.num,
           'gratis · level ' + info.level + '/30 · sisa ' +
           Math.max(0, seasonDaysLeft()) +
           ' hari · LV 8/16/24 shard karakter terpilih',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'season',
+          MODE_ID.season.color);
         /* bar XP */
         var barW = Math.min(440, W - 48), barX = (W - barW) / 2;
         var barY = page.top - 34;
@@ -12709,12 +12723,13 @@
       function drawKomunitas() {
         var page = komunitasLayout();
         var total = komunitasTotal();
-        drawPageShell('⚑ TARGET KOMUNITAS',
+        drawPageShell('TARGET KOMUNITAS',
           komunitasStatus === 'ok'
             ? 'estimasi global dari papan skor + kontribusimu'
             : komunitasStatus === 'loading' ? 'memuat papan global…'
             : 'offline · yang terhitung kontribusimu di HP ini',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'komunitas',
+          MODE_ID.komunitas.color);
         /* bar gede ke target berikutnya */
         var next = null;
         for (var ni = 0; ni < KOMUNITAS_TARGETS.length; ni++) {
@@ -13186,10 +13201,11 @@
         var total = raidTotalDamage();
         var hpLeft = Math.max(0, hpMax - total);
         var defeated = raidDefeated();
-        drawPageShell('⚔ RAID BOSS',
+        drawPageShell('RAID BOSS',
           'reset Senin · ' + ligaDaysLeft() + ' hari lagi · ' +
           'skor run = damage (skor x10 + tempe x5)',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'raid',
+          MODE_ID.raid.color);
         /* boss raksasa */
         var bossChar = charById(boss.charId);
         var artCy = page.titleY + (page.landscape ? 64 : 168);
@@ -13362,11 +13378,12 @@
       }
       function drawJukebox() {
         var page = jukeboxLayout();
-        drawPageShell('♪ JUKEBOX RONGAWI',
+        drawPageShell('JUKEBOX RONGAWI',
           jukeboxTheme
             ? 'BGM dikunci ke tema pilihanmu, termasuk pas main'
             : 'tap tema buat dengerin + kunci BGM-nya',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'jukebox',
+          MODE_ID.jukebox.color);
         page.rows.forEach(function (row) {
           var c = CHARACTERS[row.index];
           var active = jukeboxTheme === c.theme;
@@ -15045,9 +15062,10 @@
       }
       function drawBase() {
         var page = baseLayout();
-        drawPageShell('⌂ BASE RONGAWI',
+        drawPageShell('BASE RONGAWI',
           'markasmu: karakter unlock + pet + trofi nongkrong di sini',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'base',
+          MODE_ID.base.color);
         var floorY = page.floorY;
         /* lantai markas */
         ctx.fillStyle = 'rgba(10,24,44,0.85)';
@@ -15060,26 +15078,27 @@
         ctx.fillStyle = 'rgba(90,58,28,0.9)';
         rr(W / 2 - shelfW / 2, shelfY, shelfW, 8, 4); ctx.fill();
         var trophies = [
-          { glyph: '♛', n: stats.tournamentWins, label: 'turnamen' },
-          { glyph: '☠', n: stats.bossRushWins, label: 'boss rush' },
-          { glyph: '★', n: Object.keys(unlockedAch).length, label: 'pencapaian' },
-          { glyph: '♜', n: best, label: 'best skor' },
-          { glyph: '✿', n: seasonLevel().level, label: 'season lv' }
+          { icon: 'turnamen', n: stats.tournamentWins, label: 'turnamen' },
+          { icon: 'bossrush', n: stats.bossRushWins, label: 'boss rush' },
+          { icon: 'pencapaian', n: Object.keys(unlockedAch).length, label: 'pencapaian' },
+          { icon: 'papan', n: best, label: 'best skor' },
+          { icon: 'season', n: seasonLevel().level, label: 'season lv' }
         ];
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         trophies.forEach(function (t, i) {
           var tx = W / 2 - shelfW / 2 + shelfW * (i + 0.5) / trophies.length;
           var got = t.n > 0;
-          ctx.globalAlpha = got ? 1 : 0.35;
-          ctx.font = '700 26px Fredoka, system-ui, sans-serif';
-          ctx.fillStyle = '#ffd166';
-          ctx.fillText(t.glyph, tx, shelfY - 22);
+          ctx.globalAlpha = got ? 1 : 0.45;
+          drawMenuIcon(t.icon, tx, shelfY - 24, 34, '#ffd166');
+          /* plate gelap: angka+label kebaca di world terang */
+          ctx.fillStyle = 'rgba(6,12,26,0.78)';
+          rr(tx - 34, shelfY + 12, 68, 34, 9); ctx.fill();
           ctx.font = '700 11px "IBM Plex Mono", monospace';
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(String(t.n), tx, shelfY + 20);
+          ctx.fillText(String(t.n), tx, shelfY + 22);
           ctx.font = '500 9.5px "IBM Plex Mono", monospace';
-          ctx.fillStyle = 'rgba(190,205,255,0.8)';
-          ctx.fillText(t.label, tx, shelfY + 33);
+          ctx.fillStyle = 'rgba(220,232,255,0.92)';
+          ctx.fillText(t.label, tx, shelfY + 36);
           ctx.globalAlpha = 1;
         });
         /* dekor tengah: poster quote, lampu gantung, tumpukan tempe */
@@ -15440,7 +15459,11 @@
         ctx.shadowColor = ctx.fillStyle;
         ctx.fillRect(W - 10, 0, 4, playH * 0.72);
         ctx.restore();
-        /* monitor chat spam kiri-kanan (parallax pelan) */
+        /* monitor chat spam kiri-kanan (parallax pelan):
+           GAMEPLAY saja — di menu monitor kanan jadi box
+           kosong gede di samping hero (fix screenshot 1089),
+           chat-nya ketahan registry teks UI */
+        if (!menuCalm()) {
         var monW = clamp(W * 0.30, 120, 250);
         var monH = clamp(playH * 0.52, 170, 340);
         var mons = [
@@ -15481,6 +15504,7 @@
                        m.x + 14, m.y + 15);
           ctx.restore();
         });
+        }
         /* alert donasi pop-up berkala: HANYA gameplay.
            Di menu plate-nya persis di zona judul+quote —
            pudar saja tidak cukup, tetap tabrakan tulisan. */
@@ -15749,8 +15773,9 @@
         var isBot = duelSetup.kind === 'bot';
         var def = duelSetup.tournament ? MODE_ID.turnamen
                 : isBot ? MODE_ID.bot : MODE_ID.versus;
-        drawPageShell(def.icon + ' ' + def.name, def.rule,
-                      page.titleY, page.titleSize);
+        drawPageShell(def.name, def.rule,
+                      page.titleY, page.titleSize,
+                      modeIconId(def), def.color);
         var rowDefs = [
           { label: 'LAWAN', opts: [['2p', '2 PEMAIN'], ['bot', 'BOT']],
             cur: duelSetup.kind, dim: !duelSetup.tournament && isBot },
@@ -16075,9 +16100,10 @@
         var page = kartuLayout();
         /* landscape: subtitle halaman dibuang (ketutup kartu
            yang tinggi); keterangan edit pindah kolom kanan */
-        drawPageShell('▣ KARTU PEMAIN',
+        drawPageShell('KARTU PEMAIN',
           page.landscape ? null : 'tap nama di kartu buat edit',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'kartu',
+          MODE_ID.kartu.color);
         drawPlayerCardFace(ctx, page.card.x, page.card.y,
                            page.card.w, page.card.h, false);
         if (page.landscape) {
@@ -16600,7 +16626,10 @@
         function heroFit() {
           var sc = g.showcase;
           var bob = Math.min(ui(10), playH * 0.016);
-          var topPad = ui(30), botStrip = ui(66);
+          /* strip bawah diperlebar (fix screenshot 1089):
+             pill nama / nama world / stats tiga baris dengan
+             gap nyata, world tidak ketimpa pill nama lagi */
+          var topPad = ui(30), botStrip = ui(82);
           var slotH = Math.max(ui(44),
                                sc.h - topPad - botStrip - bob);
           var slotW = Math.max(ui(60), sc.w - ui(28));
@@ -16611,16 +16640,20 @@
           g.heroW = dw0 * scale;
           g.heroTop = sc.y + topPad;
           g.heroBottom = sc.y + sc.h - botStrip;
-          g.nameY = sc.y + sc.h - ui(52);
-          g.worldY = sc.y + sc.h - ui(36);
-          g.statsY = sc.y + sc.h - ui(16);
-          g.previewX = sc.x + sc.w / 2 + ui(landscape ? 14 : 22);
+          g.nameY = sc.y + sc.h - ui(68);
+          g.worldY = sc.y + sc.h - ui(46);
+          g.statsY = sc.y + sc.h - ui(18);
+          /* hero CENTER persis tengah zona (fix 1089: dulu
+             digeser kanan +22, kelihatan miring) */
+          g.previewX = sc.x + sc.w / 2;
           g.previewY = sc.y + topPad + slotH / 2 + bob * 0.4;
-          g.petAnchor = { x: sc.x + ui(48),
-                          y: sc.y + sc.h - botStrip - ui(26) };
+          g.petAnchor = {
+            x: Math.max(sc.x + ui(42),
+                        g.previewX - g.heroW / 2 - ui(46)),
+            y: sc.y + sc.h - botStrip - ui(24) };
         }
         function gridTiles(ids, x, y, w, h, cols) {
-          var gap = ui(6);
+          var gap = ui(8);
           var rows = Math.ceil(ids.length / cols);
           var tw = (w - gap * (cols - 1)) / cols;
           var th = (h - gap * (rows - 1)) / rows;
@@ -16647,10 +16680,12 @@
           g.zones.panelW = panelW / W;
           g.zones.content = (contentBottom - headerH) / playH;
           var px = panelX + ui(12), pw2 = panelW - ui(24);
-          var mainH = playH * 0.11;
+          var mainH = playH * 0.095;
           var mainY = headerH + ui(6);
-          g.buttons = [mk('main', px, mainY, pw2, mainH)];
-          var gridY = mainY + mainH + ui(6);
+          var mainWL = pw2 * 0.92;
+          g.buttons = [mk('main', px + (pw2 - mainWL) / 2,
+                          mainY, mainWL, mainH)];
+          var gridY = mainY + mainH + ui(8);
           var gridH = contentBottom - gridY - ui(6);
           g.zones.main = mainH / playH;
           g.zones.grid = gridH / playH;
@@ -16677,15 +16712,20 @@
           g.leftW = W; g.pw = pw;
           g.titleX = ui(16); g.titleY = headerH / 2;
           g.statsX = W / 2;
-          var heroH = playH * 0.47; /* blueprint 42 + sisa zona */
+          /* fix 1089: hero 47% -> 44%, MAIN 7,5% -> 6,2% dan
+             tidak full-width lagi; sisanya buat grid 16 menu
+             biar tidak rapat + font kebaca */
+          var heroH = playH * 0.44;
           g.showcase = { x: (W - pw) / 2, y: headerH,
                          w: pw, h: heroH };
           g.quoteY = headerH + ui(16);
           heroFit();
-          var mainHP = playH * 0.075;
-          var mainYP = headerH + heroH + ui(6);
-          g.buttons = [mk('main', (W - pw) / 2, mainYP, pw, mainHP)];
-          var gridYP = mainYP + mainHP + ui(6);
+          var mainHP = playH * 0.062;
+          var mainYP = headerH + heroH + ui(8);
+          var mainWP = pw * 0.84;
+          g.buttons = [mk('main', (W - mainWP) / 2, mainYP,
+                          mainWP, mainHP)];
+          var gridYP = mainYP + mainHP + ui(8);
           var gridHP = contentBottom - gridYP - ui(6);
           g.buttons = g.buttons.concat(gridTiles(
             cardIds, (W - pw) / 2, gridYP, pw, gridHP, 4));
@@ -17046,7 +17086,8 @@
         var page = suaraLayout();
         drawPageShell('PENGATURAN SUARA',
           'geser slidernya · kesimpen otomatis',
-          page.titleY, page.titleSize);
+          page.titleY, page.titleSize, 'suara',
+          muted ? '#ff7a6b' : '#3ddc84');
         var p = page.panel;
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.55)';
@@ -17191,9 +17232,13 @@
       }
 
       /* tutorial / changelog: one centered panel, both orientations */
-      function panelLayout() {
+      function panelLayout(wide) {
         var landscape = W > playH * 1.15;
-        var pw = Math.min(ui(landscape ? 580 : 440), W - ui(32));
+        /* tutorial landscape dua kolom butuh panel lebar:
+           art kiri + judul/teks kanan (sprite tidak boleh
+           menimpa judul CARA MAIN lagi) */
+        var pw = Math.min(ui(landscape ? (wide ? 760 : 580) : 440),
+                          W - ui(wide && landscape ? 24 : 32));
         var ph = Math.min(playH - ui(20), ui(landscape ? 292 : 540));
         var px = (W - pw) / 2, py = (playH - ph) / 2;
         var btnW = Math.min(ui(220), pw - ui(64));
@@ -27400,8 +27445,9 @@
         });
       }
 
-      function wrapText(text, maxWidth) {
-        var key = 'w|' + ctx.font + '|' +
+      function wrapText(text, maxWidth, maxLines) {
+        maxLines = maxLines || 3;
+        var key = 'w|' + maxLines + '|' + ctx.font + '|' +
                   Math.round(maxWidth * 2) + '|' + text;
         var cached = textCacheGet(key);
         if (cached) return cached;
@@ -27414,7 +27460,7 @@
           } else line = test;
         }
         if (line) lines.push(line);
-        return textCacheSet(key, lines.slice(0, 3));
+        return textCacheSet(key, lines.slice(0, maxLines));
       }
 
       /* shrink-to-fit: ukuran font terbesar (<= size) yang
@@ -37157,6 +37203,405 @@
       }
 
       /* shared menu button: primary = selected character's accent */
+      /* ====================================================
+         ART ICON CUSTOM AMBALAMUSE (Kathleen 2026-12-13):
+         semua icon menu/tab/mode digambar sendiri, bukan
+         glyph/emoji generik. Satu gaya: chunky rounded,
+         outline gelap, aksen krem, warna identitas mode.
+         Ukuran s = diameter icon (turunan box pemanggil:
+         tile 0,42h, chip 0,62 chip, tab 0,42h — rumus
+         proporsi, terbaca di ukuran kecil). Koordinat
+         lokal -1..1, stroke 0,15 unit.
+         ==================================================== */
+      function drawMenuIcon(id, cx, cy, s, color, alert) {
+        var c = color || '#8ab4ff';
+        var cream = '#f3e3c2', dark = 'rgba(6,12,26,0.92)';
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 2, s / 2);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 0.15;
+        function circ(x, y, r, fill, stroke) {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+        }
+        function line(x1, y1, x2, y2, col, w) {
+          ctx.strokeStyle = col; ctx.lineWidth = w || 0.15;
+          ctx.beginPath(); ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2); ctx.stroke(); ctx.lineWidth = 0.15;
+        }
+        function poly(pts, fill, stroke) {
+          ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+          for (var i = 1; i < pts.length; i++)
+            ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.closePath();
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+        }
+        function box(x, y, w, h, r, fill, stroke) {
+          ctx.beginPath(); rr(x, y, w, h, r);
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+        }
+        function star(x, y, r, fill) {
+          var pts = [];
+          for (var i = 0; i < 10; i++) {
+            var a = -Math.PI / 2 + i * Math.PI / 5;
+            var rad = i % 2 ? r * 0.48 : r;
+            pts.push([x + Math.cos(a) * rad,
+                      y + Math.sin(a) * rad]);
+          }
+          poly(pts, fill, dark);
+        }
+        function heart(x, y, r, fill) {
+          ctx.beginPath();
+          ctx.moveTo(x, y + r * 0.85);
+          ctx.bezierCurveTo(x - r * 1.25, y, x - r * 0.72,
+                            y - r * 0.95, x, y - r * 0.32);
+          ctx.bezierCurveTo(x + r * 0.72, y - r * 0.95,
+                            x + r * 1.25, y, x, y + r * 0.85);
+          ctx.fillStyle = fill; ctx.fill();
+          ctx.strokeStyle = dark; ctx.stroke();
+        }
+        function sparkle(x, y, r, fill) {
+          poly([[x, y - r], [x + r * 0.28, y - r * 0.28],
+                [x + r, y], [x + r * 0.28, y + r * 0.28],
+                [x, y + r], [x - r * 0.28, y + r * 0.28],
+                [x - r, y], [x - r * 0.28, y - r * 0.28]],
+               fill, dark);
+        }
+        function person(x, y, r, fill) {
+          circ(x, y - r * 0.38, r * 0.42, fill, dark);
+          ctx.beginPath();
+          ctx.arc(x, y + r * 0.95, r * 0.72, Math.PI, 0);
+          ctx.closePath();
+          ctx.fillStyle = fill; ctx.fill();
+          ctx.strokeStyle = dark; ctx.stroke();
+        }
+        switch (id) {
+          case 'tab-mode': case 'main': case 'normal':
+            box(-0.82, -0.82, 1.64, 1.64, 0.42, null, c);
+            poly([[-0.34, -0.48], [0.52, 0], [-0.34, 0.48]],
+                 c, dark);
+            break;
+          case 'tab-harian': case 'tantangan': case 'daily':
+            for (var ri = 0; ri < 8; ri++) {
+              var ra = ri * Math.PI / 4;
+              line(Math.cos(ra) * 0.62, Math.sin(ra) * 0.62,
+                   Math.cos(ra) * 0.88, Math.sin(ra) * 0.88,
+                   c, 0.14);
+            }
+            circ(0, 0, 0.52, '#ffd166', dark);
+            circ(-0.17, -0.08, 0.07, dark);
+            circ(0.17, -0.08, 0.07, dark);
+            ctx.beginPath();
+            ctx.arc(0, 0.08, 0.24, 0.15 * Math.PI,
+                    0.85 * Math.PI);
+            ctx.strokeStyle = dark; ctx.stroke();
+            break;
+          case 'tab-koleksi': case 'koleksi':
+            box(-0.78, -0.28, 1.56, 1.02, 0.16, c, dark);
+            box(-0.86, -0.62, 1.72, 0.44, 0.18, cream, dark);
+            box(-0.17, -0.30, 0.34, 0.44, 0.10, '#ffd166', dark);
+            circ(0, -0.08, 0.08, dark);
+            break;
+          case 'tab-profil': case 'profil':
+            circ(0, 0, 0.84, null, c);
+            person(0, 0.02, 0.78, c);
+            break;
+          case 'cerita':
+            poly([[-0.78, -0.58], [-0.08, -0.72], [-0.08, 0.62],
+                  [-0.78, 0.48]], cream, dark);
+            poly([[0.78, -0.58], [0.08, -0.72], [0.08, 0.62],
+                  [0.78, 0.48]], cream, dark);
+            line(0, -0.72, 0, 0.62, c, 0.13);
+            heart(0, -0.02, 0.42, c);
+            break;
+          case 'versus':
+            circ(-0.46, -0.36, 0.40, '#8ab4ff', dark);
+            circ(0.46, -0.36, 0.40, '#ffd166', dark);
+            circ(-0.46, -0.36, 0.13, dark);
+            circ(0.46, -0.36, 0.13, dark);
+            poly([[0.14, -0.02], [-0.34, 0.58], [0.02, 0.58],
+                  [-0.14, 0.96], [0.40, 0.32], [0.04, 0.32]],
+                 c, dark);
+            break;
+          case 'bot':
+            line(0, -0.62, 0, -0.92, c, 0.13);
+            circ(0, -0.95, 0.13, '#ffd166', dark);
+            box(-0.72, -0.62, 1.44, 1.30, 0.30, c, dark);
+            box(-0.92, -0.28, 0.20, 0.52, 0.09, cream, dark);
+            box(0.72, -0.28, 0.20, 0.52, 0.09, cream, dark);
+            circ(-0.32, -0.12, 0.15, dark);
+            circ(0.32, -0.12, 0.15, dark);
+            circ(-0.32, -0.12, 0.06, '#67e8f9');
+            circ(0.32, -0.12, 0.06, '#67e8f9');
+            line(-0.30, 0.38, 0.30, 0.38, dark, 0.13);
+            break;
+          case 'turnamen':
+            poly([[-0.58, -0.78], [0.58, -0.78], [0.46, 0.05],
+                  [-0.46, 0.05]], '#ffd166', dark);
+            ctx.beginPath();
+            ctx.arc(-0.66, -0.48, 0.26, Math.PI * 0.5,
+                    Math.PI * 1.6);
+            ctx.strokeStyle = c; ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0.66, -0.48, 0.26, -Math.PI * 0.6,
+                    Math.PI * 0.5);
+            ctx.strokeStyle = c; ctx.stroke();
+            star(0, -0.40, 0.30, c);
+            line(0, 0.05, 0, 0.48, c, 0.20);
+            box(-0.44, 0.48, 0.88, 0.30, 0.10, c, dark);
+            break;
+          case 'bossrush':
+            circ(0, -0.18, 0.66, cream, dark);
+            box(-0.40, 0.28, 0.80, 0.52, 0.14, cream, dark);
+            circ(-0.30, -0.22, 0.19, dark);
+            circ(0.30, -0.22, 0.19, dark);
+            circ(-0.30, -0.22, 0.08, c);
+            circ(0.30, -0.22, 0.08, c);
+            poly([[0, 0.02], [-0.12, 0.28], [0.12, 0.28]], dark);
+            line(-0.20, 0.52, -0.20, 0.76, dark, 0.11);
+            line(0.20, 0.52, 0.20, 0.76, dark, 0.11);
+            break;
+          case 'ritme':
+            poly([[-0.52, -0.78], [0.62, -0.96], [0.62, -0.62],
+                  [-0.52, -0.44]], c, dark);
+            line(-0.52, -0.60, -0.52, 0.52, c, 0.17);
+            line(0.62, -0.80, 0.62, 0.34, c, 0.17);
+            ctx.save(); ctx.translate(-0.66, 0.58);
+            ctx.rotate(-0.35); ctx.scale(1.25, 0.85);
+            circ(0, 0, 0.24, '#ffd166', dark); ctx.restore();
+            ctx.save(); ctx.translate(0.48, 0.40);
+            ctx.rotate(-0.35); ctx.scale(1.25, 0.85);
+            circ(0, 0, 0.24, cream, dark); ctx.restore();
+            break;
+          case 'rogue':
+            box(-0.76, -0.76, 1.52, 1.52, 0.34, cream, dark);
+            circ(-0.36, -0.36, 0.16, c, dark);
+            circ(0.36, -0.36, 0.16, dark);
+            circ(0, 0, 0.17, c, dark);
+            circ(-0.36, 0.36, 0.16, dark);
+            circ(0.36, 0.36, 0.16, c, dark);
+            break;
+          case 'ghost':
+            ctx.beginPath();
+            ctx.moveTo(-0.62, 0.78);
+            ctx.lineTo(-0.62, -0.10);
+            ctx.arc(0, -0.10, 0.62, Math.PI, 0);
+            ctx.lineTo(0.62, 0.78);
+            ctx.lineTo(0.32, 0.50); ctx.lineTo(0, 0.78);
+            ctx.lineTo(-0.32, 0.50);
+            ctx.closePath();
+            ctx.fillStyle = c; ctx.fill();
+            ctx.strokeStyle = dark; ctx.stroke();
+            circ(-0.26, -0.18, 0.13, dark);
+            circ(0.26, -0.18, 0.13, dark);
+            circ(0, 0.18, 0.14, dark);
+            break;
+          case 'raid':
+            line(-0.68, 0.72, 0.52, -0.52, cream, 0.20);
+            line(0.68, 0.72, -0.52, -0.52, cream, 0.20);
+            poly([[0.52, -0.52], [0.78, -0.82], [0.34, -0.72]],
+                 c, dark);
+            poly([[-0.52, -0.52], [-0.78, -0.82],
+                  [-0.34, -0.72]], c, dark);
+            line(-0.82, 0.44, -0.44, 0.82, c, 0.16);
+            line(0.82, 0.44, 0.44, 0.82, c, 0.16);
+            circ(0, 0.10, 0.17, '#ffd166', dark);
+            break;
+          case 'gacha':
+            circ(0, 0, 0.80, cream, dark);
+            ctx.beginPath();
+            ctx.arc(0, 0, 0.80, 0, Math.PI);
+            ctx.closePath();
+            ctx.fillStyle = c; ctx.fill();
+            ctx.strokeStyle = dark; ctx.stroke();
+            line(-0.80, 0, 0.80, 0, dark, 0.12);
+            star(0, 0.38, 0.34, '#ffd166');
+            circ(-0.34, -0.44, 0.13, 'rgba(255,255,255,0.85)');
+            break;
+          case 'base':
+            poly([[-0.86, -0.18], [0, -0.86], [0.86, -0.18],
+                  [0.62, -0.18], [0.62, 0.78], [-0.62, 0.78],
+                  [-0.62, -0.18]], c, dark);
+            box(-0.24, 0.14, 0.48, 0.64, 0.10, cream, dark);
+            circ(0.12, 0.46, 0.07, dark);
+            poly([[0, -0.86], [0, -0.52], [0.38, -0.70]],
+                 '#ffd166', dark);
+            break;
+          case 'foto':
+            box(-0.86, -0.52, 1.72, 1.24, 0.22, c, dark);
+            box(-0.34, -0.80, 0.68, 0.32, 0.12, c, dark);
+            circ(0, 0.10, 0.42, cream, dark);
+            circ(0, 0.10, 0.24, dark);
+            circ(0.10, 0.0, 0.08, '#67e8f9');
+            circ(0.62, -0.30, 0.09, '#ffd166', dark);
+            break;
+          case 'jukebox':
+            circ(0, 0, 0.84, dark, c);
+            circ(0, 0, 0.58, null, 'rgba(243,227,194,0.55)');
+            circ(0, 0, 0.34, c, dark);
+            circ(0, 0, 0.11, cream, dark);
+            sparkle(0.62, -0.62, 0.30, '#ffd166');
+            break;
+          case 'cara':
+            box(-0.80, -0.74, 1.60, 1.28, 0.34, c, dark);
+            poly([[-0.34, 0.52], [-0.40, 0.92], [0.10, 0.52]],
+                 c, dark);
+            ctx.beginPath();
+            ctx.arc(0, -0.28, 0.34, Math.PI * 0.95,
+                    Math.PI * 2.05);
+            ctx.strokeStyle = cream; ctx.lineWidth = 0.20;
+            ctx.stroke(); ctx.lineWidth = 0.15;
+            line(0.02, 0.02, 0.02, 0.20, cream, 0.20);
+            circ(0.02, 0.40, 0.11, cream);
+            break;
+          case 'suara':
+            poly([[-0.78, -0.24], [-0.42, -0.24], [0.02, -0.66],
+                  [0.02, 0.66], [-0.42, 0.24], [-0.78, 0.24]],
+                 c, dark);
+            if (alert) {
+              line(0.30, -0.34, 0.82, 0.34, '#ff7a6b', 0.18);
+              line(0.82, -0.34, 0.30, 0.34, '#ff7a6b', 0.18);
+            } else {
+              ctx.beginPath();
+              ctx.arc(0.18, 0, 0.42, -0.9, 0.9);
+              ctx.strokeStyle = cream; ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(0.18, 0, 0.68, -0.9, 0.9);
+              ctx.strokeStyle = c; ctx.stroke();
+            }
+            break;
+          case 'baru':
+            sparkle(-0.18, -0.10, 0.72, c);
+            sparkle(0.58, 0.52, 0.36, '#ffd166');
+            circ(0.62, -0.62, 0.13, cream, dark);
+            break;
+          case 'season':
+            circ(0, 0.06, 0.72, null, c);
+            poly([[0, 0.62], [0, -0.05]], null, null);
+            line(0, 0.66, 0, -0.10, c, 0.15);
+            ctx.beginPath();
+            ctx.moveTo(0, 0.02);
+            ctx.quadraticCurveTo(-0.62, -0.06, -0.58, -0.62);
+            ctx.quadraticCurveTo(-0.06, -0.56, 0, 0.02);
+            ctx.fillStyle = '#9be15d'; ctx.fill();
+            ctx.strokeStyle = dark; ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, -0.14);
+            ctx.quadraticCurveTo(0.62, -0.22, 0.58, -0.78);
+            ctx.quadraticCurveTo(0.06, -0.72, 0, -0.14);
+            ctx.fillStyle = c; ctx.fill();
+            ctx.strokeStyle = dark; ctx.stroke();
+            break;
+          case 'komunitas':
+            person(-0.52, 0.18, 0.62, '#8ab4ff');
+            person(0.52, 0.18, 0.62, '#ffd166');
+            person(0, -0.06, 0.78, c);
+            break;
+          case 'liga':
+            poly([[0, -0.86], [0.70, -0.58], [0.70, 0.16],
+                  [0, 0.88], [-0.70, 0.16], [-0.70, -0.58]],
+                 c, dark);
+            poly([[-0.36, -0.30], [0, -0.58], [0.36, -0.30],
+                  [0.36, -0.02], [0, -0.30], [-0.36, -0.02]],
+                 cream, dark);
+            poly([[-0.36, 0.26], [0, -0.02], [0.36, 0.26],
+                  [0.36, 0.54], [0, 0.26], [-0.36, 0.54]],
+                 '#ffd166', dark);
+            break;
+          case 'kalender':
+            box(-0.76, -0.62, 1.52, 1.44, 0.18, cream, dark);
+            box(-0.76, -0.62, 1.52, 0.42, 0.18, c, dark);
+            line(-0.42, -0.86, -0.42, -0.48, dark, 0.15);
+            line(0.42, -0.86, 0.42, -0.48, dark, 0.15);
+            circ(-0.38, 0.16, 0.11, c, dark);
+            circ(0, 0.16, 0.11, dark);
+            circ(0.38, 0.16, 0.11, c, dark);
+            circ(-0.38, 0.52, 0.11, dark);
+            circ(0, 0.52, 0.11, '#ffd166', dark);
+            break;
+          case 'papan':
+            box(-0.30, -0.52, 0.60, 1.10, 0.10, '#ffd166', dark);
+            box(-0.88, -0.06, 0.56, 0.64, 0.10, c, dark);
+            box(0.32, 0.14, 0.56, 0.44, 0.10, cream, dark);
+            star(0, -0.24, 0.24, c);
+            line(-0.88, 0.78, 0.88, 0.78, dark, 0.13);
+            break;
+          case 'karakter':
+            circ(0, -0.06, 0.66, cream, dark);
+            circ(-0.28, -0.16, 0.21, null, dark);
+            circ(0.28, -0.16, 0.21, null, dark);
+            line(-0.07, -0.16, 0.07, -0.16, dark, 0.11);
+            circ(-0.28, -0.16, 0.07, dark);
+            circ(0.28, -0.16, 0.07, dark);
+            ctx.beginPath();
+            ctx.arc(0, 0.10, 0.30, 0.15 * Math.PI,
+                    0.85 * Math.PI);
+            ctx.strokeStyle = dark; ctx.stroke();
+            poly([[-0.52, 0.88], [-0.30, 0.44], [0.30, 0.44],
+                  [0.52, 0.88]], c, dark);
+            break;
+          case 'trail':
+            sparkle(0.44, -0.44, 0.44, c);
+            circ(0.02, -0.02, 0.17, '#ffd166', dark);
+            circ(-0.38, 0.34, 0.13, cream, dark);
+            circ(-0.68, 0.62, 0.09, c, dark);
+            ctx.beginPath();
+            ctx.moveTo(0.30, -0.28);
+            ctx.quadraticCurveTo(-0.30, 0.10, -0.62, 0.54);
+            ctx.strokeStyle = c; ctx.lineWidth = 0.13;
+            ctx.stroke(); ctx.lineWidth = 0.15;
+            break;
+          case 'pencapaian':
+            poly([[-0.34, 0.18], [-0.58, 0.92], [-0.10, 0.66],
+                  [0, 0.92], [0.10, 0.66], [0.58, 0.92],
+                  [0.34, 0.18]], c, dark);
+            circ(0, -0.28, 0.56, '#ffd166', dark);
+            star(0, -0.28, 0.36, c);
+            break;
+          case 'kartu':
+            box(-0.86, -0.62, 1.72, 1.24, 0.20, cream, dark);
+            box(-0.86, -0.62, 1.72, 0.34, 0.16, c, dark);
+            person(-0.46, 0.24, 0.42, c);
+            line(0.02, 0.02, 0.66, 0.02, dark, 0.12);
+            line(0.02, 0.32, 0.50, 0.32, c, 0.12);
+            break;
+          case 'dbltap':
+            circ(0, 0.10, 0.22, c, dark);
+            ctx.beginPath();
+            ctx.arc(0, 0.10, 0.48, Math.PI * 1.05,
+                    Math.PI * 1.95);
+            ctx.strokeStyle = cream; ctx.lineWidth = 0.15;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0.10, 0.76, Math.PI * 1.05,
+                    Math.PI * 1.95);
+            ctx.strokeStyle = c; ctx.stroke();
+            poly([[-0.16, 0.30], [0.30, 0.78], [0.02, 0.82],
+                  [-0.10, 0.96], [-0.34, 0.52]], cream, dark);
+            break;
+          case 'fusion':
+            poly([[-0.30, -0.86], [0.30, -0.86], [0.16, -0.30],
+                  [0.62, 0.52], [0.48, 0.82], [-0.48, 0.82],
+                  [-0.62, 0.52], [-0.16, -0.30]], cream, dark);
+            line(-0.30, -0.86, 0.30, -0.86, c, 0.20);
+            circ(-0.16, 0.42, 0.17, c, dark);
+            circ(0.24, 0.18, 0.12, '#ffd166', dark);
+            circ(0.02, 0.64, 0.09, c, dark);
+            break;
+          default:
+            star(0, 0, 0.82, c);
+        }
+        ctx.restore();
+      }
+      function modeIconId(def) {
+        for (var k in MODE_ID) if (MODE_ID[k] === def) return k;
+        return 'normal';
+      }
+
       function drawMenuButton(b, label, primary, alert, dotColor) {
         ctx.save();
         ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
@@ -37239,11 +37684,9 @@
         ctx.strokeStyle = hexA(meta.color, 0.65);
         ctx.lineWidth = 1.3;
         rr(chipX, chipY, chip, chip, ui(12)); ctx.stroke();
+        drawMenuIcon(b.id, chipX + chip / 2, b.y + b.h / 2,
+                     chip * 0.66, meta.color, meta.alert);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + uiFont(meta.icon.length > 1 ? 14 : 19) +
-                   'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = meta.color;
-        ctx.fillText(meta.icon, chipX + chip / 2, b.y + b.h / 2 + 1);
         /* judul + specialty */
         var textX = chipX + chip + ui(12);
         var textMax = b.x + b.w - ui(34) - textX;
@@ -37336,16 +37779,16 @@
         ctx.lineWidth = 1.3;
         rr(b.x, b.y, b.w, b.h, ui(12)); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + uiFont(meta.icon.length > 1 ? 13 : 17) +
-                   'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = meta.color;
-        ctx.fillText(meta.icon, b.centerX, b.y + b.h * 0.30);
+        /* icon art custom: 0,44 tinggi tile (rumus box) */
+        drawMenuIcon(b.id, b.centerX, b.y + b.h * 0.31,
+                     Math.min(b.h * 0.44, ui(27)),
+                     meta.color, meta.alert);
         var words = short.split(' ');
         var lines = words.length > 1 && b.w < ui(110)
           ? [words.slice(0, Math.ceil(words.length / 2)).join(' '),
              words.slice(Math.ceil(words.length / 2)).join(' ')]
           : [short];
-        var ls = uiFont(10.5);
+        var ls = uiFont(11.5);
         ctx.font = '700 ' + ls + 'px Fredoka, system-ui, sans-serif';
         while (ls > uiFont(7.5) && lines.some(function (ln) {
                  return ctx.measureText(ln).width > b.w - ui(8);
@@ -37357,7 +37800,7 @@
         for (var i = 0; i < lines.length; i++) {
           ctx.fillText(lines[i], b.centerX,
                        b.y + b.h * (lines.length > 1
-                         ? 0.58 + i * 0.24 : 0.70));
+                         ? 0.63 + i * 0.22 : 0.74));
         }
         if (meta.badge) {
           var bx = b.x + b.w - ui(3), by = b.y + ui(3);
@@ -37439,11 +37882,13 @@
                t.h - ui(12), ui(14)); ctx.stroke();
           }
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = '700 ' + uiFont(geom.landscape ? 16 : 18) +
-                     'px Fredoka, system-ui, sans-serif';
-          ctx.fillStyle = active ? selectedChar.accent
-                                 : 'rgba(190,205,255,0.55)';
-          ctx.fillText(t.icon, t.centerX, t.y + t.h * 0.34);
+          ctx.save();
+          if (!active) ctx.globalAlpha = 0.62;
+          drawMenuIcon('tab-' + t.tabId, t.centerX,
+                       t.y + t.h * 0.34,
+                       Math.min(t.h * 0.46, ui(25)),
+                       active ? selectedChar.accent : '#aebfff');
+          ctx.restore();
           ctx.font = '700 ' + uiFont(geom.landscape ? 11 : 12) +
                      'px Fredoka, system-ui, sans-serif';
           ctx.fillStyle = active ? '#ffffff' : 'rgba(190,205,255,0.60)';
@@ -37917,11 +38362,14 @@
             ctx.fillStyle = sel ? '#ffffff' : 'rgba(219,230,255,0.75)';
             ctx.fillText(dispName, 0, card.h / 2 - 30);
             if (c.rarity === 'legend') {
+              /* geser kiri pas terpilih: badge tidak nabrak
+                 lingkaran centang pojok kanan atas */
               fitTextSize('★ LEGEND', '700',
                           '"IBM Plex Mono", monospace',
-                          9, card.w - 40, 6.5);
+                          9, card.w - (sel ? 58 : 40), 6.5);
               ctx.fillStyle = '#f0abfc';
-              ctx.fillText('★ LEGEND', 0, -card.h / 2 + 13);
+              ctx.fillText('★ LEGEND', sel ? -14 : 0,
+                           -card.h / 2 + 13);
             }
             /* progres shard per karakter: 5 berlian, penuh = EMAS;
                label EMAS cuma kalau muat di samping pips (kartu
@@ -38027,8 +38475,11 @@
 
         drawSkinStrip(page);
         drawMenuButton(page.back, '← KEMBALI', false);
+        /* panel opak di atas halaman: layer overlay */
+        textLayer = 'overlay';
         if (charPreview) drawCharPreview();
         if (skinListOpen) drawSkinList();
+        textLayer = 'ui';
       }
 
       /* preview art karakter terkunci: tap siluet di halaman
@@ -38705,7 +39156,8 @@
       function drawAchievements() {
         dimPage();
         var page = achievementsLayout();
-        drawPageTitle('PENCAPAIAN', page.titleY, page.titleSize);
+        drawPageTitle('PENCAPAIAN', page.titleY, page.titleSize,
+                      'pencapaian', '#ffd166');
         var doneCount = ACHIEVEMENTS.filter(function (a) { return unlockedAch[a.id]; }).length;
         ctx.font = '600 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.75)';
@@ -38904,15 +39356,30 @@
       /* ---------------- daily / tutorial / changelog / hints ---------------- */
       var MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
                        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-      function drawPageTitle(text, titleY, titleSize) {
+      function drawPageTitle(text, titleY, titleSize,
+                             iconId, iconColor) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
+        /* icon art custom di kiri judul (pengganti glyph),
+           ukuran turunan titleSize; sembunyi kalau judul
+           sudah penuh selebar layar */
+        var iconS = titleSize * 0.92;
+        var textW0 = ctx.measureText(text).width;
+        var showIcon = iconId &&
+          textW0 + iconS * 1.35 < W - ui(24);
+        var titleX = W / 2 + (showIcon ? iconS * 0.62 : 0);
+        if (showIcon) {
+          drawMenuIcon(iconId,
+                       titleX - textW0 / 2 - iconS * 0.72,
+                       titleY, iconS,
+                       iconColor || selectedChar.accent);
+        }
         ctx.fillStyle = selectedChar.accent;
         ctx.globalAlpha = 0.9;
-        ctx.fillText(text, W / 2 + 2, titleY + 3);
+        ctx.fillText(text, titleX + 2, titleY + 3);
         ctx.globalAlpha = 1;
         ctx.fillStyle = CREAM;
-        ctx.fillText(text, W / 2, titleY);
+        ctx.fillText(text, titleX, titleY);
         /* accent rule under every page title: one rhythm */
         var ruleW = Math.min(120, ctx.measureText(text).width * 0.42);
         ctx.fillStyle = hexA(selectedChar.accent, 0.85);
@@ -38927,7 +39394,9 @@
         dimPage();
         ensureDaily();
         var page = dailyLayout();
-        drawPageTitle('☀ TANTANGAN HARIAN', page.titleY, page.titleSize);
+        drawPageTitle('TANTANGAN HARIAN', page.titleY,
+                      page.titleSize, 'tantangan',
+                      MODE_ID.daily.color);
         var now = new Date();
         ctx.font = '600 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(190,205,255,0.75)';
@@ -39035,7 +39504,8 @@
             body: 'Fase boss: boss RAKSASA mengejar dari belakang, bar JARAK AMAN menunjukkan seberapa dekat — nabrak diselamatkan shield bikin dia makin dekat, ketangkap = mati, lolos 5 celah dia mundur. ROGUELIKE: tiap 10 skor pilih 1 dari 3 modifier yang menumpuk. RAID: boss mingguan ber-HP bersama, skor run jadi damage (HP global estimasi dari papan skor). JUKEBOX di PROFIL mengunci BGM. Koleksi: filter + cari, set lengkap = efek + gelar.' }
         ];
       }
-      function drawPanel(page, title) {
+      var lastTutorialGeom = null;
+      function drawPanel(page, title, titleOpt) {
         ctx.fillStyle = 'rgba(4,8,18,0.62)';
         ctx.fillRect(0, 0, W, playH);
         var p = page.panel;
@@ -39049,37 +39519,56 @@
         ctx.lineWidth = 1.5;
         rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + clamp(p.w * 0.062, uiFont(22), uiFont(30)) + 'px Fredoka, system-ui, sans-serif';
+        var titleSize = titleOpt && titleOpt.size ? titleOpt.size
+          : clamp(p.w * 0.062, uiFont(22), uiFont(30));
+        ctx.font = '700 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = CREAM;
-        ctx.fillText(title, W / 2, p.y + ui(34));
+        ctx.fillText(title,
+                     titleOpt && titleOpt.cx ? titleOpt.cx : W / 2,
+                     titleOpt && titleOpt.y ? titleOpt.y : p.y + ui(34));
       }
       function drawTutorial() {
-        var page = panelLayout();
+        var page = panelLayout(true);
         var p = page.panel;
         var steps = tutorialSteps();
           var step = steps[clamp(tutorialStep, 0, steps.length - 1)];
-        drawPanel(page, 'CARA MAIN');
-        drawMenuButton(page.skip, 'LEWATI', false);
+        /* LANDSCAPE DUA KOLOM (fix Kathleen 2026-12-13:
+           sprite menimpa teks CARA MAIN): kolom art kiri
+           (pusat ui112, lebar ui176), kolom teks kanan
+           (mulai ui232) berisi judul + head + body. Semua
+           ukuran turunan ui() dari panel design 760x292,
+           jadi proporsinya sama di semua layar landscape.
+           Portrait tetap satu kolom seperti sebelumnya. */
+        var ls = page.landscape;
         var cx = W / 2;
-        var artY = p.y + (page.landscape ? 88 : p.h * 0.32);
+        var artCx = ls ? p.x + ui(112) : cx;
+        var bodyW = ls ? p.w - ui(256) : p.w - 56;
+        var textCx = ls ? p.x + ui(232) + bodyW / 2 : cx;
+        var titleY = ls ? p.y + ui(28) : p.y + ui(34);
+        drawPanel(page, 'CARA MAIN', ls
+          ? { cx: textCx, y: titleY, size: uiFont(26) } : null);
+        drawMenuButton(page.skip, 'LEWATI', false);
+        var artY = p.y + (ls ? ui(112) : p.h * 0.32);
         /* step illustration */
         if (tutorialStep === 0) {
-          var ringR = 44 + Math.sin(uiTime * 4) * 6;
+          var ringR = ls ? ui(56) + Math.sin(uiTime * 4) * ui(5)
+                         : 44 + Math.sin(uiTime * 4) * 6;
           ctx.strokeStyle = hexA(selectedChar.accent, 0.75);
           ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(cx, artY, ringR, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(artCx, artY, ringR, 0, Math.PI * 2); ctx.stroke();
           if (selectedChar.ready) {
-            var ih = page.landscape ? 84 : 110;
+            var ih = ls ? ui(104) : 110;
             var iw = ih * selectedChar.aspect;
+            if (ls && iw > ui(168)) { iw = ui(168); ih = iw / selectedChar.aspect; }
             if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(charSprite(selectedChar), cx - iw / 2, artY - ih / 2, iw, ih);
+            ctx.drawImage(charSprite(selectedChar), artCx - iw / 2, artY - ih / 2, iw, ih);
             ctx.imageSmoothingEnabled = true;
-            if (isIwak()) drawIwakHelmet(cx, artY, iw * HELMET_R, 0);
+            if (isIwak()) drawIwakHelmet(artCx, artY, iw * HELMET_R, 0);
           }
         } else if (tutorialStep === 1 || tutorialStep === 3) {
-          var bw2 = 54, gapH = page.landscape ? 66 : 78;
-          var blockH = page.landscape ? 40 : 54;
-          var bx = cx + 30;
+          var bw2 = ls ? ui(48) : 54, gapH = ls ? ui(64) : 78;
+          var blockH = ls ? ui(44) : 54;
+          var bx = ls ? artCx + ui(16) : cx + 30;
           ctx.fillStyle = 'rgba(18,38,70,0.95)';
           rr(bx, artY - gapH / 2 - blockH, bw2, blockH, 8); ctx.fill();
           rr(bx, artY + gapH / 2, bw2, blockH, 8); ctx.fill();
@@ -39087,40 +39576,48 @@
           ctx.lineWidth = 1.5;
           rr(bx, artY - gapH / 2 - blockH, bw2, blockH, 8); ctx.stroke();
           rr(bx, artY + gapH / 2, bw2, blockH, 8); ctx.stroke();
-          var flyY = tutorialStep === 3 ? artY - gapH / 2 + 17 : artY;
+          var flyY = tutorialStep === 3
+            ? artY - gapH / 2 + (ls ? ui(16) : 17) : artY;
           if (selectedChar.ready) {
-            var fh = 54, fw = fh * selectedChar.aspect;
+            var fh = ls ? ui(52) : 54, fw = fh * selectedChar.aspect;
             if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(charSprite(selectedChar), cx - 66 - fw / 2, flyY - fh / 2, fw, fh);
+            ctx.drawImage(charSprite(selectedChar),
+                          (ls ? artCx - ui(48) : cx - 66) - fw / 2,
+                          flyY - fh / 2, fw, fh);
             ctx.imageSmoothingEnabled = true;
           }
           ctx.strokeStyle = tutorialStep === 3 ? '#ffd166' : hexA(selectedChar.accent, 0.9);
           ctx.lineWidth = 3;
           ctx.setLineDash([6, 5]);
           ctx.beginPath();
-          ctx.moveTo(cx - 34, flyY); ctx.lineTo(bx + bw2 + 26, flyY);
+          ctx.moveTo(ls ? artCx - ui(20) : cx - 34, flyY);
+          ctx.lineTo(bx + bw2 + (ls ? ui(10) : 26), flyY);
           ctx.stroke();
           ctx.setLineDash([]);
           if (tutorialStep === 3) {
-            ctx.font = '700 21px Fredoka, system-ui, sans-serif';
+            ctx.font = '700 ' + (ls ? uiFont(17) : 21) +
+                       'px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = '#ffd166';
-            ctx.fillText('NYARIS! +1', cx - 40, artY - gapH / 2 - 22);
+            ctx.fillText('NYARIS! +1', ls ? artCx : cx - 40,
+                         ls ? artY - gapH / 2 - blockH - ui(14) : artY - gapH / 2 - 22);
           }
         } else if (tutorialStep === 4) {
             /* top-bottom lanes diagram */
-            var laneW2 = Math.min(p.w - 90, 240), laneH2 = page.landscape ? 34 : 44;
-            var lx = cx - laneW2 / 2, ly1 = artY - laneH2 - 3, ly2 = artY + 3;
+            var laneW2 = ls ? ui(168) : Math.min(p.w - 90, 240),
+                laneH2 = ls ? ui(36) : 44;
+            var lx = artCx - laneW2 / 2, ly1 = artY - laneH2 - 3, ly2 = artY + 3;
             ctx.fillStyle = 'rgba(138,180,255,0.16)';
             rr(lx, ly1, laneW2, laneH2, 10); ctx.fill();
             ctx.fillStyle = 'rgba(255,209,102,0.16)';
             rr(lx, ly2, laneW2, laneH2, 10); ctx.fill();
             ctx.strokeStyle = 'rgba(243,227,194,0.85)'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(lx, artY); ctx.lineTo(lx + laneW2, artY); ctx.stroke();
-            ctx.font = '700 13px "IBM Plex Mono", monospace';
+            ctx.font = '700 ' + (ls ? uiFont(12) : 13) +
+                       'px "IBM Plex Mono", monospace';
             ctx.fillStyle = '#8ab4ff';
-            ctx.fillText('P1 · TAP ATAS', cx, ly1 + laneH2 / 2);
+            ctx.fillText('P1 · TAP ATAS', artCx, ly1 + laneH2 / 2);
             ctx.fillStyle = '#ffd166';
-            ctx.fillText('P2 · TAP BAWAH', cx, ly2 + laneH2 / 2);
+            ctx.fillText('P2 · TAP BAWAH', artCx, ly2 + laneH2 / 2);
         } else if (tutorialStep >= 5) {
           var chipDefs = tutorialStep === 5
             ? [MODE_ID.normal, MODE_ID.cerita, MODE_ID.bossrush]
@@ -39134,43 +39631,107 @@
                     ? [MODE_ID.normal, MODE_ID.versus, MODE_ID.bot]
                     : [MODE_ID.rogue, MODE_ID.raid, MODE_ID.jukebox];
           for (var chi = 0; chi < 3; chi++) {
-            var chipY = artY + (chi - 1) * (page.landscape ? 34 : 42);
-            var chipW = Math.min(p.w - 110, 250);
+            var chipY = artY + (chi - 1) * (ls ? ui(38) : 42);
+            var chipW = ls ? ui(168) : Math.min(p.w - 110, 250);
+            var chipH = ls ? ui(30) : 30;
             ctx.fillStyle = 'rgba(8,18,36,0.88)';
-            rr(cx - chipW / 2, chipY - 15, chipW, 30, 15); ctx.fill();
+            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, chipH / 2); ctx.fill();
             ctx.strokeStyle = chipDefs[chi].color; ctx.lineWidth = 1.8;
-            rr(cx - chipW / 2, chipY - 15, chipW, 30, 15); ctx.stroke();
-            ctx.font = '700 13px "IBM Plex Mono", monospace';
+            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, chipH / 2); ctx.stroke();
+            ctx.font = '700 ' + (ls ? uiFont(12) : 13) +
+                       'px "IBM Plex Mono", monospace';
+            drawMenuIcon(modeIconId(chipDefs[chi]),
+                         artCx - ctx.measureText(chipDefs[chi].name).width / 2 - 5,
+                         chipY, ls ? ui(19) : 21, chipDefs[chi].color);
             ctx.fillStyle = chipDefs[chi].color;
-            ctx.fillText(chipDefs[chi].icon + ' ' + chipDefs[chi].name,
-                         cx, chipY + 1);
+            ctx.fillText(chipDefs[chi].name, artCx + 11, chipY + 1);
           }
         } else {
-          drawCollectibleIcon(ctx, cx, artY, page.landscape ? 34 : 42, 0.7);
+          drawCollectibleIcon(ctx, artCx,
+                              ls ? artY - ui(38) : artY,
+                              ls ? ui(34) : 42, 0.7);
           var chips = ['25', '75', '150', '300', '450', '600', '800', '1000'];
-          ctx.font = '700 13px "IBM Plex Mono", monospace';
+          ctx.font = '700 ' + (ls ? uiFont(12) : 13) +
+                     'px "IBM Plex Mono", monospace';
           for (var ci = 0; ci < chips.length; ci++) {
-            var chipX = cx + (ci - (chips.length - 1) / 2) * 44;
+            /* landscape: grid 4x2 di kolom art (baris 8 chip
+               dulu nabrak head); portrait: baris 8 seperti lama */
+            var chipX = ls ? artCx + ((ci % 4) - 1.5) * ui(44)
+                           : cx + (ci - (chips.length - 1) / 2) * 44;
+            var chipTop = ls ? artY + ui(12) + Math.floor(ci / 4) * ui(34)
+                             : artY + 56;
+            var chipW2 = ls ? ui(40) : 42, chipH2 = ls ? ui(27) : 28;
             ctx.fillStyle = 'rgba(8,18,36,0.85)';
-            rr(chipX - 21, artY + (page.landscape ? 44 : 56), 42, 28, 14); ctx.fill();
+            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, chipH2 / 2); ctx.fill();
             ctx.strokeStyle = 'rgba(255,209,102,0.55)';
             ctx.lineWidth = 1.2;
-            rr(chipX - 21, artY + (page.landscape ? 44 : 56), 42, 28, 14); ctx.stroke();
+            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, chipH2 / 2); ctx.stroke();
             ctx.fillStyle = 'rgba(243,227,194,0.95)';
-            ctx.fillText(chips[ci], chipX, artY + (page.landscape ? 59 : 71));
+            ctx.fillText(chips[ci], chipX, chipTop + chipH2 / 2 + 1);
           }
         }
-        var headY = p.y + (page.landscape ? 148 : p.h * 0.54);
-        ctx.font = '700 ' + clamp(p.w * 0.05, 18, 24) + 'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(step.head, cx, headY);
-        ctx.font = '500 ' + clamp(p.w * 0.036, 13.5, 16) + 'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(219,230,255,0.92)';
-        var bodyLines = wrapText(step.body, p.w - 56);
-        for (var bi = 0; bi < bodyLines.length; bi++) {
-          ctx.fillText(bodyLines[bi], cx,
-                       headY + (page.landscape ? 26 : 30) + bi * (page.landscape ? 19 : 21));
+        /* body TIDAK boleh kepotong diam-diam (wrapText
+           default cap 3 baris): wrap penuh, font menyusut
+           sampai semua baris muat di atas dots tombol;
+           portrait body sangat panjang: head ikut naik
+           (tidak pernah nabrak art di atasnya) */
+        var headY = p.y + (ls ? ui(64) : p.h * 0.54);
+        var artBottom = artY + (tutorialStep === 0 ? 50
+          : tutorialStep === 1 || tutorialStep === 3 ? 93
+          : tutorialStep === 2 ? 84
+          : tutorialStep === 4 ? 47 : 57);
+        var bodyTop, bodyLines, bodyLineH;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          bodyTop = headY + (ls ? ui(26) : 30);
+          var bodyAvail = page.next.y - 36 - bodyTop; /* dots next.y-14 */
+          var bodySize = ls ? uiFont(14)
+                            : clamp(p.w * 0.036, 13.5, 16);
+          var bodyMin = ls ? uiFont(11) : 11;
+          for (;;) {
+            ctx.font = '500 ' + bodySize +
+                       'px Fredoka, system-ui, sans-serif';
+            bodyLines = wrapText(step.body, bodyW, 99);
+            bodyLineH = bodySize * 1.25;
+            if ((bodyLines.length - 1) * bodyLineH + ui(8) <= bodyAvail ||
+                bodySize <= bodyMin) break;
+            bodySize = Math.max(bodyMin, bodySize - 0.5);
+          }
+          var overflow = (bodyLines.length - 1) * bodyLineH + ui(8) -
+                         bodyAvail;
+          if (overflow <= 0 || ls) break;
+          headY = Math.max(artBottom + 22, headY - overflow - 4);
         }
+        var headSize = ls ? uiFont(20)
+                          : clamp(p.w * 0.05, 18, 24);
+        ctx.font = '700 ' + headSize + 'px Fredoka, system-ui, sans-serif';
+        if (ctx.measureText(step.head).width > bodyW) {
+          headSize *= bodyW / ctx.measureText(step.head).width;
+          ctx.font = '700 ' + headSize + 'px Fredoka, system-ui, sans-serif';
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(step.head, textCx, headY);
+        ctx.font = '500 ' + bodySize +
+                   'px Fredoka, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(219,230,255,0.92)';
+        for (var bi = 0; bi < bodyLines.length; bi++) {
+          ctx.fillText(bodyLines[bi], textCx,
+                       bodyTop + bi * bodyLineH);
+        }
+        /* geometri buat QA gate: kotak art vs kotak judul
+           tidak boleh overlap, body tidak boleh nabrak dots */
+        lastTutorialGeom = {
+          landscape: ls, step: tutorialStep,
+          panel: { x: p.x, y: p.y, w: p.w, h: p.h },
+          titleBox: { x: textCx - ui(90), y: titleY - ui(16),
+                      w: ui(180), h: ui(32) },
+          artBox: ls ? { x: p.x + ui(16), y: p.y + ui(12),
+                         w: ui(192), h: ui(196) }
+                     : { x: artCx - 70, y: artY - 70, w: 140, h: 140 },
+          bodyBottom: bodyLines.length
+            ? bodyTop + (bodyLines.length - 1) * bodyLineH + ui(8)
+            : bodyTop,
+          dotsY: page.next.y - 14, nextY: page.next.y
+        };
         /* progress dots */
           for (var di = 0; di < steps.length; di++) {
           ctx.fillStyle = di === tutorialStep ? selectedChar.accent : 'rgba(148,197,255,0.30)';
@@ -39185,6 +39746,9 @@
         var p = page.panel;
         drawPanel(page, 'APA YG BARU');
         var items = [
+          '★ FIX POPUP TUTORIAL LANDSCAPE (cek Kathleen): sprite karakter tidak menimpa teks CARA MAIN lagi — landscape tutorial sekarang dua kolom, ilustrasi/sprite di kolom kiri, judul + penjelasan di kolom kanan, semua ukuran turunan rumus ui() panel 760x292. Step NYARIS, chip tempe, dan body panjang yang dulu nabrak judul/head/tombol LANJUT di layar landscape pendek ikut bersih; portrait sama persis. QA gate sekarang membuka semua 11 step tutorial portrait + landscape dan gagal kalau kotak art nabrak judul atau body nabrak tombol',
+          '★ FIX HOMESCREEN (screenshot Kathleen): hero sekarang CENTER persis, box monitor kosong di kanan ruang stream dihapus dari menu, kodok diturunkan lagi 0,27x tinggi hero, nama world tidak ketimpa pill nama lagi, tombol MAIN dikecilin, grid 16 menu lebih lega + font lebih gede kebaca',
+          '★ ICON ART CUSTOM SEMUA MENU: icon generik/emoji di grid mode, kartu tab HARIAN/KOLEKSI/PROFIL, tab bawah, judul halaman mode/submenu, dan chip tutorial diganti art icon gambar sendiri gaya AMBALAMUSE (chunky outline gelap + warna identitas mode), ukuran turunan box-nya biar terbaca kecil di semua layar',
           '★ LAYOUT BLUEPRINT MENU: homescreen header logo kiri + tempe kanan, hero besar tanpa frame + pet proporsi spesies + quote + nama world, MAIN besar, grid 16 menu (Cerita sampai Apa Yg Baru), footer tab MODE/HARIAN/KOLEKSI/PROFIL — tab lain header/konten/footer penuh, landscape hero kiri panel kanan. Tidak ada satu menu pun yg hilang',
           '★ RUMUS PROPORSI UI: font, paginasi, boxing menu, header, dan footer sekarang semua turunan satu skala viewport (design portrait 390x760 / landscape 844x332) — ukuran konsisten di semua layar, diaudit otomatis di QA gate bareng rumus pet',
           '★ FRAME KARAKTER HOMESCREEN DIHAPUS: hero tetap tampil besar langsung di world-nya tanpa plate/border frame, nama jadi pill kecil di bawah hero, pet tetap proporsi rumus di sampingnya',
@@ -41231,6 +41795,12 @@
            terakhir + info hero/pet buat gate publish
            assets/qa-text-gate.mjs. Gagal = tidak publish. */
         qaTextAudit: function () { return qaTextAudit(); },
+        qaTutorial: function () { return lastTutorialGeom; },
+        qaOpenTutorial: function (step) {
+          tutorialStep = clamp(step | 0, 0, tutorialSteps().length - 1);
+          state = 'tutorial';
+          return tutorialStep;
+        },
         qaHeroPet: function () {
           var g = menuLayout();
           var pet = legendPetEquipped()
@@ -41267,7 +41837,7 @@
           return Object.keys(PET_SPECIES);
         },
         /* QA RUMUS PET: petH utk hero 100px harus = ratio*100
-           di semua spesies (gate data:application/octet-stream;base64,IyEvdXNyL2Jpbi9lbnYgbm9kZQovKiA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KICAgUUEgVEVYVCBHQVRFIEFNQkFMQU1VU0Ug4oCUIHdvcmtmbG93IHBlcm1hbmVuIHNlYmVsdW0gcHVibGlzaAogICAoS2F0aGxlZW4gMjAyNi0xMi0xMzogImNlayB0dWxpc2FuIHRhYnJha2FuLCBiaWtpbiB3b3JrZmxvdwogICB5ZyBiZW5lciwgY2FwZSBndyBidWcgcmVjZWggbXVsdSIpCgogICBHQVRFOiBzY3JlZW5zaG90IG1hdHJpeCBzZW11YSBrYXJha3RlciB4IHBlcm11a2FhbiB1dGFtYQogICAobWVudSA0IHRhYiwga2FyYWt0ZXIsIGtvbGVrc2ksIHByb2ZpbCwgaGFsYW1hbiBtZXRhLCBIVUQKICAgZ2FtZXBsYXksIHNlbXVhIHBldCkgcG9ydHJhaXQgKyBsYW5kc2NhcGUsIFBMVVMgYXVkaXQgYmJveAogICB0ZWtzIG90b21hdGlzIGRhcmkgcmVnaXN0cnkgZGkgaW5kZXguaHRtbAogICAod2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhVGV4dEF1ZGl0KToKICAgICAtIFVJLXZzLVVJIG92ZXJsYXAgICAgICAgIC0+IEdBR0FMCiAgICAgLSBiYWNrZ3JvdW5kLXZzLVVJIGxvbG9zICAtPiBHQUdBTCAocmVnaXN0cnkgaGFydXMgbWVuYWhhbikKICAgICAtIHRla3MgVUkga2VsdWFyIGxheWFyICAgIC0+IEdBR0FMCiAgICAgLSBoZXJvIG1lbnUgPCA4NHB4IHBvcnRyYWl0IC8gcGV0IHJhc2lvIG1lbGVzZXQgLT4gR0FHQUwKICAgR0FHQUwgPSBUSURBSyBQVUJMSVNILiBQZXJiYWlraSBsYXlvdXQtbnlhLCBqYW5nYW4gdGFtYmFoCiAgIGFsbG93bGlzdCBrZWN1YWxpIHBhc2FuZ2FuIHRla3MgeWcgbWVtYW5nIHNlbmdhamEgYmVybGFwaXMKICAgKHR1bGlzIGFsYXNhbm55YSBkaSBBTExPVyBkaSBiYXdhaCkuCgogICBQYWthaTogIG5vZGUgYXNzZXRzL3FhLXRleHQtZ2F0ZS5tanMgW291dERpcl0KICAgRW52OiAgICBRQV9DSFJPTUU9L3BhdGgvY2hyb21lICBRQV9QTEFZV1JJR0hUPS9wYXRoL3BsYXl3cmlnaHQKICAgPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ICovCmltcG9ydCBodHRwIGZyb20gJ25vZGU6aHR0cCc7CmltcG9ydCBmcyBmcm9tICdub2RlOmZzJzsKaW1wb3J0IHBhdGggZnJvbSAnbm9kZTpwYXRoJzsKaW1wb3J0IHsgZmlsZVVSTFRvUGF0aCB9IGZyb20gJ25vZGU6dXJsJzsKCmNvbnN0IHJvb3QgPSBwYXRoLnJlc29sdmUocGF0aC5kaXJuYW1lKGZpbGVVUkxUb1BhdGgoaW1wb3J0Lm1ldGEudXJsKSksICcuLicpOwpjb25zdCBvdXREaXIgPSBwcm9jZXNzLmFyZ3ZbMl0gfHwgcGF0aC5qb2luKHJvb3QsICdxYS10ZXh0LWdhdGUtb3V0Jyk7CmZzLm1rZGlyU3luYyhvdXREaXIsIHsgcmVjdXJzaXZlOiB0cnVlIH0pOwoKLyogcGFzYW5nYW4gVUkgeWcgc2VuZ2FqYSBiZXJsYXBpcyAoYWxhc2FuIHdhamliKSAqLwpjb25zdCBBTExPVyA9IFsKICAvLyBjb250b2g6IHsgYTogJ0FNQkFMQU1VU0UnLCBiOiAnQU1CQUxBTVVTRScsIHdoeTogJ3NoYWRvdyBqdWR1bCcgfSwKXTsKY29uc3QgYWxsb3dlZCA9IChwKSA9PiBBTExPVy5zb21lKCh4KSA9PgogICh4LmEgPT09IHAuYSAmJiB4LmIgPT09IHAuYikgfHwgKHguYSA9PT0gcC5iICYmIHguYiA9PT0gcC5hKSk7CgovKiBSVU1VUyBTS0FMQSBQRVQgUEVSTUFORU4gKEthdGhsZWVuIDIwMjYtMTItMTMpOgogICBwZXRIID0gaGVyb0Rpc3BsYXllZEggeCBzcGVjaWVzUmF0aW8gZGkgc2VtdWEgcGVybXVrYWFuLgogICBHYXRlIGdhZ2FsIGthbGF1IHJhc2lvIHJlbmRlciBtZW51L2luLWdhbWUgbWVsZXNldCBkYXJpCiAgIHRhYmVsIGluaSwgYXRhdSBxYVBldFNjYWxlIChwZXRIIGhlcm8gMTAwcHgpIHRpZGFrIGVrc2FrLgogICBOYWdhIElibGlzIDEsNjAgKyBrdWRhIFN1a2kgPSBoZXdhbiBnZWRlLCB0aWRhayBkaXR1cnVua2FuLiAqLwpjb25zdCBQRVRfUkFUSU8gPSB7CiAgJ3BldC1rdW5hbmcnOiAwLjI5LCAncGV0LXNpcHV0LXRlbXBlJzogMC4zMiwgJ3BldC1kcm9uZSc6IDAuMzMsCiAgJ3BldC1rb2Rvayc6IDAuMzUsICdwZXQta3VjaW5nJzogMC4zOCwgJ3BldC1rZWxlbGF3YXInOiAwLjM5LAogICdwZXQtYnVydW5nLWhhbnR1JzogMC40MiwgJ3BldC10ZW1wZSc6IDAuNDQsCiAgJ3BldC1rdWNpbmctdG9sb2wnOiAwLjUxLCAncGV0LWxlZ2VuZC1uYWdhJzogMS42MCwKfTsKZnVuY3Rpb24gcGV0UmF0aW9GYWlsKGhlcm8pIHsKICBpZiAoIWhlcm8ucGV0SWQgfHwgIShoZXJvLnBldElkIGluIFBFVF9SQVRJTykpIHJldHVybiBudWxsOwogIGNvbnN0IHdhbnQgPSBQRVRfUkFUSU9baGVyby5wZXRJZF07CiAgcmV0dXJuIE1hdGguYWJzKGhlcm8ucGV0UmF0aW8gLSB3YW50KSA+IDAuMDE1CiAgICA/IHsgZmFpbDogYHJhc2lvIHBldCAke2hlcm8ucGV0SWR9ICR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDMpfSAhPSAke3dhbnR9YCB9CiAgICA6IG51bGw7Cn0KCmNvbnN0IE1JTUUgPSB7ICcuaHRtbCc6ICd0ZXh0L2h0bWwnLCAnLmpzJzogJ3RleHQvamF2YXNjcmlwdCcsCiAgJy5tanMnOiAndGV4dC9qYXZhc2NyaXB0JywgJy5wbmcnOiAnaW1hZ2UvcG5nJywgJy5qcGcnOiAnaW1hZ2UvanBlZycsCiAgJy53ZWJwJzogJ2ltYWdlL3dlYnAnLCAnLm1wMyc6ICdhdWRpby9tcGVnJywgJy5qc29uJzogJ2FwcGxpY2F0aW9uL2pzb24nIH07CmNvbnN0IHNlcnZlciA9IGh0dHAuY3JlYXRlU2VydmVyKChyZXEsIHJlcykgPT4gewogIGNvbnN0IHVybCA9IGRlY29kZVVSSUNvbXBvbmVudChyZXEudXJsLnNwbGl0KCc/JylbMF0pOwogIGNvbnN0IGZpbGUgPSBwYXRoLmpvaW4ocm9vdCwgdXJsID09PSAnLycgPyAnaW5kZXguaHRtbCcgOiB1cmwpOwogIGlmICghZmlsZS5zdGFydHNXaXRoKHJvb3QpIHx8ICFmcy5leGlzdHNTeW5jKGZpbGUpIHx8CiAgICAgIGZzLnN0YXRTeW5jKGZpbGUpLmlzRGlyZWN0b3J5KCkpIHsgcmVzLndyaXRlSGVhZCg0MDQpOyByZXMuZW5kKCk7IHJldHVybjsgfQogIHJlcy53cml0ZUhlYWQoMjAwLCB7ICdjb250ZW50LXR5cGUnOiBNSU1FW3BhdGguZXh0bmFtZShmaWxlKV0gfHwgJ2FwcGxpY2F0aW9uL29jdGV0LXN0cmVhbScgfSk7CiAgZnMuY3JlYXRlUmVhZFN0cmVhbShmaWxlKS5waXBlKHJlcyk7Cn0pOwphd2FpdCBuZXcgUHJvbWlzZSgocikgPT4gc2VydmVyLmxpc3RlbigwLCAnMTI3LjAuMC4xJywgcikpOwpjb25zdCBiYXNlID0gYGh0dHA6Ly8xMjcuMC4wLjE6JHtzZXJ2ZXIuYWRkcmVzcygpLnBvcnR9L2A7Cgphc3luYyBmdW5jdGlvbiBsb2FkUGxheXdyaWdodCgpIHsKICBjb25zdCBjYW5kaWRhdGVzID0gW3Byb2Nlc3MuZW52LlFBX1BMQVlXUklHSFQsICdwbGF5d3JpZ2h0JywKICAgICcvb3B0L211c2UvYXNzZXRzL3NwYWNlcy90cy1ydW50aW1lL2Rpc3Qvbm9kZV9tb2R1bGVzL3BsYXl3cmlnaHQvaW5kZXgubWpzJ107CiAgZm9yIChjb25zdCBjIG9mIGNhbmRpZGF0ZXMpIHsKICAgIGlmICghYykgY29udGludWU7CiAgICB0cnkgeyByZXR1cm4gYXdhaXQgaW1wb3J0KGMpOyB9IGNhdGNoIHsgLyogbmV4dCAqLyB9CiAgfQogIHRocm93IG5ldyBFcnJvcigncGxheXdyaWdodCB0aWRhayBrZXRlbXU7IHNldCBRQV9QTEFZV1JJR0hUJyk7Cn0KY29uc3QgeyBjaHJvbWl1bSB9ID0gYXdhaXQgbG9hZFBsYXl3cmlnaHQoKTsKY29uc3QgZXhlID0gcHJvY2Vzcy5lbnYuUUFfQ0hST01FIHx8IHVuZGVmaW5lZDsgLyogZGVmYXVsdDogY2hyb21pdW0gYnVuZGxlZCBwbGF5d3JpZ2h0ICovCmNvbnN0IGJyb3dzZXIgPSBhd2FpdCBjaHJvbWl1bS5sYXVuY2goeyBleGVjdXRhYmxlUGF0aDogZXhlLAogIGFyZ3M6IFsnLS1hdXRvcGxheS1wb2xpY3k9bm8tdXNlci1nZXN0dXJlLXJlcXVpcmVkJ10gfSk7Cgpjb25zdCByZXN1bHRzID0gW107CmxldCBmYWlsdXJlcyA9IDA7CmZ1bmN0aW9uIHJlY29yZChuYW1lLCBhdWRpdCwgZXh0cmEpIHsKICBjb25zdCB1aVVpID0gKGF1ZGl0LnVpVWkgfHwgW10pLmZpbHRlcigocCkgPT4gIWFsbG93ZWQocCkpOwogIGNvbnN0IGJhZCA9IHVpVWkubGVuZ3RoIHx8IGF1ZGl0LmJnVWkubGVuZ3RoIHx8IGF1ZGl0Lm9mZnNjcmVlbi5sZW5ndGggfHwKICAgICAgICAgICAgICAoZXh0cmEgJiYgZXh0cmEuZmFpbCk7CiAgaWYgKGJhZCkgZmFpbHVyZXMrKzsKICByZXN1bHRzLnB1c2goeyBuYW1lLCBvazogIWJhZCwgdWlVaSwgYmdVaTogYXVkaXQuYmdVaSwKICAgICAgICAgICAgICAgICBvZmZzY3JlZW46IGF1ZGl0Lm9mZnNjcmVlbiwKICAgICAgICAgICAgICAgICBzdXBwcmVzc2VkOiBhdWRpdC5zdXBwcmVzc2VkLCBjb3VudHM6IGF1ZGl0LmNvdW50cywKICAgICAgICAgICAgICAgICBleHRyYTogZXh0cmEgfHwgbnVsbCB9KTsKICBjb25zb2xlLmxvZyhgJHtiYWQgPyAnRkFJTCcgOiAnb2sgICd9ICR7bmFtZX1gICsKICAgICh1aVVpLmxlbmd0aCA/IGAgdWlVaT0ke0pTT04uc3RyaW5naWZ5KHVpVWkpfWAgOiAnJykgKwogICAgKGF1ZGl0LmJnVWkubGVuZ3RoID8gYCBiZ1VpPSR7SlNPTi5zdHJpbmdpZnkoYXVkaXQuYmdVaSl9YCA6ICcnKSArCiAgICAoYXVkaXQub2Zmc2NyZWVuLmxlbmd0aCA/IGAgb2ZmPSR7SlNPTi5zdHJpbmdpZnkoYXVkaXQub2Zmc2NyZWVuKX1gIDogJycpICsKICAgIChleHRyYSAmJiBleHRyYS5mYWlsID8gYCAke2V4dHJhLmZhaWx9YCA6ICcnKSk7Cn0KCmFzeW5jIGZ1bmN0aW9uIHNldHRsZShwYWdlLCBtcyA9IDQ1MCkgewogIGF3YWl0IHBhZ2Uud2FpdEZvclRpbWVvdXQobXMpOwogIC8qIGR1YSBmcmFtZSBsYWdpOiB6b25hIFVJIGZyYW1lIHNlYmVsdW1ueWEgc3VkYWggdGVyaXNpLAogICAgIHN1cHByZXNzaW9uIGJhY2tncm91bmQgYWt0aWYgcGVudWggKi8KICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IG5ldyBQcm9taXNlKChyKSA9PgogICAgcmVxdWVzdEFuaW1hdGlvbkZyYW1lKCgpID0+IHJlcXVlc3RBbmltYXRpb25GcmFtZShyKSkpKTsKfQphc3luYyBmdW5jdGlvbiBzaG90KHBhZ2UsIG5hbWUpIHsKICBhd2FpdCBwYWdlLnNjcmVlbnNob3QoeyBwYXRoOiBwYXRoLmpvaW4ob3V0RGlyLCBuYW1lICsgJy5wbmcnKSB9KTsKICByZXR1cm4gcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFUZXh0QXVkaXQoKSk7Cn0KCmZvciAoY29uc3QgdnAgb2YgW3sgaWQ6ICdwb3J0cmFpdCcsIHdpZHRoOiAzOTAsIGhlaWdodDogODQ0IH0sCiAgICAgICAgICAgICAgICAgIHsgaWQ6ICdsYW5kc2NhcGUnLCB3aWR0aDogODQ0LCBoZWlnaHQ6IDM5MCB9XSkgewogIGNvbnN0IHBhZ2UgPSBhd2FpdCBicm93c2VyLm5ld1BhZ2UoeyB2aWV3cG9ydDogdnAgfSk7CiAgcGFnZS5vbigncGFnZWVycm9yJywgKGUpID0+IHsgZmFpbHVyZXMrKzsgY29uc29sZS5sb2coJ1BBR0VFUlJPUicsIHZwLmlkLCBlLm1lc3NhZ2UpOyB9KTsKICBhd2FpdCBwYWdlLmdvdG8oYmFzZSwgeyB3YWl0VW50aWw6ICdsb2FkJyB9KTsKICBhd2FpdCBwYWdlLndhaXRGb3JGdW5jdGlvbigoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18pOwogIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgY29uc3QgQSA9IHdpbmRvdy5fX0FNQkFMQU1VU0VfXzsKICAgIEEuZGVidWdTZXRXYWxsZXQoOTk5OTkpOwogICAgQS5kZWJ1Z0dyYW50Q2hhcmFjdGVyKCdzdWtpLWxpYXInLCAncWEnKTsKICAgIEEuZGVidWdHcmFudEl0ZW0oJ3BldC10ZW1wZScpOwogICAgQS5kZWJ1Z09wZW5QYWdlKCd0aXRsZScpOwogIH0pOwogIGF3YWl0IHNldHRsZShwYWdlLCA5MDApOwoKICAvKiBydW11cyBwZXQgZWtzYWs6IHBldEgoaGVybz0xMDApID0gcmF0aW8geCAxMDAgc2VtdWEgc3Blc2llcyAqLwogIGNvbnN0IHNjYWxlID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PgogICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhUGV0U2NhbGUoKSk7CiAgY29uc3Qgc2NhbGVCYWQgPSBzY2FsZS5maWx0ZXIoKHgpID0+CiAgICAhKHguaWQgaW4gUEVUX1JBVElPKSB8fAogICAgTWF0aC5hYnMoeC5yYXRpbyAtIFBFVF9SQVRJT1t4LmlkXSkgPiAwLjAwMSB8fAogICAgTWF0aC5hYnMoeC5wZXRIMTAwIC0gUEVUX1JBVElPW3guaWRdICogMTAwKSA+IDAuMDEpOwogIHJlY29yZChgJHt2cC5pZH0gcnVtdXMgcGV0IGAgKwogICAgICAgICBzY2FsZS5tYXAoKHgpID0+IGAke3guaWQucmVwbGFjZSgncGV0LScsICcnKX09JHt4LnJhdGlvfWApLmpvaW4oJyAnKSwKICAgICAgICAgeyB1aVVpOiBbXSwgYmdVaTogW10sIG9mZnNjcmVlbjogW10sIHN1cHByZXNzZWQ6IDAsIGNvdW50czoge30gfSwKICAgICAgICAgc2NhbGVCYWQubGVuZ3RoCiAgICAgICAgICAgPyB7IGZhaWw6IGBxYVBldFNjYWxlIG1lbGVzZXQgJHtKU09OLnN0cmluZ2lmeShzY2FsZUJhZCl9YCB9CiAgICAgICAgICAgOiBudWxsKTsKCiAgLyogUlVNVVMgUFJPUE9SU0kgVUkgKyBCTFVFUFJJTlQgTUVOVTogem9uYSBoZWFkZXIvaGVyby8KICAgICBNQUlOL2dyaWQvZm9vdGVyIHR1cnVuYW4gdmlld3BvcnQsIGZvbnQvcGFnaW5hc2kvbWVudQogICAgIGJveGluZyB0dXJ1bmFuIHVpU2NhbGUsIHNlbXVhIG1lbnUgZXhpc3RpbmcgdGV0YXAgYWRhICovCiAgY29uc3QgdSA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhVWlTY2FsZSgpKTsKICBjb25zdCBuZWFyID0gKHYsIGRlc2lnbikgPT4gTWF0aC5hYnModiAvIHUuc2NhbGUgLSBkZXNpZ24pIDw9IGRlc2lnbiAqIDAuMDIgKyAwLjY7CiAgY29uc3QgdWlCYWQgPSBbXTsKICBpZiAoISh1LnNjYWxlID49IDAuODAgJiYgdS5zY2FsZSA8PSAxLjMwKSkgdWlCYWQucHVzaChgc2NhbGU9JHt1LnNjYWxlfWApOwogIGlmICghbmVhcih1LmJhY2tILCB1LmxhbmRzY2FwZSA/IDQwIDogNDYpKSB1aUJhZC5wdXNoKGBiYWNrSD0ke3UuYmFja0h9YCk7CiAgaWYgKCFuZWFyKHUucGFnZXJXLCA5MikgfHwgIW5lYXIodS5wYWdlckgsIDM2KSkKICAgIHVpQmFkLnB1c2goYHBhZ2VyPSR7dS5wYWdlcld9eCR7dS5wYWdlckh9YCk7CiAgaWYgKCEodS50aXRsZVNpemUgLyB1LnNjYWxlID49IDE5ICYmIHUudGl0bGVTaXplIC8gdS5zY2FsZSA8PSAzMikpCiAgICB1aUJhZC5wdXNoKGB0aXRsZUZvbnQ9JHt1LnRpdGxlU2l6ZX1gKTsKICBpZiAoISh1LnF1b3RlRm9udCAvIHUuc2NhbGUgPj0gMTAuNSAmJiB1LnF1b3RlRm9udCAvIHUuc2NhbGUgPD0gMTUuNSkpCiAgICB1aUJhZC5wdXNoKGBxdW90ZUZvbnQ9JHt1LnF1b3RlRm9udH1gKTsKICBpZiAoISh1LmZvbnRCdG4gLyB1LnNjYWxlID49IDE1LjUgJiYgdS5mb250QnRuIC8gdS5zY2FsZSA8PSAyMy41KSkKICAgIHVpQmFkLnB1c2goYGZvbnRCdG49JHt1LmZvbnRCdG59YCk7CiAgaWYgKCEodS5oZWFkZXJIIC8gdS5IID49IDAuMDMgJiYgdS5oZWFkZXJIIC8gdS5IIDw9IDAuMDkpKQogICAgdWlCYWQucHVzaChgaGVhZGVyVk09JHt1LmhlYWRlckh9LyR7dS5IfWApOwogIGNvbnN0IHogPSB1LnpvbmVzIHx8IHt9OwogIGNvbnN0IHpvbmVOZWFyID0gKHYsIHdhbnQsIHRvbCwgbmFtZSkgPT4gewogICAgaWYgKHYgPT0gbnVsbCB8fCBNYXRoLmFicyh2IC0gd2FudCkgPiB0b2wpCiAgICAgIHVpQmFkLnB1c2goYCR7bmFtZX09JHt2ICYmIHYudG9GaXhlZCgzKX0hPSR7d2FudH1gKTsKICB9OwogIGlmICh1LmxhbmRzY2FwZSkgewogICAgem9uZU5lYXIoei5oZWFkZXIsIDAuMTIsIDAuMDE1LCAnaGVhZGVyJyk7CiAgICB6b25lTmVhcih6LmZvb3RlciwgMC4xMiwgMC4wMTUsICdmb290ZXInKTsKICAgIHpvbmVOZWFyKHouaGVyb1csIDAuNTUsIDAuMDIsICdoZXJvVycpOwogICAgem9uZU5lYXIoei5wYW5lbFcsIDAuNDUsIDAuMDIsICdwYW5lbFcnKTsKICB9IGVsc2UgewogICAgem9uZU5lYXIoei5oZWFkZXIsIDAuMDgsIDAuMDE1LCAnaGVhZGVyJyk7CiAgICB6b25lTmVhcih6Lmhlcm8sIDAuNDcsIDAuMDIsICdoZXJvJyk7IC8qIGJsdWVwcmludCA0MiArIHNpc2EgKi8KICAgIHpvbmVOZWFyKHoubWFpbiwgMC4wNzUsIDAuMDIsICdtYWluJyk7CiAgICB6b25lTmVhcih6LmdyaWQsIDAuMjgsIDAuMDMsICdncmlkJyk7IC8qIGJsdWVwcmludCAyNCArIHNpc2EgKi8KICAgIHpvbmVOZWFyKHouZm9vdGVyLCAwLjA3LCAwLjAxNSwgJ2Zvb3RlcicpOwogIH0KICBjb25zdCBtYyA9IHUubWVudUNvdW50cyB8fCB7fTsKICBpZiAobWMubW9kZSAhPT0gMTYgfHwgbWMuaGFyaWFuICE9PSA3IHx8IG1jLmtvbGVrc2kgIT09IDUgfHwKICAgICAgbWMucHJvZmlsICE9PSA5KSB1aUJhZC5wdXNoKGBtZW51Q291bnRzPSR7SlNPTi5zdHJpbmdpZnkobWMpfWApOwogIGNvbnN0IGRpc3RpbmN0ID0gbmV3IFNldCh1Lm1lbnVJZHMgfHwgW10pOwogIGZvciAoY29uc3QgaWQgb2YgWydjZXJpdGEnLCd2ZXJzdXMnLCdib3QnLCd0dXJuYW1lbicsJ2Jvc3NydXNoJywKICAgICdyaXRtZScsJ3JvZ3VlJywnZ2hvc3QnLCdyYWlkJywnZ2FjaGEnLCdiYXNlJywnZm90bycsJ2p1a2Vib3gnLAogICAgJ2NhcmEnLCdzdWFyYScsJ2JhcnUnLCd0YW50YW5nYW4nLCdzZWFzb24nLCdrb211bml0YXMnLCdsaWdhJywKICAgICdrYWxlbmRlcicsJ3BhcGFuJywna2FyYWt0ZXInLCd0cmFpbCcsJ2tvbGVrc2knLCdwZW5jYXBhaWFuJywKICAgICdwcm9maWwnLCdrYXJ0dScsJ2RibHRhcCddKQogICAgaWYgKCFkaXN0aW5jdC5oYXMoaWQpKSB1aUJhZC5wdXNoKGBtZW51IGhpbGFuZyAke2lkfWApOwogIHJlY29yZChgJHt2cC5pZH0gYmx1ZXByaW50K3J1bXVzIFVJIHNjYWxlPSR7dS5zY2FsZS50b0ZpeGVkKDMpfSBgICsKICAgICAgICAgYHpvbmEgaGVhZGVyPSR7KHouaGVhZGVyKjEwMCkudG9GaXhlZCgwKX0lIGAgKwogICAgICAgICAodS5sYW5kc2NhcGUgPyBgaGVyb1c9JHsoei5oZXJvVyoxMDApLnRvRml4ZWQoMCl9JSBwYW5lbD0keyh6LnBhbmVsVyoxMDApLnRvRml4ZWQoMCl9JSBgCiAgICAgICAgICAgICAgICAgICAgICA6IGBoZXJvPSR7KHouaGVybyoxMDApLnRvRml4ZWQoMCl9JSBtYWluPSR7KHoubWFpbioxMDApLnRvRml4ZWQoMCl9JSBncmlkPSR7KHouZ3JpZCoxMDApLnRvRml4ZWQoMCl9JSBgKSArCiAgICAgICAgIGBmb290ZXI9JHsoei5mb290ZXIqMTAwKS50b0ZpeGVkKDApfSUgbWVudT0ke2Rpc3RpbmN0LnNpemV9IGAgKwogICAgICAgICBgcGFnZXI9JHtNYXRoLnJvdW5kKHUucGFnZXJXKX14JHtNYXRoLnJvdW5kKHUucGFnZXJIKX0gYCArCiAgICAgICAgIGBmb250IGp1ZHVsPSR7dS50aXRsZVNpemV9IHRvbWJvbD0ke3UuZm9udEJ0bi50b0ZpeGVkKDEpfWAsCiAgICAgICAgIHsgdWlVaTogW10sIGJnVWk6IFtdLCBvZmZzY3JlZW46IFtdLCBzdXBwcmVzc2VkOiAwLCBjb3VudHM6IHt9IH0sCiAgICAgICAgIHVpQmFkLmxlbmd0aCA/IHsgZmFpbDogYGJsdWVwcmludC9VSSBtZWxlc2V0ICR7dWlCYWQuam9pbignICcpfWAgfSA6IG51bGwpOwoKICBjb25zdCBjaGFycyA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhQ2hhcmFjdGVycygpKTsKICBmb3IgKGNvbnN0IGNoYXJJZCBvZiBjaGFycykgewogICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoaWQpID0+IHsKICAgICAgY29uc3QgQSA9IHdpbmRvdy5fX0FNQkFMQU1VU0VfXzsKICAgICAgQS5kZWJ1Z0dyYW50SXRlbShpZCA9PT0gJ21pbG9zJyA/ICdwZXQta3VjaW5nLXRvbG9sJyA6ICdwZXQtdGVtcGUnKTsKICAgICAgQS5zZWxlY3RDaGFyYWN0ZXIoaWQpOwogICAgICBBLnFhT3BlblRhYignbW9kZScpOwogICAgfSwgY2hhcklkKTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCA2NTApOwogICAgY29uc3QgaGVybyA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhSGVyb1BldCgpKTsKICAgIGNvbnN0IGF1ZGl0ID0gYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tbWVudS0ke2NoYXJJZH1gKTsKICAgIGNvbnN0IG1pbkhlcm8gPSB2cC5pZCA9PT0gJ3BvcnRyYWl0JyA/IDg0IDogNjI7CiAgICByZWNvcmQoYCR7dnAuaWR9IG1lbnUgJHtjaGFySWR9IGhlcm9IPSR7TWF0aC5yb3VuZChoZXJvLmhlcm9IKX0gYCArCiAgICAgICAgICAgYHBldD0ke2hlcm8ucGV0SWR9IHJhdGlvPSR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDIpfWAsIGF1ZGl0LAogICAgICBoZXJvLmhlcm9IIDwgbWluSGVybyA/IHsgZmFpbDogYGhlcm8gbWVudSBrZWtlY2lsYW4gJHtNYXRoLnJvdW5kKGhlcm8uaGVyb0gpfTwke21pbkhlcm99YCB9CiAgICAgICAgOiBwZXRSYXRpb0ZhaWwoaGVybykpOwoKICAgIC8qIGdhbWVwbGF5IEhVRCBrYXJha3RlciBpbmkgKi8KICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhU3RhcnRQbGF5aW5nKCkpOwogICAgZm9yIChsZXQgaSA9IDA7IGkgPCAzOyBpKyspIHsKICAgICAgYXdhaXQgcGFnZS53YWl0Rm9yVGltZW91dCg0MjApOwogICAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5wcmVzcygpKTsKICAgIH0KICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnNldFFhRnJlZXplKHRydWUpKTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCAxMjApOwogICAgY29uc3QgZ0F1ZGl0ID0gYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tZ2FtZS0ke2NoYXJJZH1gKTsKICAgIGNvbnN0IGdIZXJvID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFIZXJvUGV0KCkpOwogICAgcmVjb3JkKGAke3ZwLmlkfSBnYW1lICR7Y2hhcklkfSBjaGFySD0ke01hdGgucm91bmQoZ0hlcm8uY2hhclJlbmRlckgpfSBgICsKICAgICAgICAgICBgcGV0UmF0aW89JHtnSGVyby5wZXRSYXRpby50b0ZpeGVkKDIpfWAsIGdBdWRpdCwKICAgICAgICAgICBwZXRSYXRpb0ZhaWwoZ0hlcm8pKTsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uc2V0UWFGcmVlemUoZmFsc2UpOwogICAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdPcGVuUGFnZSgndGl0bGUnKTsKICAgIH0pOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDM1MCk7CiAgfQoKICAvKiBwZXJtdWthYW4gdXRhbWE6IHRhYiBtZW51ICsgaGFsYW1hbiBtZXRhIChSZXphIEtlY2FwOgogICAgIHdvcmxkIHRlcmFuZyArIHBhcGFuIHBhYnJpaywga2FzdXMgdGFicmFrYW4gYXNsaW55YSkgKi8KICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHsKICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5zZWxlY3RDaGFyYWN0ZXIoJ3JlemEta2VjYXAnKTsKICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z0dyYW50SXRlbSgncGV0LXRlbXBlJyk7CiAgfSk7CiAgZm9yIChjb25zdCB0YWIgb2YgWydtb2RlJywgJ2hhcmlhbicsICdrb2xla3NpJywgJ3Byb2ZpbCddKSB7CiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCh0KSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFPcGVuVGFiKHQpLCB0YWIpOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDUwMCk7CiAgICByZWNvcmQoYCR7dnAuaWR9IHRhYiAke3RhYn1gLAogICAgICAgICAgIGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXRhYi0ke3RhYn1gKSwgbnVsbCk7CiAgfQogIGZvciAoY29uc3QgcGcgb2YgWydjaGFyYWN0ZXJzJywgJ2tvbGVrc2knLCAncHJvZmlsZScsICdsZWFkZXJib2FyZCcsCiAgICAgICAgICAgICAgICAgICAgJ2RhaWx5JywgJ2FjaGlldmVtZW50cycsICdnYWNoYScsICdzZWFzb24nLCAncmFpZCcsCiAgICAgICAgICAgICAgICAgICAgJ2p1a2Vib3gnLCAnc3VhcmEnLCAnc3RvcnknLCAndHJhaWxzaG9wJywgJ2xpZ2EnLAogICAgICAgICAgICAgICAgICAgICdrYWxlbmRlcicsICdrb211bml0YXMnLCAnYmFzZScsICdrYXJ0dScsICdmdXNpb24nLAogICAgICAgICAgICAgICAgICAgICdnaG9zdHNoYXJlJywgJ2R1ZWxzZXR1cCcsICd2ZXJzdXNzZWxlY3QnLCAnY2hhbmdlbG9nJ10pIHsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKHApID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z09wZW5QYWdlKHApLCBwZyk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNTAwKTsKICAgIHJlY29yZChgJHt2cC5pZH0gcGFnZSAke3BnfWAsCiAgICAgICAgICAgYXdhaXQgc2hvdChwYWdlLCBgJHt2cC5pZH0tcGFnZS0ke3BnfWApLCBudWxsKTsKICB9CiAgLyogc2VtdWEgcGV0IGRpIG1lbnUgKHByb3BvcnNpIHBlciBzcGVzaWVzKSAqLwogIGNvbnN0IHBldHMgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYVBldHMoKSk7CiAgZm9yIChjb25zdCBwZXRJZCBvZiBwZXRzKSB7CiAgICBjb25zdCBvayA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKGlkKSA9PiB7CiAgICAgIGNvbnN0IEEgPSB3aW5kb3cuX19BTUJBTEFNVVNFX187CiAgICAgIEEuc2VsZWN0Q2hhcmFjdGVyKGlkID09PSAncGV0LWt1Y2luZy10b2xvbCcgPyAnbWlsb3MnCiAgICAgICAgOiBpZCA9PT0gJ3BldC1sZWdlbmQtbmFnYScgPyAnYW1iYWxhbmFrJyA6ICdhbWJhbGFtdXNlJyk7CiAgICAgIGNvbnN0IGdyYW50ZWQgPSBBLmRlYnVnR3JhbnRJdGVtKGlkKTsKICAgICAgQS5xYU9wZW5UYWIoJ21vZGUnKTsKICAgICAgcmV0dXJuIGdyYW50ZWQ7CiAgICB9LCBwZXRJZCk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNjUwKTsKICAgIGNvbnN0IGhlcm8gPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYUhlcm9QZXQoKSk7CiAgICBjb25zdCBhdWRpdCA9IGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXBldC0ke3BldElkfWApOwogICAgcmVjb3JkKGAke3ZwLmlkfSBwZXQgJHtwZXRJZH0gZXF1aXA9JHtva30gcmF0aW89JHtoZXJvLnBldFJhdGlvLnRvRml4ZWQoMil9YCwKICAgICAgICAgICBhdWRpdCwgaGVyby5wZXRJZCA9PT0gcGV0SWQgPyBwZXRSYXRpb0ZhaWwoaGVybykgOiBudWxsKTsKICB9CiAgLyogcG9wdXAgdXBkYXRlIGRpIGF0YXMgbWVudSAqLwogIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gewogICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLmRlYnVnT3BlblBhZ2UoJ3RpdGxlJyk7CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdUcmlnZ2VyVXBkYXRlKCk7CiAgfSk7CiAgYXdhaXQgc2V0dGxlKHBhZ2UsIDYwMCk7CiAgcmVjb3JkKGAke3ZwLmlkfSBwb3B1cCB1cGRhdGVgLAogICAgICAgICBhd2FpdCBzaG90KHBhZ2UsIGAke3ZwLmlkfS1wb3B1cC11cGRhdGVgKSwgbnVsbCk7CgogIGF3YWl0IHBhZ2UuY2xvc2UoKTsKfQoKYXdhaXQgYnJvd3Nlci5jbG9zZSgpOwpzZXJ2ZXIuY2xvc2UoKTsKZnMud3JpdGVGaWxlU3luYyhwYXRoLmpvaW4ob3V0RGlyLCAncmVwb3J0Lmpzb24nKSwKICAgICAgICAgICAgICAgICBKU09OLnN0cmluZ2lmeSh7IGZhaWx1cmVzLCByZXN1bHRzIH0sIG51bGwsIDIpKTsKY29uc29sZS5sb2coYFxuJHtyZXN1bHRzLmxlbmd0aH0gcGVybXVrYWFuIGRpY2VrLCAke2ZhaWx1cmVzfSBHQUdBTC4gYCArCiAgICAgICAgICAgIGBTY3JlZW5zaG90ICsgcmVwb3J0Lmpzb24gZGkgJHtvdXREaXJ9YCk7CmlmIChmYWlsdXJlcykgewogIGNvbnNvbGUubG9nKCdHQVRFIEdBR0FMID0gVElEQUsgUFVCTElTSC4gUGVyYmFpa2kgbGF5b3V0LW55YSBkdWx1LicpOwogIHByb2Nlc3MuZXhpdCgxKTsKfQpjb25zb2xlLmxvZygnR0FURSBMT0xPUy4nKTsK) */
+           di semua spesies (gate data:application/octet-stream;base64,IyEvdXNyL2Jpbi9lbnYgbm9kZQovKiA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KICAgUUEgVEVYVCBHQVRFIEFNQkFMQU1VU0Ug4oCUIHdvcmtmbG93IHBlcm1hbmVuIHNlYmVsdW0gcHVibGlzaAogICAoS2F0aGxlZW4gMjAyNi0xMi0xMzogImNlayB0dWxpc2FuIHRhYnJha2FuLCBiaWtpbiB3b3JrZmxvdwogICB5ZyBiZW5lciwgY2FwZSBndyBidWcgcmVjZWggbXVsdSIpCgogICBHQVRFOiBzY3JlZW5zaG90IG1hdHJpeCBzZW11YSBrYXJha3RlciB4IHBlcm11a2FhbiB1dGFtYQogICAobWVudSA0IHRhYiwga2FyYWt0ZXIsIGtvbGVrc2ksIHByb2ZpbCwgaGFsYW1hbiBtZXRhLCBIVUQKICAgZ2FtZXBsYXksIHNlbXVhIHBldCkgcG9ydHJhaXQgKyBsYW5kc2NhcGUsIFBMVVMgYXVkaXQgYmJveAogICB0ZWtzIG90b21hdGlzIGRhcmkgcmVnaXN0cnkgZGkgaW5kZXguaHRtbAogICAod2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhVGV4dEF1ZGl0KToKICAgICAtIFVJLXZzLVVJIG92ZXJsYXAgICAgICAgIC0+IEdBR0FMCiAgICAgLSBiYWNrZ3JvdW5kLXZzLVVJIGxvbG9zICAtPiBHQUdBTCAocmVnaXN0cnkgaGFydXMgbWVuYWhhbikKICAgICAtIHRla3MgVUkga2VsdWFyIGxheWFyICAgIC0+IEdBR0FMCiAgICAgLSBoZXJvIG1lbnUgPCA4NHB4IHBvcnRyYWl0IC8gcGV0IHJhc2lvIG1lbGVzZXQgLT4gR0FHQUwKICAgR0FHQUwgPSBUSURBSyBQVUJMSVNILiBQZXJiYWlraSBsYXlvdXQtbnlhLCBqYW5nYW4gdGFtYmFoCiAgIGFsbG93bGlzdCBrZWN1YWxpIHBhc2FuZ2FuIHRla3MgeWcgbWVtYW5nIHNlbmdhamEgYmVybGFwaXMKICAgKHR1bGlzIGFsYXNhbm55YSBkaSBBTExPVyBkaSBiYXdhaCkuCgogICBQYWthaTogIG5vZGUgYXNzZXRzL3FhLXRleHQtZ2F0ZS5tanMgW291dERpcl0KICAgRW52OiAgICBRQV9DSFJPTUU9L3BhdGgvY2hyb21lICBRQV9QTEFZV1JJR0hUPS9wYXRoL3BsYXl3cmlnaHQKICAgPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ICovCmltcG9ydCBodHRwIGZyb20gJ25vZGU6aHR0cCc7CmltcG9ydCBmcyBmcm9tICdub2RlOmZzJzsKaW1wb3J0IHBhdGggZnJvbSAnbm9kZTpwYXRoJzsKaW1wb3J0IHsgZmlsZVVSTFRvUGF0aCB9IGZyb20gJ25vZGU6dXJsJzsKCmNvbnN0IHJvb3QgPSBwYXRoLnJlc29sdmUocGF0aC5kaXJuYW1lKGZpbGVVUkxUb1BhdGgoaW1wb3J0Lm1ldGEudXJsKSksICcuLicpOwpjb25zdCBvdXREaXIgPSBwcm9jZXNzLmFyZ3ZbMl0gfHwgcGF0aC5qb2luKHJvb3QsICdxYS10ZXh0LWdhdGUtb3V0Jyk7CmZzLm1rZGlyU3luYyhvdXREaXIsIHsgcmVjdXJzaXZlOiB0cnVlIH0pOwoKLyogcGFzYW5nYW4gVUkgeWcgc2VuZ2FqYSBiZXJsYXBpcyAoYWxhc2FuIHdhamliKSAqLwpjb25zdCBBTExPVyA9IFsKICAvLyBjb250b2g6IHsgYTogJ0FNQkFMQU1VU0UnLCBiOiAnQU1CQUxBTVVTRScsIHdoeTogJ3NoYWRvdyBqdWR1bCcgfSwKXTsKY29uc3QgYWxsb3dlZCA9IChwKSA9PiBBTExPVy5zb21lKCh4KSA9PgogICh4LmEgPT09IHAuYSAmJiB4LmIgPT09IHAuYikgfHwgKHguYSA9PT0gcC5iICYmIHguYiA9PT0gcC5hKSk7CgovKiBSVU1VUyBTS0FMQSBQRVQgUEVSTUFORU4gKEthdGhsZWVuIDIwMjYtMTItMTMpOgogICBwZXRIID0gaGVyb0Rpc3BsYXllZEggeCBzcGVjaWVzUmF0aW8gZGkgc2VtdWEgcGVybXVrYWFuLgogICBHYXRlIGdhZ2FsIGthbGF1IHJhc2lvIHJlbmRlciBtZW51L2luLWdhbWUgbWVsZXNldCBkYXJpCiAgIHRhYmVsIGluaSwgYXRhdSBxYVBldFNjYWxlIChwZXRIIGhlcm8gMTAwcHgpIHRpZGFrIGVrc2FrLgogICBOYWdhIElibGlzIDEsNjAgKyBrdWRhIFN1a2kgPSBoZXdhbiBnZWRlLCB0aWRhayBkaXR1cnVua2FuLiAqLwpjb25zdCBQRVRfUkFUSU8gPSB7CiAgJ3BldC1rdW5hbmcnOiAwLjI5LCAncGV0LXNpcHV0LXRlbXBlJzogMC4zMiwgJ3BldC1kcm9uZSc6IDAuMzMsCiAgJ3BldC1rb2Rvayc6IDAuMjcsICdwZXQta3VjaW5nJzogMC4zOCwgJ3BldC1rZWxlbGF3YXInOiAwLjM5LAogICdwZXQtYnVydW5nLWhhbnR1JzogMC40MiwgJ3BldC10ZW1wZSc6IDAuNDQsCiAgJ3BldC1rdWNpbmctdG9sb2wnOiAwLjUxLCAncGV0LWxlZ2VuZC1uYWdhJzogMS42MCwKfTsKZnVuY3Rpb24gcGV0UmF0aW9GYWlsKGhlcm8pIHsKICBpZiAoIWhlcm8ucGV0SWQgfHwgIShoZXJvLnBldElkIGluIFBFVF9SQVRJTykpIHJldHVybiBudWxsOwogIGNvbnN0IHdhbnQgPSBQRVRfUkFUSU9baGVyby5wZXRJZF07CiAgcmV0dXJuIE1hdGguYWJzKGhlcm8ucGV0UmF0aW8gLSB3YW50KSA+IDAuMDE1CiAgICA/IHsgZmFpbDogYHJhc2lvIHBldCAke2hlcm8ucGV0SWR9ICR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDMpfSAhPSAke3dhbnR9YCB9CiAgICA6IG51bGw7Cn0KCmNvbnN0IE1JTUUgPSB7ICcuaHRtbCc6ICd0ZXh0L2h0bWwnLCAnLmpzJzogJ3RleHQvamF2YXNjcmlwdCcsCiAgJy5tanMnOiAndGV4dC9qYXZhc2NyaXB0JywgJy5wbmcnOiAnaW1hZ2UvcG5nJywgJy5qcGcnOiAnaW1hZ2UvanBlZycsCiAgJy53ZWJwJzogJ2ltYWdlL3dlYnAnLCAnLm1wMyc6ICdhdWRpby9tcGVnJywgJy5qc29uJzogJ2FwcGxpY2F0aW9uL2pzb24nIH07CmNvbnN0IHNlcnZlciA9IGh0dHAuY3JlYXRlU2VydmVyKChyZXEsIHJlcykgPT4gewogIGNvbnN0IHVybCA9IGRlY29kZVVSSUNvbXBvbmVudChyZXEudXJsLnNwbGl0KCc/JylbMF0pOwogIGNvbnN0IGZpbGUgPSBwYXRoLmpvaW4ocm9vdCwgdXJsID09PSAnLycgPyAnaW5kZXguaHRtbCcgOiB1cmwpOwogIGlmICghZmlsZS5zdGFydHNXaXRoKHJvb3QpIHx8ICFmcy5leGlzdHNTeW5jKGZpbGUpIHx8CiAgICAgIGZzLnN0YXRTeW5jKGZpbGUpLmlzRGlyZWN0b3J5KCkpIHsgcmVzLndyaXRlSGVhZCg0MDQpOyByZXMuZW5kKCk7IHJldHVybjsgfQogIHJlcy53cml0ZUhlYWQoMjAwLCB7ICdjb250ZW50LXR5cGUnOiBNSU1FW3BhdGguZXh0bmFtZShmaWxlKV0gfHwgJ2FwcGxpY2F0aW9uL29jdGV0LXN0cmVhbScgfSk7CiAgZnMuY3JlYXRlUmVhZFN0cmVhbShmaWxlKS5waXBlKHJlcyk7Cn0pOwphd2FpdCBuZXcgUHJvbWlzZSgocikgPT4gc2VydmVyLmxpc3RlbigwLCAnMTI3LjAuMC4xJywgcikpOwpjb25zdCBiYXNlID0gYGh0dHA6Ly8xMjcuMC4wLjE6JHtzZXJ2ZXIuYWRkcmVzcygpLnBvcnR9L2A7Cgphc3luYyBmdW5jdGlvbiBsb2FkUGxheXdyaWdodCgpIHsKICBjb25zdCBjYW5kaWRhdGVzID0gW3Byb2Nlc3MuZW52LlFBX1BMQVlXUklHSFQsICdwbGF5d3JpZ2h0JywKICAgICcvb3B0L211c2UvYXNzZXRzL3NwYWNlcy90cy1ydW50aW1lL2Rpc3Qvbm9kZV9tb2R1bGVzL3BsYXl3cmlnaHQvaW5kZXgubWpzJ107CiAgZm9yIChjb25zdCBjIG9mIGNhbmRpZGF0ZXMpIHsKICAgIGlmICghYykgY29udGludWU7CiAgICB0cnkgeyByZXR1cm4gYXdhaXQgaW1wb3J0KGMpOyB9IGNhdGNoIHsgLyogbmV4dCAqLyB9CiAgfQogIHRocm93IG5ldyBFcnJvcigncGxheXdyaWdodCB0aWRhayBrZXRlbXU7IHNldCBRQV9QTEFZV1JJR0hUJyk7Cn0KY29uc3QgeyBjaHJvbWl1bSB9ID0gYXdhaXQgbG9hZFBsYXl3cmlnaHQoKTsKY29uc3QgZXhlID0gcHJvY2Vzcy5lbnYuUUFfQ0hST01FIHx8IFsKICBwcm9jZXNzLmVudi5IT01FICsgJy8uY2FjaGUvbXMtcGxheXdyaWdodC9jaHJvbWl1bV9oZWFkbGVzc19zaGVsbC0xMjU1L2Nocm9tZS1oZWFkbGVzcy1zaGVsbC1saW51eDY0L2Nocm9tZS1oZWFkbGVzcy1zaGVsbCcsCiAgcHJvY2Vzcy5lbnYuSE9NRSArICcvLmNhY2hlL21zLXBsYXl3cmlnaHQvY2hyb21pdW0tMTI1NS9jaHJvbWUtbGludXg2NC9jaHJvbWUnLApdLmZpbmQoKHApID0+IGZzLmV4aXN0c1N5bmMocCkpOyAvKiBkZWZhdWx0OiBjaHJvbWl1bSBidW5kbGVkIHBsYXl3cmlnaHQgKi8KY29uc3QgYnJvd3NlciA9IGF3YWl0IGNocm9taXVtLmxhdW5jaCh7IGV4ZWN1dGFibGVQYXRoOiBleGUsCiAgYXJnczogWyctLWF1dG9wbGF5LXBvbGljeT1uby11c2VyLWdlc3R1cmUtcmVxdWlyZWQnXSB9KTsKCmNvbnN0IHJlc3VsdHMgPSBbXTsKbGV0IGZhaWx1cmVzID0gMDsKZnVuY3Rpb24gcmVjb3JkKG5hbWUsIGF1ZGl0LCBleHRyYSkgewogIGNvbnN0IHVpVWkgPSAoYXVkaXQudWlVaSB8fCBbXSkuZmlsdGVyKChwKSA9PiAhYWxsb3dlZChwKSk7CiAgY29uc3QgYmFkID0gdWlVaS5sZW5ndGggfHwgYXVkaXQuYmdVaS5sZW5ndGggfHwgYXVkaXQub2Zmc2NyZWVuLmxlbmd0aCB8fAogICAgICAgICAgICAgIChleHRyYSAmJiBleHRyYS5mYWlsKTsKICBpZiAoYmFkKSBmYWlsdXJlcysrOwogIHJlc3VsdHMucHVzaCh7IG5hbWUsIG9rOiAhYmFkLCB1aVVpLCBiZ1VpOiBhdWRpdC5iZ1VpLAogICAgICAgICAgICAgICAgIG9mZnNjcmVlbjogYXVkaXQub2Zmc2NyZWVuLAogICAgICAgICAgICAgICAgIHN1cHByZXNzZWQ6IGF1ZGl0LnN1cHByZXNzZWQsIGNvdW50czogYXVkaXQuY291bnRzLAogICAgICAgICAgICAgICAgIGV4dHJhOiBleHRyYSB8fCBudWxsIH0pOwogIGNvbnNvbGUubG9nKGAke2JhZCA/ICdGQUlMJyA6ICdvayAgJ30gJHtuYW1lfWAgKwogICAgKHVpVWkubGVuZ3RoID8gYCB1aVVpPSR7SlNPTi5zdHJpbmdpZnkodWlVaSl9YCA6ICcnKSArCiAgICAoYXVkaXQuYmdVaS5sZW5ndGggPyBgIGJnVWk9JHtKU09OLnN0cmluZ2lmeShhdWRpdC5iZ1VpKX1gIDogJycpICsKICAgIChhdWRpdC5vZmZzY3JlZW4ubGVuZ3RoID8gYCBvZmY9JHtKU09OLnN0cmluZ2lmeShhdWRpdC5vZmZzY3JlZW4pfWAgOiAnJykgKwogICAgKGV4dHJhICYmIGV4dHJhLmZhaWwgPyBgICR7ZXh0cmEuZmFpbH1gIDogJycpKTsKfQoKYXN5bmMgZnVuY3Rpb24gc2V0dGxlKHBhZ2UsIG1zID0gNDUwKSB7CiAgYXdhaXQgcGFnZS53YWl0Rm9yVGltZW91dChtcyk7CiAgLyogZHVhIGZyYW1lIGxhZ2k6IHpvbmEgVUkgZnJhbWUgc2ViZWx1bW55YSBzdWRhaCB0ZXJpc2ksCiAgICAgc3VwcHJlc3Npb24gYmFja2dyb3VuZCBha3RpZiBwZW51aCAqLwogIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gbmV3IFByb21pc2UoKHIpID0+CiAgICByZXF1ZXN0QW5pbWF0aW9uRnJhbWUoKCkgPT4gcmVxdWVzdEFuaW1hdGlvbkZyYW1lKHIpKSkpOwp9CmFzeW5jIGZ1bmN0aW9uIHNob3QocGFnZSwgbmFtZSkgewogIGF3YWl0IHBhZ2Uuc2NyZWVuc2hvdCh7IHBhdGg6IHBhdGguam9pbihvdXREaXIsIG5hbWUgKyAnLnBuZycpIH0pOwogIHJldHVybiBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYVRleHRBdWRpdCgpKTsKfQoKZm9yIChjb25zdCB2cCBvZiBbeyBpZDogJ3BvcnRyYWl0Jywgd2lkdGg6IDM5MCwgaGVpZ2h0OiA4NDQgfSwKICAgICAgICAgICAgICAgICAgeyBpZDogJ2xhbmRzY2FwZScsIHdpZHRoOiA4NDQsIGhlaWdodDogMzkwIH1dKSB7CiAgY29uc3QgcGFnZSA9IGF3YWl0IGJyb3dzZXIubmV3UGFnZSh7IHZpZXdwb3J0OiB2cCB9KTsKICBwYWdlLm9uKCdwYWdlZXJyb3InLCAoZSkgPT4geyBmYWlsdXJlcysrOyBjb25zb2xlLmxvZygnUEFHRUVSUk9SJywgdnAuaWQsIGUubWVzc2FnZSk7IH0pOwogIGF3YWl0IHBhZ2UuZ290byhiYXNlLCB7IHdhaXRVbnRpbDogJ2xvYWQnIH0pOwogIGF3YWl0IHBhZ2Uud2FpdEZvckZ1bmN0aW9uKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXyk7CiAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB7CiAgICBjb25zdCBBID0gd2luZG93Ll9fQU1CQUxBTVVTRV9fOwogICAgQS5kZWJ1Z1NldFdhbGxldCg5OTk5OSk7CiAgICBBLmRlYnVnR3JhbnRDaGFyYWN0ZXIoJ3N1a2ktbGlhcicsICdxYScpOwogICAgQS5kZWJ1Z0dyYW50SXRlbSgncGV0LXRlbXBlJyk7CiAgICBBLmRlYnVnT3BlblBhZ2UoJ3RpdGxlJyk7CiAgfSk7CiAgYXdhaXQgc2V0dGxlKHBhZ2UsIDkwMCk7CgogIC8qIHJ1bXVzIHBldCBla3NhazogcGV0SChoZXJvPTEwMCkgPSByYXRpbyB4IDEwMCBzZW11YSBzcGVzaWVzICovCiAgY29uc3Qgc2NhbGUgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFQZXRTY2FsZSgpKTsKICBjb25zdCBzY2FsZUJhZCA9IHNjYWxlLmZpbHRlcigoeCkgPT4KICAgICEoeC5pZCBpbiBQRVRfUkFUSU8pIHx8CiAgICBNYXRoLmFicyh4LnJhdGlvIC0gUEVUX1JBVElPW3guaWRdKSA+IDAuMDAxIHx8CiAgICBNYXRoLmFicyh4LnBldEgxMDAgLSBQRVRfUkFUSU9beC5pZF0gKiAxMDApID4gMC4wMSk7CiAgcmVjb3JkKGAke3ZwLmlkfSBydW11cyBwZXQgYCArCiAgICAgICAgIHNjYWxlLm1hcCgoeCkgPT4gYCR7eC5pZC5yZXBsYWNlKCdwZXQtJywgJycpfT0ke3gucmF0aW99YCkuam9pbignICcpLAogICAgICAgICB7IHVpVWk6IFtdLCBiZ1VpOiBbXSwgb2Zmc2NyZWVuOiBbXSwgc3VwcHJlc3NlZDogMCwgY291bnRzOiB7fSB9LAogICAgICAgICBzY2FsZUJhZC5sZW5ndGgKICAgICAgICAgICA/IHsgZmFpbDogYHFhUGV0U2NhbGUgbWVsZXNldCAke0pTT04uc3RyaW5naWZ5KHNjYWxlQmFkKX1gIH0KICAgICAgICAgICA6IG51bGwpOwoKICAvKiBSVU1VUyBQUk9QT1JTSSBVSSArIEJMVUVQUklOVCBNRU5VOiB6b25hIGhlYWRlci9oZXJvLwogICAgIE1BSU4vZ3JpZC9mb290ZXIgdHVydW5hbiB2aWV3cG9ydCwgZm9udC9wYWdpbmFzaS9tZW51CiAgICAgYm94aW5nIHR1cnVuYW4gdWlTY2FsZSwgc2VtdWEgbWVudSBleGlzdGluZyB0ZXRhcCBhZGEgKi8KICBjb25zdCB1ID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFVaVNjYWxlKCkpOwogIGNvbnN0IG5lYXIgPSAodiwgZGVzaWduKSA9PiBNYXRoLmFicyh2IC8gdS5zY2FsZSAtIGRlc2lnbikgPD0gZGVzaWduICogMC4wMiArIDAuNjsKICBjb25zdCB1aUJhZCA9IFtdOwogIGlmICghKHUuc2NhbGUgPj0gMC44MCAmJiB1LnNjYWxlIDw9IDEuMzApKSB1aUJhZC5wdXNoKGBzY2FsZT0ke3Uuc2NhbGV9YCk7CiAgaWYgKCFuZWFyKHUuYmFja0gsIHUubGFuZHNjYXBlID8gNDAgOiA0NikpIHVpQmFkLnB1c2goYGJhY2tIPSR7dS5iYWNrSH1gKTsKICBpZiAoIW5lYXIodS5wYWdlclcsIDkyKSB8fCAhbmVhcih1LnBhZ2VySCwgMzYpKQogICAgdWlCYWQucHVzaChgcGFnZXI9JHt1LnBhZ2VyV314JHt1LnBhZ2VySH1gKTsKICBpZiAoISh1LnRpdGxlU2l6ZSAvIHUuc2NhbGUgPj0gMTkgJiYgdS50aXRsZVNpemUgLyB1LnNjYWxlIDw9IDMyKSkKICAgIHVpQmFkLnB1c2goYHRpdGxlRm9udD0ke3UudGl0bGVTaXplfWApOwogIGlmICghKHUucXVvdGVGb250IC8gdS5zY2FsZSA+PSAxMC41ICYmIHUucXVvdGVGb250IC8gdS5zY2FsZSA8PSAxNS41KSkKICAgIHVpQmFkLnB1c2goYHF1b3RlRm9udD0ke3UucXVvdGVGb250fWApOwogIGlmICghKHUuZm9udEJ0biAvIHUuc2NhbGUgPj0gMTUuNSAmJiB1LmZvbnRCdG4gLyB1LnNjYWxlIDw9IDIzLjUpKQogICAgdWlCYWQucHVzaChgZm9udEJ0bj0ke3UuZm9udEJ0bn1gKTsKICBpZiAoISh1LmhlYWRlckggLyB1LkggPj0gMC4wMyAmJiB1LmhlYWRlckggLyB1LkggPD0gMC4wOSkpCiAgICB1aUJhZC5wdXNoKGBoZWFkZXJWTT0ke3UuaGVhZGVySH0vJHt1Lkh9YCk7CiAgY29uc3QgeiA9IHUuem9uZXMgfHwge307CiAgY29uc3Qgem9uZU5lYXIgPSAodiwgd2FudCwgdG9sLCBuYW1lKSA9PiB7CiAgICBpZiAodiA9PSBudWxsIHx8IE1hdGguYWJzKHYgLSB3YW50KSA+IHRvbCkKICAgICAgdWlCYWQucHVzaChgJHtuYW1lfT0ke3YgJiYgdi50b0ZpeGVkKDMpfSE9JHt3YW50fWApOwogIH07CiAgaWYgKHUubGFuZHNjYXBlKSB7CiAgICB6b25lTmVhcih6LmhlYWRlciwgMC4xMiwgMC4wMTUsICdoZWFkZXInKTsKICAgIHpvbmVOZWFyKHouZm9vdGVyLCAwLjEyLCAwLjAxNSwgJ2Zvb3RlcicpOwogICAgem9uZU5lYXIoei5oZXJvVywgMC41NSwgMC4wMiwgJ2hlcm9XJyk7CiAgICB6b25lTmVhcih6LnBhbmVsVywgMC40NSwgMC4wMiwgJ3BhbmVsVycpOwogIH0gZWxzZSB7CiAgICB6b25lTmVhcih6LmhlYWRlciwgMC4wOCwgMC4wMTUsICdoZWFkZXInKTsKICAgIHpvbmVOZWFyKHouaGVybywgMC40NCwgMC4wMiwgJ2hlcm8nKTsgLyogZml4IDEwODkgKi8KICAgIHpvbmVOZWFyKHoubWFpbiwgMC4wNjIsIDAuMDE1LCAnbWFpbicpOyAvKiBmaXggMTA4OTogTUFJTiB0aWRhayBrZWdlZGVhbiAqLwogICAgem9uZU5lYXIoei5ncmlkLCAwLjMyLCAwLjAzLCAnZ3JpZCcpOyAvKiBmaXggMTA4OTogZ3JpZCBsZWdhICovCiAgICB6b25lTmVhcih6LmZvb3RlciwgMC4wNywgMC4wMTUsICdmb290ZXInKTsKICB9CiAgY29uc3QgbWMgPSB1Lm1lbnVDb3VudHMgfHwge307CiAgaWYgKG1jLm1vZGUgIT09IDE2IHx8IG1jLmhhcmlhbiAhPT0gNyB8fCBtYy5rb2xla3NpICE9PSA1IHx8CiAgICAgIG1jLnByb2ZpbCAhPT0gOSkgdWlCYWQucHVzaChgbWVudUNvdW50cz0ke0pTT04uc3RyaW5naWZ5KG1jKX1gKTsKICBjb25zdCBkaXN0aW5jdCA9IG5ldyBTZXQodS5tZW51SWRzIHx8IFtdKTsKICBmb3IgKGNvbnN0IGlkIG9mIFsnY2VyaXRhJywndmVyc3VzJywnYm90JywndHVybmFtZW4nLCdib3NzcnVzaCcsCiAgICAncml0bWUnLCdyb2d1ZScsJ2dob3N0JywncmFpZCcsJ2dhY2hhJywnYmFzZScsJ2ZvdG8nLCdqdWtlYm94JywKICAgICdjYXJhJywnc3VhcmEnLCdiYXJ1JywndGFudGFuZ2FuJywnc2Vhc29uJywna29tdW5pdGFzJywnbGlnYScsCiAgICAna2FsZW5kZXInLCdwYXBhbicsJ2thcmFrdGVyJywndHJhaWwnLCdrb2xla3NpJywncGVuY2FwYWlhbicsCiAgICAncHJvZmlsJywna2FydHUnLCdkYmx0YXAnXSkKICAgIGlmICghZGlzdGluY3QuaGFzKGlkKSkgdWlCYWQucHVzaChgbWVudSBoaWxhbmcgJHtpZH1gKTsKICByZWNvcmQoYCR7dnAuaWR9IGJsdWVwcmludCtydW11cyBVSSBzY2FsZT0ke3Uuc2NhbGUudG9GaXhlZCgzKX0gYCArCiAgICAgICAgIGB6b25hIGhlYWRlcj0keyh6LmhlYWRlcioxMDApLnRvRml4ZWQoMCl9JSBgICsKICAgICAgICAgKHUubGFuZHNjYXBlID8gYGhlcm9XPSR7KHouaGVyb1cqMTAwKS50b0ZpeGVkKDApfSUgcGFuZWw9JHsoei5wYW5lbFcqMTAwKS50b0ZpeGVkKDApfSUgYAogICAgICAgICAgICAgICAgICAgICAgOiBgaGVybz0keyh6Lmhlcm8qMTAwKS50b0ZpeGVkKDApfSUgbWFpbj0keyh6Lm1haW4qMTAwKS50b0ZpeGVkKDApfSUgZ3JpZD0keyh6LmdyaWQqMTAwKS50b0ZpeGVkKDApfSUgYCkgKwogICAgICAgICBgZm9vdGVyPSR7KHouZm9vdGVyKjEwMCkudG9GaXhlZCgwKX0lIG1lbnU9JHtkaXN0aW5jdC5zaXplfSBgICsKICAgICAgICAgYHBhZ2VyPSR7TWF0aC5yb3VuZCh1LnBhZ2VyVyl9eCR7TWF0aC5yb3VuZCh1LnBhZ2VySCl9IGAgKwogICAgICAgICBgZm9udCBqdWR1bD0ke3UudGl0bGVTaXplfSB0b21ib2w9JHt1LmZvbnRCdG4udG9GaXhlZCgxKX1gLAogICAgICAgICB7IHVpVWk6IFtdLCBiZ1VpOiBbXSwgb2Zmc2NyZWVuOiBbXSwgc3VwcHJlc3NlZDogMCwgY291bnRzOiB7fSB9LAogICAgICAgICB1aUJhZC5sZW5ndGggPyB7IGZhaWw6IGBibHVlcHJpbnQvVUkgbWVsZXNldCAke3VpQmFkLmpvaW4oJyAnKX1gIH0gOiBudWxsKTsKCiAgY29uc3QgY2hhcnMgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYUNoYXJhY3RlcnMoKSk7CiAgZm9yIChjb25zdCBjaGFySWQgb2YgY2hhcnMpIHsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKGlkKSA9PiB7CiAgICAgIGNvbnN0IEEgPSB3aW5kb3cuX19BTUJBTEFNVVNFX187CiAgICAgIEEuZGVidWdHcmFudEl0ZW0oaWQgPT09ICdtaWxvcycgPyAncGV0LWt1Y2luZy10b2xvbCcgOiAncGV0LXRlbXBlJyk7CiAgICAgIEEuc2VsZWN0Q2hhcmFjdGVyKGlkKTsKICAgICAgQS5xYU9wZW5UYWIoJ21vZGUnKTsKICAgIH0sIGNoYXJJZCk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNjUwKTsKICAgIGNvbnN0IGhlcm8gPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYUhlcm9QZXQoKSk7CiAgICBjb25zdCBhdWRpdCA9IGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LW1lbnUtJHtjaGFySWR9YCk7CiAgICBjb25zdCBtaW5IZXJvID0gdnAuaWQgPT09ICdwb3J0cmFpdCcgPyA4NCA6IDYyOwogICAgcmVjb3JkKGAke3ZwLmlkfSBtZW51ICR7Y2hhcklkfSBoZXJvSD0ke01hdGgucm91bmQoaGVyby5oZXJvSCl9IGAgKwogICAgICAgICAgIGBwZXQ9JHtoZXJvLnBldElkfSByYXRpbz0ke2hlcm8ucGV0UmF0aW8udG9GaXhlZCgyKX1gLCBhdWRpdCwKICAgICAgaGVyby5oZXJvSCA8IG1pbkhlcm8gPyB7IGZhaWw6IGBoZXJvIG1lbnUga2VrZWNpbGFuICR7TWF0aC5yb3VuZChoZXJvLmhlcm9IKX08JHttaW5IZXJvfWAgfQogICAgICAgIDogcGV0UmF0aW9GYWlsKGhlcm8pKTsKCiAgICAvKiBnYW1lcGxheSBIVUQga2FyYWt0ZXIgaW5pICovCiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYVN0YXJ0UGxheWluZygpKTsKICAgIGZvciAobGV0IGkgPSAwOyBpIDwgMzsgaSsrKSB7CiAgICAgIGF3YWl0IHBhZ2Uud2FpdEZvclRpbWVvdXQoNDIwKTsKICAgICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucHJlc3MoKSk7CiAgICB9CiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5zZXRRYUZyZWV6ZSh0cnVlKSk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgMTIwKTsKICAgIGNvbnN0IGdBdWRpdCA9IGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LWdhbWUtJHtjaGFySWR9YCk7CiAgICBjb25zdCBnSGVybyA9IGF3YWl0IHBhZ2UuZXZhbHVhdGUoKCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhSGVyb1BldCgpKTsKICAgIHJlY29yZChgJHt2cC5pZH0gZ2FtZSAke2NoYXJJZH0gY2hhckg9JHtNYXRoLnJvdW5kKGdIZXJvLmNoYXJSZW5kZXJIKX0gYCArCiAgICAgICAgICAgYHBldFJhdGlvPSR7Z0hlcm8ucGV0UmF0aW8udG9GaXhlZCgyKX1gLCBnQXVkaXQsCiAgICAgICAgICAgcGV0UmF0aW9GYWlsKGdIZXJvKSk7CiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHsKICAgICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLnNldFFhRnJlZXplKGZhbHNlKTsKICAgICAgd2luZG93Ll9fQU1CQUxBTVVTRV9fLmRlYnVnT3BlblBhZ2UoJ3RpdGxlJyk7CiAgICB9KTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCAzNTApOwogIH0KCiAgLyogcGVybXVrYWFuIHV0YW1hOiB0YWIgbWVudSArIGhhbGFtYW4gbWV0YSAoUmV6YSBLZWNhcDoKICAgICB3b3JsZCB0ZXJhbmcgKyBwYXBhbiBwYWJyaWssIGthc3VzIHRhYnJha2FuIGFzbGlueWEpICovCiAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB7CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uc2VsZWN0Q2hhcmFjdGVyKCdyZXphLWtlY2FwJyk7CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdHcmFudEl0ZW0oJ3BldC10ZW1wZScpOwogIH0pOwogIGZvciAoY29uc3QgdGFiIG9mIFsnbW9kZScsICdoYXJpYW4nLCAna29sZWtzaScsICdwcm9maWwnXSkgewogICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgodCkgPT4gd2luZG93Ll9fQU1CQUxBTVVTRV9fLnFhT3BlblRhYih0KSwgdGFiKTsKICAgIGF3YWl0IHNldHRsZShwYWdlLCA1MDApOwogICAgcmVjb3JkKGAke3ZwLmlkfSB0YWIgJHt0YWJ9YCwKICAgICAgICAgICBhd2FpdCBzaG90KHBhZ2UsIGAke3ZwLmlkfS10YWItJHt0YWJ9YCksIG51bGwpOwogIH0KICBmb3IgKGNvbnN0IHBnIG9mIFsnY2hhcmFjdGVycycsICdrb2xla3NpJywgJ3Byb2ZpbGUnLCAnbGVhZGVyYm9hcmQnLAogICAgICAgICAgICAgICAgICAgICdkYWlseScsICdhY2hpZXZlbWVudHMnLCAnZ2FjaGEnLCAnc2Vhc29uJywgJ3JhaWQnLAogICAgICAgICAgICAgICAgICAgICdqdWtlYm94JywgJ3N1YXJhJywgJ3N0b3J5JywgJ3RyYWlsc2hvcCcsICdsaWdhJywKICAgICAgICAgICAgICAgICAgICAna2FsZW5kZXInLCAna29tdW5pdGFzJywgJ2Jhc2UnLCAna2FydHUnLCAnZnVzaW9uJywKICAgICAgICAgICAgICAgICAgICAnZ2hvc3RzaGFyZScsICdkdWVsc2V0dXAnLCAndmVyc3Vzc2VsZWN0JywgJ2NoYW5nZWxvZyddKSB7CiAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKChwKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdPcGVuUGFnZShwKSwgcGcpOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDUwMCk7CiAgICByZWNvcmQoYCR7dnAuaWR9IHBhZ2UgJHtwZ31gLAogICAgICAgICAgIGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXBhZ2UtJHtwZ31gKSwgbnVsbCk7CiAgfQogIC8qIHBvcHVwIHR1dG9yaWFsIENBUkEgTUFJTjogU0VNVUEgc3RlcCwgZHVhIG9yaWVudGFzaS4KICAgICBSZWdyZXNpIEthdGhsZWVuIDIwMjYtMTItMTM6IHNwcml0ZSBsYW5kc2NhcGUgbWVuaW1wYQogICAgIGp1ZHVsIOKAlCBhdWRpdCB0ZWtzIHNhamEgdGlkYWsgbWVsaWhhdCBzcHJpdGUsIGphZGkKICAgICBrb3RhayBhcnQgdnMga290YWsganVkdWwgKyBib2R5IHZzIGRvdHMgZGljZWsgZ2VvbWV0cmkgKi8KICBmb3IgKGxldCBzdGVwID0gMDsgc3RlcCA8IDExOyBzdGVwKyspIHsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUoKG4pID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYU9wZW5UdXRvcmlhbChuKSwgc3RlcCk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNDUwKTsKICAgIGNvbnN0IGdlb20gPSBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5xYVR1dG9yaWFsKCkpOwogICAgbGV0IGZhaWwgPSBudWxsOwogICAgaWYgKCFnZW9tKSBmYWlsID0gJ3FhVHV0b3JpYWwga29zb25nJzsKICAgIGVsc2UgewogICAgICBjb25zdCBhID0gZ2VvbS5hcnRCb3gsIHQgPSBnZW9tLnRpdGxlQm94OwogICAgICBjb25zdCBvdmVybGFwID0gYS54IDwgdC54ICsgdC53ICYmIHQueCA8IGEueCArIGEudyAmJgogICAgICAgICAgICAgICAgICAgICAgYS55IDwgdC55ICsgdC5oICYmIHQueSA8IGEueSArIGEuaDsKICAgICAgaWYgKG92ZXJsYXApIGZhaWwgPSBgYXJ0IG5hYnJhayBqdWR1bCAke0pTT04uc3RyaW5naWZ5KHsgYSwgdCB9KX1gOwogICAgICBlbHNlIGlmIChnZW9tLmJvZHlCb3R0b20gPiBnZW9tLmRvdHNZIC0gNCkKICAgICAgICBmYWlsID0gYGJvZHkgbmFicmFrIGRvdHMgYm90dG9tPSR7TWF0aC5yb3VuZChnZW9tLmJvZHlCb3R0b20pfSBkb3RzPSR7TWF0aC5yb3VuZChnZW9tLmRvdHNZKX1gOwogICAgfQogICAgcmVjb3JkKGAke3ZwLmlkfSB0dXRvcmlhbCBzdGVwICR7c3RlcH1gLCBhd2FpdCBzaG90KHBhZ2UsIGAke3ZwLmlkfS10dXRvcmlhbC0ke3N0ZXB9YCksCiAgICAgICAgICAgZmFpbCA/IHsgZmFpbCB9IDogbnVsbCk7CiAgfQogIC8qIHNlbXVhIHBldCBkaSBtZW51IChwcm9wb3JzaSBwZXIgc3Blc2llcykgKi8KICBjb25zdCBwZXRzID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFQZXRzKCkpOwogIGZvciAoY29uc3QgcGV0SWQgb2YgcGV0cykgewogICAgY29uc3Qgb2sgPSBhd2FpdCBwYWdlLmV2YWx1YXRlKChpZCkgPT4gewogICAgICBjb25zdCBBID0gd2luZG93Ll9fQU1CQUxBTVVTRV9fOwogICAgICBBLnNlbGVjdENoYXJhY3RlcihpZCA9PT0gJ3BldC1rdWNpbmctdG9sb2wnID8gJ21pbG9zJwogICAgICAgIDogaWQgPT09ICdwZXQtbGVnZW5kLW5hZ2EnID8gJ2FtYmFsYW5haycgOiAnYW1iYWxhbXVzZScpOwogICAgICBjb25zdCBncmFudGVkID0gQS5kZWJ1Z0dyYW50SXRlbShpZCk7CiAgICAgIEEucWFPcGVuVGFiKCdtb2RlJyk7CiAgICAgIHJldHVybiBncmFudGVkOwogICAgfSwgcGV0SWQpOwogICAgYXdhaXQgc2V0dGxlKHBhZ2UsIDY1MCk7CiAgICBjb25zdCBoZXJvID0gYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB3aW5kb3cuX19BTUJBTEFNVVNFX18ucWFIZXJvUGV0KCkpOwogICAgY29uc3QgYXVkaXQgPSBhd2FpdCBzaG90KHBhZ2UsIGAke3ZwLmlkfS1wZXQtJHtwZXRJZH1gKTsKICAgIHJlY29yZChgJHt2cC5pZH0gcGV0ICR7cGV0SWR9IGVxdWlwPSR7b2t9IHJhdGlvPSR7aGVyby5wZXRSYXRpby50b0ZpeGVkKDIpfWAsCiAgICAgICAgICAgYXVkaXQsIGhlcm8ucGV0SWQgPT09IHBldElkID8gcGV0UmF0aW9GYWlsKGhlcm8pIDogbnVsbCk7CiAgfQogIC8qIGxpc3Qgc2tpbiBzZW11YSBrYXJha3RlciAocGFuZWwgb3ZlcmxheSBkaSBhdGFzCiAgICAgaGFsYW1hbiBLQVJBS1RFUikgKi8KICBmb3IgKGNvbnN0IGNoYXJJZCBvZiBjaGFycykgewogICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoaWQpID0+CiAgICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z09wZW5Ta2luTGlzdChpZCksIGNoYXJJZCk7CiAgICBhd2FpdCBzZXR0bGUocGFnZSwgNDIwKTsKICAgIHJlY29yZChgJHt2cC5pZH0gc2tpbiAke2NoYXJJZH1gLAogICAgICAgICAgIGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXNraW4tJHtjaGFySWR9YCksIG51bGwpOwogIH0KICAvKiBwb3B1cCB1cGRhdGUgZGkgYXRhcyBtZW51ICovCiAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoKSA9PiB7CiAgICB3aW5kb3cuX19BTUJBTEFNVVNFX18uZGVidWdPcGVuUGFnZSgndGl0bGUnKTsKICAgIHdpbmRvdy5fX0FNQkFMQU1VU0VfXy5kZWJ1Z1RyaWdnZXJVcGRhdGUoKTsKICB9KTsKICBhd2FpdCBzZXR0bGUocGFnZSwgNjAwKTsKICByZWNvcmQoYCR7dnAuaWR9IHBvcHVwIHVwZGF0ZWAsCiAgICAgICAgIGF3YWl0IHNob3QocGFnZSwgYCR7dnAuaWR9LXBvcHVwLXVwZGF0ZWApLCBudWxsKTsKCiAgYXdhaXQgcGFnZS5jbG9zZSgpOwp9Cgphd2FpdCBicm93c2VyLmNsb3NlKCk7CnNlcnZlci5jbG9zZSgpOwpmcy53cml0ZUZpbGVTeW5jKHBhdGguam9pbihvdXREaXIsICdyZXBvcnQuanNvbicpLAogICAgICAgICAgICAgICAgIEpTT04uc3RyaW5naWZ5KHsgZmFpbHVyZXMsIHJlc3VsdHMgfSwgbnVsbCwgMikpOwpjb25zb2xlLmxvZyhgXG4ke3Jlc3VsdHMubGVuZ3RofSBwZXJtdWthYW4gZGljZWssICR7ZmFpbHVyZXN9IEdBR0FMLiBgICsKICAgICAgICAgICAgYFNjcmVlbnNob3QgKyByZXBvcnQuanNvbiBkaSAke291dERpcn1gKTsKaWYgKGZhaWx1cmVzKSB7CiAgY29uc29sZS5sb2coJ0dBVEUgR0FHQUwgPSBUSURBSyBQVUJMSVNILiBQZXJiYWlraSBsYXlvdXQtbnlhIGR1bHUuJyk7CiAgcHJvY2Vzcy5leGl0KDEpOwp9CmNvbnNvbGUubG9nKCdHQVRFIExPTE9TLicpOwo=) */
         /* QA RUMUS PROPORSI UI: header/footer/menu boxing/
            paginasi/font semua turunan uiScale (gate cek rasio
            thd design: tab 52/64, back 40/46, pager 92x36,
