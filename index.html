@@ -708,7 +708,28 @@
         ctx.fill();
         ctx.restore();
       }
+      /* SKILL PET AMBACONG/AMBALANAK (fix total Kathleen
+         2026-12-13): selama AWAN SET / TAWA BULAN jalan,
+         pemain TIDAK BOLEH ikut slow sama sekali. Hitstop
+         + slowmo juice (yg menskala accumulator simulasi,
+         jadi physics/scroll/tempe ikut membeku) diblokir
+         total selama jendela skill; yg kena cuma rintangan
+         (faktor per-obstacle di update). Shake/flash tetap
+         jalan karena tidak menyentuh waktu simulasi. */
+      function petSlowSkillActive() {
+        return state === 'playing' &&
+          ((typeof setPet !== 'undefined' && setPet &&
+            setPet.cloudT > 0) ||
+           (typeof owlPet !== 'undefined' && owlPet &&
+            (owlPet.cloudT > 0 || owlPet.freezeT > 0)));
+      }
+      function clearSimSlowJuice() {
+        juice.hitStopT = 0; juice.hitStopMax = 0;
+        juice.slowmoT = 0; juice.slowmoMax = 0;
+        juice.slowmoScale = 1;
+      }
       function polishHitStop(seconds) {
+        if (petSlowSkillActive()) return;
         var s = clamp(seconds || 0, 0, JUICE_CAPS.hitStop) *
                 (polishReducedMotion ? 0.35 : 1);
         if (s > juice.hitStopT) {
@@ -717,6 +738,7 @@
         }
       }
       function polishSlowmo(seconds, scale) {
+        if (petSlowSkillActive()) return;
         var s = clamp(seconds || 0, 0, JUICE_CAPS.slowmo) *
                 (polishReducedMotion ? 0.45 : 1);
         if (s <= 0) return;
@@ -5357,7 +5379,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-menu-modern-minimal';
+      var BUILD_VERSION = '2026.12.13-pet-slow-fix-total';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -13864,6 +13886,7 @@
       var SET_PET_FIRST = 7;
       var SET_PET_CD = 11;
       var SET_PET_CLOUD = 3.0;
+      var SET_PET_OBSTACLE_FACTOR = 0.45; /* rintangan saja */
       var setPet = { t: SET_PET_FIRST, cycle: SET_PET_FIRST,
                      cloudT: 0, castT: 0, casts: 0 };
       function setPetActive() {
@@ -13898,6 +13921,7 @@
         tone(1568, 2093, 0.14, 'sine', 0.035, 0.20);
       }
       function setPetCast() {
+        clearSimSlowJuice(); /* pemain lepas dari slow apa pun */
         setPet.cloudT = SET_PET_CLOUD;
         setPet.castT = 0.9;
         setPet.casts += 1;
@@ -14030,6 +14054,7 @@
       var OWL_PET_CD = 12;
       var OWL_PET_CLOUD = 3.0; /* durasi magnet kuat */
       var OWL_PET_FREEZE = 1.25; /* rintangan beku sesaat */
+      var OWL_PET_OBSTACLE_FACTOR = 0.03; /* rintangan saja */
       var owlPet = { t: OWL_PET_FIRST, cycle: OWL_PET_FIRST,
                      cloudT: 0, freezeT: 0, castT: 0, casts: 0 };
       function owlPetActive() {
@@ -14060,6 +14085,7 @@
         tone(2093, 2637, 0.26, 'sine', 0.035, 1.02);
       }
       function owlPetCast() {
+        clearSimSlowJuice(); /* pemain lepas dari slow apa pun */
         owlPet.cloudT = OWL_PET_CLOUD;
         owlPet.freezeT = OWL_PET_FREEZE;
         owlPet.castT = 0.9;
@@ -32482,8 +32508,10 @@
                kena cuma rintangan — set = lambat 45%,
                hantu putih = BEKU sesaat (3%), beda rasa */
             ob.x -= speed * dt * (obStunned ? 0.22
-                                  : obOwlFreeze ? 0.03
-                                  : obSetSlow ? 0.45 : 1);
+                                  : obOwlFreeze
+                                    ? OWL_PET_OBSTACLE_FACTOR
+                                  : obSetSlow
+                                    ? SET_PET_OBSTACLE_FACTOR : 1);
             /* KUTUKAN GRAVITASI: 3 detik pertama skill,
                rintangan di depan ketarik menjauhi celah —
                gapTop naik, gapBottom turun, celah melebar
@@ -32652,12 +32680,13 @@
             /* tempe ikut melambat pas stun Kucing Tolol, biar
                tetap di celahnya — tidak ninggalin rintangan
                yang lagi kena stun. */
-            /* tempe ikut lambat cuma pas awan set (nempel
-               celah yang lambat); pas TAWA BULAN tempe
-               jalan normal + ketarik magnet kuat ke pemain */
+            /* tempe NORMAL 100% pas awan set + TAWA BULAN
+               (fix total Kathleen: dulu tempe ikut 45% pas
+               awan set, dunia terasa ikut slow). Magnet pet
+               tetap menarik tempe ke pemain. Stun Kucing
+               Tolol (Milos) tidak diubah. */
             col.x -= speed * dt *
-              (kucingTolol.stunT > 0 ? 0.22
-               : setPet.cloudT > 0 ? 0.45 : 1);
+              (kucingTolol.stunT > 0 ? 0.22 : 1);
             /* magnet naga cuma kalau skill naga iblis aktif:
                Iwak follow skill OFF, Ghost Dragon skill-nya
                tembus tanpa magnet (magnet skin emas Iwak /
@@ -46365,6 +46394,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ FIX TOTAL SKILL PET AMBACONG + AMBALANAK (catatan Kathleen: pemain ikut ke-slow, ga enak): sekarang pemain, scroll dunia, tempe, dan physics 100% normal selama AWAN SET / TAWA BULAN jalan — tempe tidak lagi ikut melambat 45%, dan hitstop/slowmo juice diblokir total selama skill pet aktif (dulu ambil tempe emas/combo/lewat celah pas skill jalan bisa membekukan simulasi pemain sesaat). Yang kena cuma rintangan: AWAN SET rintangan 45% + celah melebar, TAWA BULAN rintangan beku 3% sesaat. Magnet tempe pet tetap jalan.',
           '★ MENU MODERN MINIMAL (blueprint Kathleen): tampilan menu dirombak jadi modern tapi tidak berlebihan — pill kapsul di mana-mana dihapus, diganti satu sistem flat radius kecil konsisten (panel 16, kartu 14, tile/tombol 12, tag 8) dengan border hairline tipis. Tombol MAIN flat solid tanpa gradasi/gloss/pulse/glow, kartu + tile grid flat dengan ikon polos tanpa kotak chip dan tanpa border pelangi per item, tab bawah aktif cukup indikator garis aksen, quote/nama/world/stats hero jadi satu plate info dengan nama Fredoka besar, tempe header + best/gelar teks polos tanpa pill, logo + judul halaman tanpa bayangan offset. Panel, jeda, tutorial, chip filter koleksi, banner/toast/hint, dan chip HUD gameplay ikut bahasa yang sama. ISI DAN FUNGSI SAMA PERSIS: semua menu, mode, tab, kartu, badge klaim, geometri, area tap, karakter, world, rarity/VFX/juice update sebelumnya tidak ada yang berubah atau hilang',
           '★ RARITY BERLAPIS BENERAN: UMUM, LANGKA, EPIK, LEGENDARIS, LEGEND sekarang beda di semua lapis — warna/frame/pips kartu, rays + cincin residual glow, jumlah soft particle, orbit mote, flash/shake/hitstop/slowmo layar, dan audio charge/reveal. SkinData rarity config jadi sumber tunggal buat skin basic/lore/varian/emas/LEGEND; prestige fusion nambah setengah tier visual. Anti silau: alpha glow/flash dicap, biru-cyan diredam ekstra',
           '★ GACHA PRESENTASI MEWAH PER RARITY: delay reveal naik per tier (umum cepat, LEGEND ditahan paling lama), mesin + bola kubah ganti palette rarity, ikon muter melambat masuk slowmo antisipasi di tier tinggi, reveal meledak spawnBurst + residual glow + rays + squash mesin/ikon + fanfare audio berlapis. Odds, pity, harga, duplikat, shard sama persis',
@@ -48248,6 +48278,10 @@
             (1 - juice.slowmoScale) *
             Math.pow(1 - slowFrac2, 2);
         }
+        /* skill pet Ambacong/Ambalanak: simulasi pemain,
+           scroll, tempe, physics = 100% normal. Hanya
+           rintangan yg kena faktor per-obstacle. */
+        if (petSlowSkillActive()) timeScale = 1;
         accumulator += dt * timeScale;
         /* satu frame error tidak boleh ngefreeze game selamanya:
            tangkap, bersihkan state canvas, frame berikut jalan
@@ -49085,6 +49119,32 @@
         },
         forceOwlPetCast: function () {
           return owlPetCast();
+        },
+        /* QA UKUR SLOW PET: snapshot posisi/kecepatan buat
+           bukti angka pemain/scroll/tempe 100% vs rintangan
+           kena faktor, sebelum vs selama skill. */
+        qaPetSlowSnapshot: function () {
+          return {
+            state: state, charId: selectedChar.id,
+            time: time, speed: currentSpeed(),
+            bgScroll: bgScroll, groundScroll: groundScroll,
+            birdY: bird.y, vy: bird.vy,
+            skillActive: petSlowSkillActive(),
+            setCloudT: setPet.cloudT,
+            owlCloudT: owlPet.cloudT,
+            owlFreezeT: owlPet.freezeT,
+            hitStopT: juice.hitStopT,
+            slowmoT: juice.slowmoT,
+            obstacleFactorSet: SET_PET_OBSTACLE_FACTOR,
+            obstacleFactorOwl: OWL_PET_OBSTACLE_FACTOR,
+            obstacles: obstacles.map(function (o) {
+              return { x: o.x, setSlowT: o.setSlowT || 0,
+                       owlFreezeT: o.owlFreezeT || 0 };
+            }),
+            collectibles: collectibles.map(function (c) {
+              return { x: c.x, y: c.y, taken: !!c.taken };
+            })
+          };
         },
         grantPutriBulanQa: function () {
           unlockedIds.ambalanak = true;
