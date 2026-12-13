@@ -51,9 +51,9 @@
         right: max(env(safe-area-inset-right, 0px), 10px);
         width: 44px; height: 44px; min-height: 44px;
         display: none; align-items: center; justify-content: center;
-        border: 1px solid rgba(148, 197, 255, 0.30);
-        border-radius: 12px;
-        background: rgba(10, 22, 40, 0.45);
+        border: 1px solid rgba(190, 205, 255, 0.18);
+        border-radius: 10px;
+        background: rgba(10, 20, 38, 0.62);
         color: rgba(243, 227, 194, 0.85);
         font-size: 15px; line-height: 1; cursor: pointer;
         backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
@@ -63,10 +63,9 @@
       }
       #pauseBtn:active {
         transform: scale(0.92);
-        border-color: var(--rongawi-primary);
+        border-color: rgba(45, 212, 191, 0.55);
         background: rgba(13, 42, 58, 0.72);
-        box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18),
-                    0 0 18px rgba(45, 212, 191, 0.35);
+        box-shadow: none;
       }
       @media (prefers-reduced-motion: reduce) {
         #pauseBtn { transition: none; }
@@ -78,8 +77,8 @@
       #nameInput {
         position: fixed; z-index: 6; display: none;
         margin: 0; padding: 0 14px;
-        border: 1.5px solid rgba(148, 197, 255, 0.45);
-        border-radius: 999px;
+        border: 1px solid rgba(190, 205, 255, 0.22);
+        border-radius: 12px;
         background: rgba(8, 18, 36, 0.92);
         color: #f3e3c2;
         font: 600 16px Fredoka, system-ui, sans-serif;
@@ -94,8 +93,8 @@
       #ghostInput {
         position: fixed; z-index: 6; display: none;
         margin: 0; padding: 10px 14px; resize: none;
-        border: 1.5px solid rgba(103, 232, 249, 0.45);
-        border-radius: 16px;
+        border: 1px solid rgba(103, 232, 249, 0.35);
+        border-radius: 12px;
         background: rgba(8, 18, 36, 0.94);
         color: #cffafe;
         font: 600 13px "IBM Plex Mono", monospace;
@@ -108,8 +107,8 @@
       #searchInput {
         position: fixed; z-index: 6; display: none;
         margin: 0; padding: 0 14px;
-        border: 1.5px solid rgba(227, 179, 65, 0.55);
-        border-radius: 999px;
+        border: 1px solid rgba(227, 179, 65, 0.40);
+        border-radius: 12px;
         background: rgba(8, 18, 36, 0.94);
         color: #ffe9b8;
         font: 600 15px Fredoka, system-ui, sans-serif;
@@ -139,7 +138,7 @@
            autocapitalize="off" enterkeyhint="search"
            placeholder="cari item koleksi…"
            aria-label="Cari item di koleksi" />
-    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, pet yang di-equip di samping hero, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (13 karakter, Reza Kecap binaragawan hitam mengkilap dilumuri Kecap Bango dengan ransel botol Bango di semua frame, unlock total tempe 2500 bukan gacha, world Pabrik Kecap Rongawi tong fermentasi + botol Bango raksasa, rintangan botol Bango berlabel + sendok kayu bergenangan kecap, animasi 7 frame idle flex-nunjuk-ngakak tap urutan penuh santai-double biceps-flex silang-nunjuk-ngakak-flex garang antre tanpa reset ke frame flex yang sama dan idle tidak menimpa sampai urutan selesai, skill SIRAM KECAP BANGO tarik selang dari ransel, nozzle bergetar menyemburkan kerucut kecap tebal glossy lurus ke depan melebar sampai rintangan, flicker berdenyut + tetesan rapat kayak api tap King Fuad ke rintangan depan jadi licin melorot celah melebar 3 detik + tempe nempel ketarik tanpa kebal, entrance keluar botol tumpah, trail tetesan kecap, death panel KECAPNYA TUMPAH, BGM funk pabrik 100 BPM, Sepuh Sakti pertapa Hutan Rongawi unlock total tempe 1500, world kediaman tebing sungai fajar dengan air terjun dan gubuk pertapa, animasi 7 frame meditasi aura bernapas, palm strike, kutukan api, perisai sihir, kutukan gravitasi, skill KUTUKAN GRAVITASI menarik rintangan di depan menjauhi celah selama 3 detik sehingga celah melebar, plus melayang ringan dan magnet tempe, BGM gamelan pelan 66 BPM, Suki Liar rarity LEGEND hanya dari gacha 0,8% pity 80 satu-satunya isi pool LEGEND, kuda hitam bersayap zirah LEGEND unlock bareng dia, world hutan gelap, skill TABRAK ANTI JMK charge hancurin rintangan + shield, animasi 4 frame papan Anti JMK! + gallop kuda, Ricardo Milos unlock 1000 tempe, dance signature 112 BPM pas terbang (in-game + preview sprite sheet Gemini 8 frame utuh full-body urutan persis sheet kiri-ke-kanan 1-2-3-4-5-6-7-8 loop 4,3 detik timing merata 1 frame per beat tanpa sway bob tilt prosedural dan tanpa interupsi tap; homescreen tetap sprite lama utuh). Lord Reza Auditore art pixel Gemini muka aslinya hoodie ungu melambai di kursi gaming, in-game + preview animasi 4 frame teriak ngakak selebrasi dan frame STOP pas ability MUTE CHAT dan pas mati + idle menu; tap siluet karakter terkunci membuka preview art full-nya, tapi karakter tetap terkunci buat main sampai tempe cukup), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tombol LIST SKIN di halaman KARAKTER membuka list skin sendiri tiap karakter: Skin Basic selalu urutan pertama dan tidak pernah hilang, skin kostum ke-2 adalah skin shard yang terkunci sampai shard penuh 5/5, skin baru dari gacha tidak auto-equip. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol gede kanan bawah terpisah dari flap, angka cooldown detik besar di tombol, tombol abu saat cooldown dan menyala berbunyi bergetar saat siap, ghost titik mendarat teleport, semua ability memberi kebal singkat kecuali SIRAM KECAP BANGO Reza Kecap yang tidak kebal, double-tap mati secara default dan bisa dinyalakan di tab PROFIL. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Tempe berbentuk balok tempe goreng asli. Skin LEGEND pertama: Ambalamuse LEGEND Raja Prompt Rongawi, rarity LEGEND di atas legendaris, diklaim gratis di LIST SKIN Ambalamuse saat total tempe mencapai 500 (bukan dari gacha): sprite kostum kosmik royal bermedali prompt tanpa lingkaran putih bekas basic di muka (ring hood ungu kosmik trim emas), entrance portal khusus tiap run mulai dengan quote, sayap energi kristal yang kebuka menghentak tiap tap dengan dorongan roket rune dan ring shockwave lalu nutup saat jatuh, jubah energi berkibar mengikuti naik-turun, aura halo, trail rune dari ujung sayap, pose terbang memanjang dan miring khas, dan death effect supernova. Saat skin LEGEND terpasang, dunianya berubah total jadi Istana Prompt Rongawi: langit kosmik royal ungu-emas dengan nebula, planet bercincin, istana kristal melayang, ring rune berputar, rintangan pilar kristal rune bermahkota emas, lantai marmer kosmik, hujan debu bintang, dan BGM royal khusus LEGEND, berlaku di menu dan gameplay; lepas skin LEGEND, dunia kembali ke VM biasa. Skin LEGEND kedua: Iwak Tempe LEVIATHAN TEMPE, diklaim gratis di LIST SKIN Iwak Tempe saat total tempe mencapai 1000 (bukan dari gacha, pure skin tanpa skill baru): sprite sheet Gemini 4 frame wajah Iwak asli dengan sisik tempe emas, sirip api, mahkota tempe, dan ekor pusaran air, entrance tsunami tiap run mulai, efek tap pusaran, trail air dan gelembung, death special semburan tsunami. Saat terpasang dunianya berubah total jadi danau bawah air: dasar danau berkarang dan rumput laut, gelembung naik, sinar permukaan menembus air, rintangan karang berumput laut, dan BGM bawah air khusus, berlaku di menu dan gameplay; lepas skin, dunia kembali ke danau biasa. Skin LEGEND ketiga: Lord Reza KING EJA AUDITORE, diklaim gratis di LIST SKIN Lord Reza saat total tempe mencapai 2000 (bukan dari gacha, pure skin tanpa skill baru): sheet Gemini 4 frame seragam merah kerajaan BERDIRI di atas platform tahta emas melayang, entrance tahta turun dari portal istana, animasi lambaian kerajaan, nunjuk perintah, ngakak tangan di pinggang, dua tangan terbuka megah, platform goyang mantul ngikutin pose, tap nunjuk perintah-tangan terbuka-ngakak dengan shockwave emas-merah dan semburan koin serta kelopak mawar tebal, trail kelopak mawar, aura cahaya tahta + glow platform, death tahta runtuh. Saat terpasang dunianya berubah total jadi Istana Rongawi: aula marun-emas, jendela lengkung, banner kerajaan, chandelier kristal, kolom marmer, rintangan pilar istana ber-banner merah, karpet merah, dan BGM royal khusus LEGEND, berlaku di menu dan gameplay; lepas skin, dunia kembali ke ruang stream biasa. Event Jumat Kliwon diperluas: tiap Jumat 18.00-24.00 di dunia kuburan Ambacong dan Ambalanak tempe bayar 3x, boss event Ambacong Raksasa datang tiap skor 25 dengan 7 celah dan hadiah 30 tempe, menang pertama membuka skin eksklusif Ambalanak Ratu Kliwon LEGEND (sheet Gemini 4 frame daster hitam-merah, mata merah di balik kacamata, muka asli utuh, entrance turun dari bulan merah, tap kabut darah dan kelopak kamboja, trail kabut darah, death tawa memudar, world kuburan Kliwon permanen dengan bulan merah raksasa dan rintangan nisan bermata merah), dan skor kuburan malam itu masuk Papan Malam Kliwon di halaman papan skor. Semua karakter standar Reza: entrance unik selama countdown tiap run mulai (boot terminal, lompat air, bangkit kabut, fly-in jetpack, glide bulan, boot scanline, turun berkas cahaya, ayunan tali), animasi in-game khas tiap karakter yang bereaksi ke tap, preview kartu dan panel hidup, dan aktor ambient tambahan di tiap dunia. Skin LEGEND keenam: Ambacong RAJA KUBURAN RONGAWI, diklaim gratis di LIST SKIN Ambacong saat total tempe mencapai 1500 (bukan gacha): bundelan pocong kafan hitam-emas berkuncung tanpa tangan kaki dengan mata teal menyala, sheet 8 frame hop kaku, entrance bangkit dari kubur 6 frame tanah retak nisan kabut teal, trail kabut teal-emas tebal plus belatung jatuh dari sela ikatan, death panel Raja Kuburan tumbang set bubar, world Kuburan Bambu Royal Rongawi parallax bulan purnama gapura batu lampion emas nisan belatung, rintangan nisan batu royal bermata teal dan gapura bambu berlampion, BGM gamelan pelan minor 56 BPM gong jauh seruling bambu kabut malam tidak ramai, SFX hop tanah pecah dan belatung. Satu paket set: pet eksklusif Set Belatung Bermahkota sheet 4 frame hanya tampil saat skin ini dipakai, skill otomatis berkala tiap 11 detik menyembur awan belatung 3 detik yang melambatkan rintangan 55 persen, melebarkan celah, dan menarik tempe, tanpa tombol karena Ambacong sudah punya skill tap. Volume dasar semua BGM dinaikkan sekitar 35 persen. Skin LEGEND ketujuh: Ambalanak ROH PUTRI BULAN RONGAWI, diklaim gratis di LIST SKIN Ambalanak saat total tempe mencapai 1750 (bukan gacha): bentuk roh biru transparan kayak scene death, rambut api biru roh, muka Ambatukam berkacamata ketawa asli utuh, sheet variasi gerakan Kathleen: idle hantu putih mengelilingi badan 8 frame, tap tiap 2 tap beda gerakan siklus menukik mekar, cakar roh, pusaran roh spiral, berputar penuh, semua sheet asli 8 frame, entrance menukik turun dari bambu 6 frame, idle variasi 4 fase bergantian melayang memutar, sway kiri-kanan lebar, gelombang naik-turun, condong rambut, sesekali pusaran spiral di menu, afterimage 4 bayangan roh melengkung, trail kabut rambut sangat tebal berskala hero + daun bambu berurat beterbangan, aura cakram bulan redup tidak silau + 13 untaian rambut api biru terpisah per helai + kabut hidup 10 lapis + api roh mengelilingi, pet hantu putih mengepak mengelilingi sambil menjatuhkan bulu dan bulu mengorbit sayapnya, death kabut bubar + bulu jatuh, world Kuburan Bambu Bulan parallax gapura batu lampion daun bambu, rintangan nisan ukiran bulan sabit bermata cyan dan gapura bambu berlampion putih, BGM gamelan bulan pelan 60 BPM seruling bambu + tawa kunti asli. Satu paket set: pet eksklusif Hantu Putih sheet 4 frame hanya tampil saat skin ini dipakai, skill otomatis berkala tiap 12 detik TAWA BULAN membekukan rintangan sesaat 1,25 detik lalu menarik tempe dengan magnet kuat 3 detik, pemain tidak ikut melambat, layar bergetar halus. Pertajam semua: 24 skin varian/lore punya aksen partikel tematik sendiri di trail/tap/entrance/death, trail basic 2x lebih rapat dengan ukuran partikel rumus tinggi hero, tap basic dapat ring shockwave aksen, pet biasa ninggalin jejak tematik per spesies ukuran rumus proporsi pet plus squash momentum, art render DPR sampai 2,75 smoothing kualitas tinggi, dan semua karakter punya berat per tema: squash-stretch, anticipation, follow-through, momentum, landing, napas idle, physics tidak berubah. Polish Rongawi: style guide palette terkunci per world dan skin LEGEND (primary cahaya dunia, secondary aksen karakter/skin, glow inti partikel, ink vignette), VFX berlapis grade cahaya + ambient parallax jauh/tengah/dekat bermotif dunia + hero glow + impact ring/spark/glow, juice hitstop event besar + shake terarah + flash tepi + squash impulse, press feedback tombol/kartu/tile/tab/ability dan pulse HUD skor/dompet/combo. Semua efek dibatasi budget partikel, ikut kualitas adaptif dan prefers-reduced-motion; engine, physics, hitbox, skor, cooldown, dan ekonomi tidak berubah. Rarity berlapis: skinData rarity config mengatur visual, soft particle pool 380 preallocate, residual glow hero dan pet, frame kartu Koleksi/Trail Shop/LIST SKIN, presentasi gacha delay slowmo burst audio per tier, world pack per karakter dengan world config swap, ambient pool parallax, dan world bereaksi ke skor, tempe, skill, boss, mati, equip, serta gacha; rarity anti silau dan juice cap menjaga efek tetap tegas tanpa menyilaukan.</p>
+    <p class="sr-only">Menu utama berisi hero karakter, tombol MAIN besar, statistik tempe best dan gelar, pet yang di-equip di samping hero, dan tab bawah MODE, HARIAN, KOLEKSI, PROFIL. Tab MODE berisi CERITA, 2 PEMAIN, LAWAN BOT, TURNAMEN, BOSS RUSH, MODE RITME, ROGUELIKE RUN (tiap 10 skor pilih 1 dari 3 kartu modifier yang menumpuk selama run), GHOST. Tab HARIAN berisi TANTANGAN, SEASON RONGAWI 30 level gratis, TARGET KOMUNITAS, RAID BOSS mingguan (boss raksasa ber-HP bersama seminggu, skor run jadi damage, HP global adalah estimasi jujur dari papan skor), LIGA, KALENDER, PAPAN SKOR. Tab KOLEKSI berisi KARAKTER (13 karakter, Reza Kecap binaragawan hitam mengkilap dilumuri Kecap Bango dengan ransel botol Bango di semua frame, unlock total tempe 2500 bukan gacha, world Pabrik Kecap Rongawi tong fermentasi + botol Bango raksasa, rintangan botol Bango berlabel + sendok kayu bergenangan kecap, animasi 7 frame idle flex-nunjuk-ngakak tap urutan penuh santai-double biceps-flex silang-nunjuk-ngakak-flex garang antre tanpa reset ke frame flex yang sama dan idle tidak menimpa sampai urutan selesai, skill SIRAM KECAP BANGO tarik selang dari ransel, nozzle bergetar menyemburkan kerucut kecap tebal glossy lurus ke depan melebar sampai rintangan, flicker berdenyut + tetesan rapat kayak api tap King Fuad ke rintangan depan jadi licin melorot celah melebar 3 detik + tempe nempel ketarik tanpa kebal, entrance keluar botol tumpah, trail tetesan kecap, death panel KECAPNYA TUMPAH, BGM funk pabrik 100 BPM, Sepuh Sakti pertapa Hutan Rongawi unlock total tempe 1500, world kediaman tebing sungai fajar dengan air terjun dan gubuk pertapa, animasi 7 frame meditasi aura bernapas, palm strike, kutukan api, perisai sihir, kutukan gravitasi, skill KUTUKAN GRAVITASI menarik rintangan di depan menjauhi celah selama 3 detik sehingga celah melebar, plus melayang ringan dan magnet tempe, BGM gamelan pelan 66 BPM, Suki Liar rarity LEGEND hanya dari gacha 0,8% pity 80 satu-satunya isi pool LEGEND, kuda hitam bersayap zirah LEGEND unlock bareng dia, world hutan gelap, skill TABRAK ANTI JMK charge hancurin rintangan + shield, animasi 4 frame papan Anti JMK! + gallop kuda, Ricardo Milos unlock 1000 tempe, dance signature 112 BPM pas terbang (in-game + preview sprite sheet Gemini 8 frame utuh full-body urutan persis sheet kiri-ke-kanan 1-2-3-4-5-6-7-8 loop 4,3 detik timing merata 1 frame per beat tanpa sway bob tilt prosedural dan tanpa interupsi tap; homescreen tetap sprite lama utuh). Lord Reza Auditore art pixel Gemini muka aslinya hoodie ungu melambai di kursi gaming, in-game + preview animasi 4 frame teriak ngakak selebrasi dan frame STOP pas ability MUTE CHAT dan pas mati + idle menu; tap siluet karakter terkunci membuka preview art full-nya, tapi karakter tetap terkunci buat main sampai tempe cukup), TRAIL SHOP, GACHA, KOLEKSI dengan FUSION duplikat ber-rate jadi bentuk PRESTIGE unik sesuai tema item (Jejak Salju jadi Aurora Es, Petir jadi Badai Rongawi, dan seterusnya), PENCAPAIAN. Duplikat karakter dari gacha, season, atau reward berubah jadi shard karakter itu; 5 shard upgrade karakter ke versi EMAS dengan glow, trail bintang emas, dan quote baru, bisa di-toggle di halaman KARAKTER tanpa mengubah skor atau physics. Tombol LIST SKIN di halaman KARAKTER membuka list skin sendiri tiap karakter: Skin Basic selalu urutan pertama dan tidak pernah hilang, skin kostum ke-2 adalah skin shard yang terkunci sampai shard penuh 5/5, skin baru dari gacha tidak auto-equip. Tab PROFIL berisi PROFIL, BASE RONGAWI, FOTO MODE, KARTU PEMAIN, JUKEBOX RONGAWI (kunci BGM ke tema dunia mana pun), CARA MAIN, SUARA, APA YG BARU. Setiap karakter punya ability aktif unik: tombol gede kanan bawah terpisah dari flap, angka cooldown detik besar di tombol, tombol abu saat cooldown dan menyala berbunyi bergetar saat siap, ghost titik mendarat teleport, semua ability memberi kebal singkat kecuali SIRAM KECAP BANGO Reza Kecap yang tidak kebal, double-tap mati secara default dan bisa dinyalakan di tab PROFIL. Saat fase boss, boss raksasa terlihat mengejar dari belakang; bar jarak aman menunjukkan seberapa dekat, ketangkap berarti mati. Koleksi bisa difilter kategori, rarity, dan set, plus pencarian; memakai trail, pet, dan aura satu set memberi efek visual set dan gelar. Mode Ritme: tap pas ketukan BGM dunia, combo bonus tempe. Tempe berbentuk balok tempe goreng asli. Skin LEGEND pertama: Ambalamuse LEGEND Raja Prompt Rongawi, rarity LEGEND di atas legendaris, diklaim gratis di LIST SKIN Ambalamuse saat total tempe mencapai 500 (bukan dari gacha): sprite kostum kosmik royal bermedali prompt tanpa lingkaran putih bekas basic di muka (ring hood ungu kosmik trim emas), entrance portal khusus tiap run mulai dengan quote, sayap energi kristal yang kebuka menghentak tiap tap dengan dorongan roket rune dan ring shockwave lalu nutup saat jatuh, jubah energi berkibar mengikuti naik-turun, aura halo, trail rune dari ujung sayap, pose terbang memanjang dan miring khas, dan death effect supernova. Saat skin LEGEND terpasang, dunianya berubah total jadi Istana Prompt Rongawi: langit kosmik royal ungu-emas dengan nebula, planet bercincin, istana kristal melayang, ring rune berputar, rintangan pilar kristal rune bermahkota emas, lantai marmer kosmik, hujan debu bintang, dan BGM royal khusus LEGEND, berlaku di menu dan gameplay; lepas skin LEGEND, dunia kembali ke VM biasa. Skin LEGEND kedua: Iwak Tempe LEVIATHAN TEMPE, diklaim gratis di LIST SKIN Iwak Tempe saat total tempe mencapai 1000 (bukan dari gacha, pure skin tanpa skill baru): sprite sheet Gemini 4 frame wajah Iwak asli dengan sisik tempe emas, sirip api, mahkota tempe, dan ekor pusaran air, entrance tsunami tiap run mulai, efek tap pusaran, trail air dan gelembung, death special semburan tsunami. Saat terpasang dunianya berubah total jadi danau bawah air: dasar danau berkarang dan rumput laut, gelembung naik, sinar permukaan menembus air, rintangan karang berumput laut, dan BGM bawah air khusus, berlaku di menu dan gameplay; lepas skin, dunia kembali ke danau biasa. Skin LEGEND ketiga: Lord Reza KING EJA AUDITORE, diklaim gratis di LIST SKIN Lord Reza saat total tempe mencapai 2000 (bukan dari gacha, pure skin tanpa skill baru): sheet Gemini 4 frame seragam merah kerajaan BERDIRI di atas platform tahta emas melayang, entrance tahta turun dari portal istana, animasi lambaian kerajaan, nunjuk perintah, ngakak tangan di pinggang, dua tangan terbuka megah, platform goyang mantul ngikutin pose, tap nunjuk perintah-tangan terbuka-ngakak dengan shockwave emas-merah dan semburan koin serta kelopak mawar tebal, trail kelopak mawar, aura cahaya tahta + glow platform, death tahta runtuh. Saat terpasang dunianya berubah total jadi Istana Rongawi: aula marun-emas, jendela lengkung, banner kerajaan, chandelier kristal, kolom marmer, rintangan pilar istana ber-banner merah, karpet merah, dan BGM royal khusus LEGEND, berlaku di menu dan gameplay; lepas skin, dunia kembali ke ruang stream biasa. Event Jumat Kliwon diperluas: tiap Jumat 18.00-24.00 di dunia kuburan Ambacong dan Ambalanak tempe bayar 3x, boss event Ambacong Raksasa datang tiap skor 25 dengan 7 celah dan hadiah 30 tempe, menang pertama membuka skin eksklusif Ambalanak Ratu Kliwon LEGEND (sheet Gemini 4 frame daster hitam-merah, mata merah di balik kacamata, muka asli utuh, entrance turun dari bulan merah, tap kabut darah dan kelopak kamboja, trail kabut darah, death tawa memudar, world kuburan Kliwon permanen dengan bulan merah raksasa dan rintangan nisan bermata merah), dan skor kuburan malam itu masuk Papan Malam Kliwon di halaman papan skor. Semua karakter standar Reza: entrance unik selama countdown tiap run mulai (boot terminal, lompat air, bangkit kabut, fly-in jetpack, glide bulan, boot scanline, turun berkas cahaya, ayunan tali), animasi in-game khas tiap karakter yang bereaksi ke tap, preview kartu dan panel hidup, dan aktor ambient tambahan di tiap dunia. Skin LEGEND keenam: Ambacong RAJA KUBURAN RONGAWI, diklaim gratis di LIST SKIN Ambacong saat total tempe mencapai 1500 (bukan gacha): bundelan pocong kafan hitam-emas berkuncung tanpa tangan kaki dengan mata teal menyala, sheet 8 frame hop kaku, entrance bangkit dari kubur 6 frame tanah retak nisan kabut teal, trail kabut teal-emas tebal plus belatung jatuh dari sela ikatan, death panel Raja Kuburan tumbang set bubar, world Kuburan Bambu Royal Rongawi parallax bulan purnama gapura batu lampion emas nisan belatung, rintangan nisan batu royal bermata teal dan gapura bambu berlampion, BGM gamelan pelan minor 56 BPM gong jauh seruling bambu kabut malam tidak ramai, SFX hop tanah pecah dan belatung. Satu paket set: pet eksklusif Set Belatung Bermahkota sheet 4 frame hanya tampil saat skin ini dipakai, skill otomatis berkala tiap 11 detik menyembur awan belatung 3 detik yang melambatkan rintangan 55 persen, melebarkan celah, dan menarik tempe, tanpa tombol karena Ambacong sudah punya skill tap. Volume dasar semua BGM dinaikkan sekitar 35 persen. Skin LEGEND ketujuh: Ambalanak ROH PUTRI BULAN RONGAWI, diklaim gratis di LIST SKIN Ambalanak saat total tempe mencapai 1750 (bukan gacha): bentuk roh biru transparan kayak scene death, rambut api biru roh, muka Ambatukam berkacamata ketawa asli utuh, sheet variasi gerakan Kathleen: idle hantu putih mengelilingi badan 8 frame, tap tiap 2 tap beda gerakan siklus menukik mekar, cakar roh, pusaran roh spiral, berputar penuh, semua sheet asli 8 frame, entrance menukik turun dari bambu 6 frame, idle variasi 4 fase bergantian melayang memutar, sway kiri-kanan lebar, gelombang naik-turun, condong rambut, sesekali pusaran spiral di menu, afterimage 4 bayangan roh melengkung, trail kabut rambut sangat tebal berskala hero + daun bambu berurat beterbangan, aura cakram bulan redup tidak silau + 13 untaian rambut api biru terpisah per helai + kabut hidup 10 lapis + api roh mengelilingi, pet hantu putih mengepak mengelilingi sambil menjatuhkan bulu dan bulu mengorbit sayapnya, death kabut bubar + bulu jatuh, world Kuburan Bambu Bulan parallax gapura batu lampion daun bambu, rintangan nisan ukiran bulan sabit bermata cyan dan gapura bambu berlampion putih, BGM gamelan bulan pelan 60 BPM seruling bambu + tawa kunti asli. Satu paket set: pet eksklusif Hantu Putih sheet 4 frame hanya tampil saat skin ini dipakai, skill otomatis berkala tiap 12 detik TAWA BULAN membekukan rintangan sesaat 1,25 detik lalu menarik tempe dengan magnet kuat 3 detik, pemain tidak ikut melambat, layar bergetar halus. Pertajam semua: 24 skin varian/lore punya aksen partikel tematik sendiri di trail/tap/entrance/death, trail basic 2x lebih rapat dengan ukuran partikel rumus tinggi hero, tap basic dapat ring shockwave aksen, pet biasa ninggalin jejak tematik per spesies ukuran rumus proporsi pet plus squash momentum, art render DPR sampai 2,75 smoothing kualitas tinggi, dan semua karakter punya berat per tema: squash-stretch, anticipation, follow-through, momentum, landing, napas idle, physics tidak berubah. Polish Rongawi: style guide palette terkunci per world dan skin LEGEND (primary cahaya dunia, secondary aksen karakter/skin, glow inti partikel, ink vignette), VFX berlapis grade cahaya + ambient parallax jauh/tengah/dekat bermotif dunia + hero glow + impact ring/spark/glow, juice hitstop event besar + shake terarah + flash tepi + squash impulse, press feedback tombol/kartu/tile/tab/ability dan pulse HUD skor/dompet/combo. Semua efek dibatasi budget partikel, ikut kualitas adaptif dan prefers-reduced-motion; engine, physics, hitbox, skor, cooldown, dan ekonomi tidak berubah. Rarity berlapis: skinData rarity config mengatur visual, soft particle pool 380 preallocate, residual glow hero dan pet, frame kartu Koleksi/Trail Shop/LIST SKIN, presentasi gacha delay slowmo burst audio per tier, world pack per karakter dengan world config swap, ambient pool parallax, dan world bereaksi ke skor, tempe, skill, boss, mati, equip, serta gacha; rarity anti silau dan juice cap menjaga efek tetap tegas tanpa menyilaukan. Menu modern minimal: permukaan flat radius kecil konsisten, border hairline, tanpa pill kapsul/gradasi/gloss/glow, tab aktif indikator garis, hero satu plate info, isi dan fungsi semua menu sama persis.</p>
 
     <script>
     (function () {
@@ -582,6 +581,19 @@
         slowmo: 0.85, rings: 10, burst: 84, squash: 6.0,
         power: 1.15, alpha: 0.82
       };
+      /* MENU MODERN MINIMAL (Kathleen 2026-12-13: "jangan
+         kebanyakan pill, modern tapi ga too much, isi fungsi
+         sama"): satu bahasa permukaan buat menu + halaman +
+         HUD — flat, radius kecil konsisten (panel 16 / kartu
+         14 / tile+tombol 12 / tag 8), border hairline 1px,
+         aksen cuma di aksi utama + indikator aktif + ikon.
+         Tanpa gradasi/gloss/glow/pill kapsul. Geometri,
+         hitbox, isi, dan fungsi semua permukaan TIDAK berubah. */
+      var UI_R = { panel: 16, card: 14, tile: 12, btn: 12, tag: 8 };
+      var UI_SURFACE = 'rgba(10,20,38,0.88)';
+      var UI_SURFACE_HI = 'rgba(17,32,58,0.92)';
+      var UI_LINE = 'rgba(190,205,255,0.16)';
+      var UI_TEXT2 = 'rgba(190,205,255,0.72)';
       function polishStyle() {
         var c = (typeof selectedChar !== 'undefined' && selectedChar)
           ? selectedChar : null;
@@ -683,13 +695,13 @@
       function polishPressGlow(rect, color, amount, radius) {
         if (!rect || amount <= 0.01) return;
         ctx.save();
-        ctx.globalAlpha = amount * 0.85;
+        ctx.globalAlpha = amount * 0.45;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         rr(rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4,
            (radius == null ? 14 : radius) + 2);
         ctx.stroke();
-        ctx.globalAlpha = amount * 0.13;
+        ctx.globalAlpha = amount * 0.07;
         ctx.fillStyle = color;
         rr(rect.x, rect.y, rect.w, rect.h,
            radius == null ? 14 : radius);
@@ -5345,7 +5357,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-polish-rarity-worldpack';
+      var BUILD_VERSION = '2026.12.13-menu-modern-minimal';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -7720,7 +7732,7 @@
           ctx.strokeStyle = equipped ? '#ffd166'
             : rdef ? hexA(rdef.color, owned ? 0.85 : 0.45)
             : 'rgba(148,197,255,0.40)';
-          ctx.lineWidth = equipped ? 2.4 : 1.4;
+          ctx.lineWidth = equipped ? 2 : 1;
           rr(card.x, card.y, card.w, card.h, 14); ctx.stroke();
           if (def.rarity) {
             drawRarityCardFx(card, def, owned, equipped, 14);
@@ -7737,11 +7749,11 @@
           ctx.font = '700 8.5px "IBM Plex Mono", monospace';
           var pillW = ctx.measureText(pill).width + 12;
           ctx.fillStyle = 'rgba(6,12,26,0.78)';
-          rr(card.x + 7, card.y + 7, pillW, 15, 7); ctx.fill();
+          rr(card.x + 7, card.y + 7, pillW, 15, 5); ctx.fill();
           ctx.strokeStyle = rdef ? hexA(rdef.color, 0.65)
                                  : 'rgba(148,197,255,0.45)';
           ctx.lineWidth = 1;
-          rr(card.x + 7, card.y + 7, pillW, 15, 7); ctx.stroke();
+          rr(card.x + 7, card.y + 7, pillW, 15, 5); ctx.stroke();
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = rdef ? rdef.color : '#9db8dd';
           ctx.fillText(pill, card.x + 7 + pillW / 2, card.y + 15);
@@ -7889,8 +7901,8 @@
           ctx.fillStyle = i === 0 && e ? 'rgba(58,44,10,0.88)'
                                         : 'rgba(8,18,36,0.72)';
           rr(page.px, y + 2, page.pw, page.rowH - 4, 10); ctx.fill();
-          ctx.strokeStyle = i < 3 && e ? medals[i] : 'rgba(148,197,255,0.26)';
-          ctx.lineWidth = i < 3 && e ? 1.8 : 1.1;
+          ctx.strokeStyle = i < 3 && e ? medals[i] : UI_LINE;
+          ctx.lineWidth = i < 3 && e ? 1.5 : 1;
           rr(page.px, y + 2, page.pw, page.rowH - 4, 10); ctx.stroke();
           ctx.textBaseline = 'middle';
           ctx.textAlign = 'left';
@@ -8970,11 +8982,11 @@
         ctx.shadowColor = 'rgba(0,0,0,0.55)';
         ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
         ctx.fillStyle = 'rgba(16,29,56,0.96)';
-        rr(rect.x, rect.y, rect.w, rect.h, 16); ctx.fill();
+        rr(rect.x, rect.y, rect.w, rect.h, UI_R.card); ctx.fill();
         ctx.restore();
         var headH = 24;
         ctx.save();
-        rr(rect.x, rect.y, rect.w, rect.h, 16); ctx.clip();
+        rr(rect.x, rect.y, rect.w, rect.h, UI_R.card); ctx.clip();
         ctx.fillStyle = '#1a2c50';
         ctx.fillRect(rect.x, rect.y, rect.w, headH);
         ctx.fillStyle = accent;
@@ -9003,7 +9015,7 @@
         ctx.fillText('0x503', rect.x + rect.w - 12,
                      rect.y + headH / 2 + 0.5);
         ctx.strokeStyle = 'rgba(243,227,194,0.32)';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1;
         rr(rect.x + 0.7, rect.y + 0.7, rect.w - 1.4, rect.h - 1.4,
            15); ctx.stroke();
         return headH;
@@ -9175,9 +9187,9 @@
             ctx.font = '700 12.5px "IBM Plex Mono", monospace';
             var vw = ctx.measureText(vlabel).width + 34;
             ctx.fillStyle = 'rgba(8,18,36,0.92)';
-            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 15); ctx.fill();
-            ctx.strokeStyle = vdef.color; ctx.lineWidth = 2;
-            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 15); ctx.stroke();
+            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 9); ctx.fill();
+            ctx.strokeStyle = vdef.color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+            rr(W / 2 - vw / 2, playH / 2 - 15, vw, 30, 9); ctx.stroke(); ctx.globalAlpha = 1;
             ctx.fillStyle = vdef.color;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(vlabel, W / 2, playH / 2 + 1);
@@ -9219,12 +9231,12 @@
             }
             ctx.fillStyle = aready ? 'rgba(8,18,36,0.9)'
                                    : 'rgba(38,42,52,0.92)';
-            rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+            rr(chip.x + vshake, chip.y, chip.w, chip.h, 12);
             ctx.fill();
             if (!aready && !adef.once && adef.cd > 0) {
               var vfrac = 1 - clamp(pl2.abilityCd / adef.cd, 0, 1);
               ctx.save();
-              rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+              rr(chip.x + vshake, chip.y, chip.w, chip.h, 12);
               ctx.clip();
               ctx.fillStyle = hexA(adef.color, 0.35);
               ctx.fillRect(chip.x + vshake, chip.y,
@@ -9234,14 +9246,14 @@
             if (vflash > 0) {
               ctx.fillStyle = 'rgba(255,255,255,' +
                               (vflash * 0.35) + ')';
-              rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+              rr(chip.x + vshake, chip.y, chip.w, chip.h, 12);
               ctx.fill();
             }
             ctx.strokeStyle = pl2.denyT > 0 ? '#ff7a6b'
                             : aready ? adef.color
                             : 'rgba(160,168,185,0.5)';
-            ctx.lineWidth = aready ? 2.4 : 1.4;
-            rr(chip.x + vshake, chip.y, chip.w, chip.h, 18);
+            ctx.lineWidth = aready ? 2 : 1;
+            rr(chip.x + vshake, chip.y, chip.w, chip.h, 12);
             ctx.stroke();
             ctx.font = '700 12px "IBM Plex Mono", monospace';
             ctx.fillStyle = aready ? '#ffffff'
@@ -9375,14 +9387,14 @@
           if (isP1Pick) { ctx.shadowColor = '#8ab4ff'; ctx.shadowBlur = 16; }
           ctx.fillStyle = isChar ? 'rgba(8,18,36,0.70)'
                                  : 'rgba(6,12,26,0.72)';
-          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.fill();
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, UI_R.card); ctx.fill();
           ctx.shadowBlur = 0;
           ctx.strokeStyle = isP1Pick ? '#8ab4ff'
             : (isChar ? 'rgba(148,197,255,0.38)'
                       : 'rgba(120,140,180,0.28)');
-          ctx.lineWidth = isP1Pick ? 3 : 1.5;
+          ctx.lineWidth = isP1Pick ? 2.5 : 1;
           if (!isChar) ctx.setLineDash([6, 5]);
-          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.stroke();
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, UI_R.card); ctx.stroke();
           ctx.setLineDash([]);
           var labelH = isChar ? 48 : 56;
           var boxW = card.w - 20, boxH = card.h - labelH - 12;
@@ -9572,10 +9584,10 @@
           var col = i % cols, row = Math.floor(i / cols);
           var tx = px + col * (tileW + 8), ty = top + row * (tileH + 8);
           ctx.fillStyle = 'rgba(8,18,36,0.78)';
-          rr(tx, ty, tileW, tileH, 13); ctx.fill();
-          ctx.strokeStyle = 'rgba(148,197,255,0.32)';
-          ctx.lineWidth = 1.2;
-          rr(tx, ty, tileW, tileH, 13); ctx.stroke();
+          rr(tx, ty, tileW, tileH, UI_R.tile); ctx.fill();
+          ctx.strokeStyle = UI_LINE;
+          ctx.lineWidth = 1;
+          rr(tx, ty, tileW, tileH, UI_R.tile); ctx.stroke();
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           fitTextSize(tiles[i][0], '600',
                       '"IBM Plex Mono", monospace',
@@ -9784,9 +9796,10 @@
         var tw = ctx.measureText(text).width + 26;
         var x = (W - tw) / 2, y = playH - 76;
         ctx.fillStyle = 'rgba(8,18,36,0.72)';
-        rr(x, y, tw, 27, 13); ctx.fill();
-        ctx.strokeStyle = chipCol; ctx.lineWidth = 1.5;
-        rr(x, y, tw, 27, 13); ctx.stroke();
+        rr(x, y, tw, 27, 9); ctx.fill();
+        ctx.strokeStyle = chipCol; ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1;
+        rr(x, y, tw, 27, 9); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = chipCol;
         ctx.beginPath(); ctx.arc(x + 13, y + 13.5, 4, 0, Math.PI * 2); ctx.fill();
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -9940,10 +9953,10 @@
           if (!ev) continue;
           var today = ev.days === 0;
           ctx.fillStyle = today ? 'rgba(58,44,10,0.92)' : 'rgba(8,18,36,0.78)';
-          rr(card.x, card.y, card.w, card.h, 13); ctx.fill();
+          rr(card.x, card.y, card.w, card.h, UI_R.tile); ctx.fill();
           ctx.strokeStyle = today ? '#ffd166' : 'rgba(148,197,255,0.30)';
-          ctx.lineWidth = today ? 2.2 : 1.2;
-          rr(card.x, card.y, card.w, card.h, 13); ctx.stroke();
+          ctx.lineWidth = today ? 1.8 : 1;
+          rr(card.x, card.y, card.w, card.h, UI_R.tile); ctx.stroke();
           var ch = null;
           CHARACTERS.forEach(function (c) { if (c.id === ev.charId) ch = c; });
           if (ch && ch.ready) {
@@ -11527,11 +11540,11 @@
                    (chip.kind === 'set' &&
                     koleksiFilter.set !== 'semua');
           ctx.fillStyle = on ? 'rgba(58,44,10,0.95)'
-                             : 'rgba(8,18,36,0.82)';
-          rr(chip.x, chip.y, chip.w, chip.h, chip.h / 2); ctx.fill();
-          ctx.strokeStyle = on ? '#ffd166' : 'rgba(148,197,255,0.35)';
-          ctx.lineWidth = on ? 2 : 1.2;
-          rr(chip.x, chip.y, chip.w, chip.h, chip.h / 2); ctx.stroke();
+                             : UI_SURFACE;
+          rr(chip.x, chip.y, chip.w, chip.h, UI_R.tag); ctx.fill();
+          ctx.strokeStyle = on ? 'rgba(255,209,102,0.75)' : UI_LINE;
+          ctx.lineWidth = 1;
+          rr(chip.x, chip.y, chip.w, chip.h, UI_R.tag); ctx.stroke();
           ctx.font = '700 ' + clamp(chip.w * 0.105, 8, 11) +
                      'px "IBM Plex Mono", monospace';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -11563,7 +11576,7 @@
                              ? prestigeDef(item.id).color : '#ffd166')
                           : equipped ? '#ffd166'
                           : owned ? rdef.color : 'rgba(120,140,180,0.28)';
-          ctx.lineWidth = equipped ? 2.4 : owned ? 1.6 : 1.1;
+          ctx.lineWidth = equipped ? 2 : owned ? 1.2 : 1;
           if (!owned) ctx.setLineDash([5, 4]);
           rr(card.x, card.y, card.w, card.h, 11); ctx.stroke();
           ctx.setLineDash([]);
@@ -15533,12 +15546,12 @@
         var barW = Math.min(440, W - 48), barX = (W - barW) / 2;
         var barY = page.top - 34;
         ctx.fillStyle = 'rgba(8,18,36,0.82)';
-        rr(barX, barY, barW, 20, 10); ctx.fill();
+        rr(barX, barY, barW, 20, 7); ctx.fill();
         var frac = info.level >= 30 ? 1 : info.into / info.need;
         ctx.fillStyle = '#9be15d';
-        if (frac > 0.02) { rr(barX + 2, barY + 2, (barW - 4) * frac, 16, 8); ctx.fill(); }
+        if (frac > 0.02) { rr(barX + 2, barY + 2, (barW - 4) * frac, 16, 5); ctx.fill(); }
         ctx.strokeStyle = 'rgba(155,225,93,0.7)'; ctx.lineWidth = 1.4;
-        rr(barX, barY, barW, 20, 10); ctx.stroke();
+        rr(barX, barY, barW, 20, 7); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = '#ffffff';
@@ -15557,7 +15570,7 @@
           rr(cell.x, cell.y, cell.w, cell.h, 11); ctx.fill();
           ctx.strokeStyle = claimed ? 'rgba(155,225,93,0.65)'
                           : open ? '#ffd166' : 'rgba(120,140,180,0.30)';
-          ctx.lineWidth = open && !claimed ? 2.2 : 1.2;
+          ctx.lineWidth = open && !claimed ? 1.8 : 1;
           rr(cell.x, cell.y, cell.w, cell.h, 11); ctx.stroke();
           ctx.font = '700 12px "IBM Plex Mono", monospace';
           ctx.fillStyle = claimed ? '#9be15d' : open ? '#ffd166'
@@ -15724,16 +15737,16 @@
                      (next ? ' · target ' + next.target : ' · SEMUA TARGET TERCAPAI!'),
                      W / 2, barY - 16);
         ctx.fillStyle = 'rgba(8,18,36,0.82)';
-        rr(barX, barY, barW, 24, 12); ctx.fill();
+        rr(barX, barY, barW, 24, 8); ctx.fill();
         var frac = next ? clamp(total / next.target, 0, 1) : 1;
         if (frac > 0.02) {
           var grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
           grad.addColorStop(0, '#2dd4bf'); grad.addColorStop(1, '#ffd166');
           ctx.fillStyle = grad;
-          rr(barX + 2, barY + 2, (barW - 4) * frac, 20, 10); ctx.fill();
+          rr(barX + 2, barY + 2, (barW - 4) * frac, 20, 6); ctx.fill();
         }
         ctx.strokeStyle = 'rgba(103,232,249,0.7)'; ctx.lineWidth = 1.5;
-        rr(barX, barY, barW, 24, 12); ctx.stroke();
+        rr(barX, barY, barW, 24, 8); ctx.stroke();
         drawCollectibleIcon(ctx, barX + 18, barY + 12, 11, 0.7, true);
         ctx.font = '600 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.9)';
@@ -15748,12 +15761,12 @@
           ctx.fillStyle = claimed ? 'rgba(30,46,24,0.88)'
                         : reached ? 'rgba(58,44,10,0.94)'
                         : 'rgba(8,18,36,0.78)';
-          rr(row.x, row.y, row.w, row.h, 13); ctx.fill();
+          rr(row.x, row.y, row.w, row.h, UI_R.tile); ctx.fill();
           ctx.strokeStyle = claimed ? 'rgba(155,225,93,0.65)'
                           : reached ? '#ffd166'
                           : 'rgba(103,232,249,0.35)';
-          ctx.lineWidth = reached && !claimed ? 2.2 : 1.3;
-          rr(row.x, row.y, row.w, row.h, 13); ctx.stroke();
+          ctx.lineWidth = reached && !claimed ? 1.8 : 1;
+          rr(row.x, row.y, row.w, row.h, UI_R.tile); ctx.stroke();
           drawCollectibleIcon(ctx, row.x + (row.h < 44 ? 24 : 34),
                               row.centerY,
                               clamp(row.h * 0.26, 10, 18), i, reached);
@@ -15951,10 +15964,10 @@
           ctx.shadowColor = hexA(mod.color, 0.55);
           ctx.shadowBlur = 16;
           ctx.fillStyle = 'rgba(13,26,50,0.97)';
-          rr(card.x, card.y, card.w, card.h, 18); ctx.fill();
+          rr(card.x, card.y, card.w, card.h, UI_R.card); ctx.fill();
           ctx.restore();
-          ctx.strokeStyle = mod.color; ctx.lineWidth = 2.2;
-          rr(card.x, card.y, card.w, card.h, 18); ctx.stroke();
+          ctx.strokeStyle = mod.color; ctx.lineWidth = 1.6;
+          rr(card.x, card.y, card.w, card.h, UI_R.card); ctx.stroke();
           ctx.fillStyle = hexA(mod.color, 0.18);
           ctx.beginPath();
           ctx.arc(card.centerX, card.y + 38, 24, 0, Math.PI * 2);
@@ -16224,16 +16237,16 @@
         ctx.fillText('HP ' + hpLeft + ' / ' + hpMax +
                      ' · damage masuk ' + total, W / 2, barY - 14);
         ctx.fillStyle = 'rgba(8,18,36,0.85)';
-        rr(barX, barY, barW, 26, 13); ctx.fill();
+        rr(barX, barY, barW, 26, 9); ctx.fill();
         var frac = clamp(hpLeft / hpMax, 0, 1);
         if (frac > 0.01) {
           var grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
           grad.addColorStop(0, '#ff5e4d'); grad.addColorStop(1, boss.color);
           ctx.fillStyle = grad;
-          rr(barX + 2, barY + 2, (barW - 4) * frac, 22, 11); ctx.fill();
+          rr(barX + 2, barY + 2, (barW - 4) * frac, 22, 7); ctx.fill();
         }
         ctx.strokeStyle = hexA(boss.color, 0.8); ctx.lineWidth = 1.6;
-        rr(barX, barY, barW, 26, 13); ctx.stroke();
+        rr(barX, barY, barW, 26, 9); ctx.stroke();
         ctx.font = '600 11.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(219,230,255,0.92)';
         ctx.fillText('kontribusimu persis: ' + raidState.damage +
@@ -16376,8 +16389,8 @@
           ctx.fillStyle = active ? 'rgba(58,44,10,0.92)'
                                  : 'rgba(8,18,36,0.78)';
           rr(row.x, row.y, row.w, row.h, 12); ctx.fill();
-          ctx.strokeStyle = active ? '#ffd166' : hexA(c.accent, 0.45);
-          ctx.lineWidth = active ? 2.2 : 1.3;
+          ctx.strokeStyle = active ? '#ffd166' : UI_LINE;
+          ctx.lineWidth = active ? 1.8 : 1;
           rr(row.x, row.y, row.w, row.h, 12); ctx.stroke();
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.font = '700 15px Fredoka, system-ui, sans-serif';
@@ -18836,11 +18849,11 @@
             ctx.globalAlpha = rd.dim && !sel ? 0.38 : 1;
             ctx.fillStyle = sel ? 'rgba(58,44,10,0.92)' : 'rgba(8,18,36,0.78)';
             rr(rects[j].x, rects[j].y, rects[j].w, rects[j].h,
-               Math.min(16, rects[j].h / 2)); ctx.fill();
-            ctx.strokeStyle = sel ? def.color : 'rgba(148,197,255,0.40)';
-            ctx.lineWidth = sel ? 2.4 : 1.3;
+               Math.min(UI_R.tag, rects[j].h / 2)); ctx.fill();
+            ctx.strokeStyle = sel ? def.color : UI_LINE;
+            ctx.lineWidth = sel ? 2 : 1;
             rr(rects[j].x, rects[j].y, rects[j].w, rects[j].h,
-               Math.min(16, rects[j].h / 2)); ctx.stroke();
+               Math.min(UI_R.tag, rects[j].h / 2)); ctx.stroke();
             ctx.textAlign = 'center';
             var os = clamp(rects[j].h * 0.34, 12, 17);
             ctx.font = '700 ' + os + 'px Fredoka, system-ui, sans-serif';
@@ -20128,14 +20141,14 @@
           muted ? '#ff7a6b' : '#3ddc84');
         var p = page.panel;
         ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.55)';
-        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
-        ctx.fillStyle = 'rgba(13,26,50,0.96)';
-        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(11,22,42,0.96)';
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = 'rgba(148,197,255,0.40)';
-        ctx.lineWidth = 1.5;
-        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        ctx.strokeStyle = UI_LINE;
+        ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
         page.sliders.forEach(function (s, i) {
           drawVolumeSlider(s, i === volFocus);
         });
@@ -24355,8 +24368,20 @@
           bird.squashV = -4.2 * charWeight(selectedChar.id).mass;
           weightFx.anticipT = 0;
           emitSkinFx(12, true);
+          /* popup entrance jangan masuk zona banner judul
+             (landscape pendek: banner di 0,30 playH, popup di
+             atas kepala nabrak judul) — kalau nabrak, popup
+             turun ke bawah badan */
+          var popY = bird.y - charDrawH() * 0.58;
+          if (banner) {
+            var bannerBottom = playH * 0.30 +
+              (clamp(W * 0.085, 26, 44) + 52) / 2;
+            if (popY < bannerBottom + 12) {
+              popY = bird.y + charDrawH() * 0.68;
+            }
+          }
           popups.push({ x: bird.x + charDrawW() * 0.45,
-                        y: bird.y - charDrawH() * 0.58,
+                        y: popY,
                         text: def.popWord, color: def.cols[0],
                         age: 0, maxLife: 1.0, size: 15 });
         }
@@ -33533,7 +33558,31 @@
                   Math.round(maxWidth * 2) + '|' + text;
         var cached = textCacheGet(key);
         if (cached) return cached;
-        var words = text.split(' ');
+        var words = [];
+        /* token tunggal lebih lebar dari area (mis.
+           "hitstop/shake/flash/slowmo/burst/squash," di
+           changelog portrait) dipecah per potongan yg muat,
+           utamakan putus sesudah '/' atau '-' — baris tidak
+           pernah keluar area aman lagi */
+        text.split(' ').forEach(function (word) {
+          if (ctx.measureText(word).width <= maxWidth) {
+            words.push(word); return;
+          }
+          var rest = word;
+          while (rest &&
+                 ctx.measureText(rest).width > maxWidth) {
+            var cut = rest.length;
+            while (cut > 1 &&
+                   ctx.measureText(rest.slice(0, cut)).width >
+                     maxWidth) cut--;
+            var brk = Math.max(rest.lastIndexOf('/', cut - 1),
+                               rest.lastIndexOf('-', cut - 1));
+            if (brk > cut * 0.45) cut = brk + 1;
+            words.push(rest.slice(0, cut));
+            rest = rest.slice(cut);
+          }
+          if (rest) words.push(rest);
+        });
         var lines = [], line = '';
         for (var i = 0; i < words.length; i++) {
           var test = line ? line + ' ' + words[i] : words[i];
@@ -43366,15 +43415,15 @@
           ctx.scale(hudScale, hudScale);
           ctx.translate(-W / 2, -(wy + wh / 2));
         }
-        ctx.shadowColor = hexA(hudStyle.primary,
-                               0.25 + scorePop * 0.55);
-        ctx.shadowBlur = 8 + scorePop * 18;
-        ctx.fillStyle = 'rgba(8,18,36,0.62)';
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 6 + scorePop * 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(8,18,36,0.66)';
         rr(wx, wy, ww, wh, 12); ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = hexA(hudStyle.primary,
-                               0.45 + scorePop * 0.45);
-        ctx.lineWidth = 1.3 + scorePop * 1.2;
+                               0.28 + scorePop * 0.40);
+        ctx.lineWidth = 1 + scorePop * 0.8;
         rr(wx, wy, ww, wh, 12); ctx.stroke();
         ctx.restore();
 
@@ -43416,16 +43465,15 @@
         var pillW = 70 * (1 + walletPop * 0.07);
         var pillH = 34 * (1 + walletPop * 0.10);
         ctx.save();
-        ctx.shadowColor = hexA(hudStyle.secondary,
-                               walletPop * 0.75);
-        ctx.shadowBlur = walletPop * 16;
-        ctx.fillStyle = 'rgba(8,18,36,0.55)';
-        rr(8, 8, pillW, pillH, pillH / 2); ctx.fill();
+        ctx.shadowColor = 'rgba(0,0,0,0.30)';
+        ctx.shadowBlur = walletPop * 8;
+        ctx.fillStyle = 'rgba(8,18,36,0.62)';
+        rr(8, 8, pillW, pillH, 10); ctx.fill();
         ctx.shadowBlur = 0;
         ctx.strokeStyle = hexA(hudStyle.secondary,
-                               0.40 + walletPop * 0.55);
-        ctx.lineWidth = 1.2 + walletPop * 1.2;
-        rr(8, 8, pillW, pillH, pillH / 2); ctx.stroke();
+                               0.25 + walletPop * 0.45);
+        ctx.lineWidth = 1 + walletPop * 0.8;
+        rr(8, 8, pillW, pillH, 10); ctx.stroke();
         ctx.restore();
         drawCollectibleIcon(ctx, 24, 25, 11, 0.7);
         ctx.font = '700 15px "IBM Plex Mono", monospace';
@@ -43442,14 +43490,14 @@
           ctx.save();
           ctx.shadowColor = 'rgba(255,209,102,' +
                             (comboPop * 0.8) + ')';
-          ctx.shadowBlur = comboPop * 16;
+          ctx.shadowBlur = comboPop * 8;
           ctx.fillStyle = 'rgba(20,16,6,0.72)';
-          rr(8, 48, cW, 28, 14); ctx.fill();
+          rr(8, 48, cW, 28, 9); ctx.fill();
           ctx.shadowBlur = 0;
           ctx.strokeStyle = combo % 5 === 4 ? '#ffd166'
             : 'rgba(255,209,102,' + (0.55 + comboPop * 0.45) + ')';
-          ctx.lineWidth = 1.4 + comboPop * 1.2;
-          rr(8, 48, cW, 28, 14); ctx.stroke();
+          ctx.lineWidth = 1 + comboPop * 0.8;
+          rr(8, 48, cW, 28, 9); ctx.stroke();
           ctx.fillStyle = '#ffd166';
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(cText, 18, 63);
@@ -43470,10 +43518,10 @@
           ctx.font = '700 12px "IBM Plex Mono", monospace';
           var pW = Math.max(118, ctx.measureText(pText).width + 34);
           ctx.fillStyle = 'rgba(8,18,36,0.74)';
-          rr(8, pY, pW, 30, 15); ctx.fill();
+          rr(8, pY, pW, 30, 9); ctx.fill();
           ctx.strokeStyle = power.color;
-          ctx.lineWidth = 1.5;
-          rr(8, pY, pW, 30, 15); ctx.stroke();
+          ctx.lineWidth = 1;
+          rr(8, pY, pW, 30, 9); ctx.stroke();
           /* shield dot / kind glyph */
           ctx.fillStyle = power.color;
           ctx.beginPath();
@@ -43526,13 +43574,13 @@
             ? (lpGhost ? 'rgba(8,47,73,0.85)'
                        : 'rgba(46,16,64,0.82)')
             : 'rgba(8,18,36,0.74)';
-          rr(8, lpY, lpW, 30, 15); ctx.fill();
+          rr(8, lpY, lpW, 30, 9); ctx.fill();
           ctx.strokeStyle = lpGhost
             ? (lpRide ? '#67e8f9' : 'rgba(103,232,249,0.65)')
             : lpRide ? '#f0abfc'
                      : 'rgba(192,132,252,0.65)';
           ctx.lineWidth = 1.5;
-          rr(8, lpY, lpW, 30, 15); ctx.stroke();
+          rr(8, lpY, lpW, 30, 9); ctx.stroke();
           ctx.fillStyle = lpGhost ? '#67e8f9' : '#f0abfc';
           ctx.beginPath();
           ctx.arc(22, lpY + 13, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -43572,11 +43620,11 @@
                               ctx.measureText(ktText).width + 34);
           ctx.fillStyle = ktStun ? 'rgba(66,48,4,0.85)'
                                  : 'rgba(8,18,36,0.74)';
-          rr(8, ktY, ktW2, 30, 15); ctx.fill();
+          rr(8, ktY, ktW2, 30, 9); ctx.fill();
           ctx.strokeStyle = ktStun ? '#fde047'
                                    : 'rgba(248,250,252,0.65)';
           ctx.lineWidth = 1.5;
-          rr(8, ktY, ktW2, 30, 15); ctx.stroke();
+          rr(8, ktY, ktW2, 30, 9); ctx.stroke();
           ctx.fillStyle = '#f8fafc';
           ctx.beginPath();
           ctx.arc(22, ktY + 13, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -43613,11 +43661,11 @@
                              ctx.measureText(spText).width + 34);
           ctx.fillStyle = spCloud ? 'rgba(6,48,44,0.88)'
                                   : 'rgba(8,18,36,0.74)';
-          rr(8, spY, spW, 30, 15); ctx.fill();
+          rr(8, spY, spW, 30, 9); ctx.fill();
           ctx.strokeStyle = spCloud ? '#5eead4'
                                     : 'rgba(94,234,212,0.65)';
           ctx.lineWidth = 1.5;
-          rr(8, spY, spW, 30, 15); ctx.stroke();
+          rr(8, spY, spW, 30, 9); ctx.stroke();
           ctx.fillStyle = '#f3e3c2';
           ctx.beginPath();
           ctx.arc(22, spY + 13, 5.5, 0, Math.PI * 2);
@@ -43659,11 +43707,11 @@
                              ctx.measureText(owText).width + 34);
           ctx.fillStyle = owCloud ? 'rgba(6,42,56,0.88)'
                                   : 'rgba(8,18,36,0.74)';
-          rr(8, owY, owW, 30, 15); ctx.fill();
+          rr(8, owY, owW, 30, 9); ctx.fill();
           ctx.strokeStyle = owCloud ? '#a5f3fc'
                                     : 'rgba(165,243,252,0.65)';
           ctx.lineWidth = 1.5;
-          rr(8, owY, owW, 30, 15); ctx.stroke();
+          rr(8, owY, owW, 30, 9); ctx.stroke();
           ctx.fillStyle = '#e0fbff';
           ctx.beginPath();
           ctx.arc(22, owY + 13, 5.5, 0, Math.PI * 2);
@@ -43695,10 +43743,10 @@
           var sX = (W - sW) / 2, sY = wy + wh + 8;
           if (ghostOn && ghostData) sY += 34; /* clear of the ghost HUD */
           ctx.fillStyle = 'rgba(20,16,6,0.72)';
-          rr(sX, sY, sW, 24, 12); ctx.fill();
+          rr(sX, sY, sW, 24, 8); ctx.fill();
           ctx.strokeStyle = 'rgba(255,209,102,0.7)';
           ctx.lineWidth = 1.3;
-          rr(sX, sY, sW, 24, 12); ctx.stroke();
+          rr(sX, sY, sW, 24, 8); ctx.stroke();
           ctx.fillStyle = '#ffe9b8';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(sText, W / 2, sY + 13);
@@ -44112,45 +44160,27 @@
         ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
         var pressScale = 1 - pressA *
           (polishReducedMotion ? 0.018 : 0.045);
+        ctx.scale(pressScale, pressScale);
+        var btnR = Math.min(UI_R.btn, b.h * 0.30);
         if (primary) {
-          var pulse = (1 + Math.sin(uiTime * 3.4) * 0.015) *
-                      pressScale;
-          ctx.scale(pulse, pulse);
-          ctx.shadowColor = btnStyle.primary;
-          ctx.shadowBlur = 16 + pressA * 18;
-        } else {
-          ctx.scale(pressScale, pressScale);
-          if (pressA > 0.01) {
-            ctx.shadowColor = btnStyle.primary;
-            ctx.shadowBlur = pressA * 16;
-          }
+          ctx.shadowColor = 'rgba(0,0,0,0.38)';
+          ctx.shadowBlur = 10 + pressA * 6;
+          ctx.shadowOffsetY = 3;
         }
-        var grad = ctx.createLinearGradient(0, -b.h / 2, 0, b.h / 2);
-        if (primary) {
-          grad.addColorStop(0, hexA(selectedChar.accent, 0.92));
-          grad.addColorStop(1, hexA(selectedChar.accent, 0.72));
-        } else if (alert) {
-          grad.addColorStop(0, 'rgba(70,26,24,0.88)');
-          grad.addColorStop(1, 'rgba(48,16,16,0.92)');
-        } else {
-          grad.addColorStop(0, 'rgba(18,38,70,0.82)');
-          grad.addColorStop(1, 'rgba(10,24,48,0.88)');
+        ctx.fillStyle = primary
+          ? hexA(selectedChar.accent, 0.96)
+          : alert ? 'rgba(58,22,20,0.92)' : UI_SURFACE;
+        rr(-b.w / 2, -b.h / 2, b.w, b.h, btnR); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        if (!primary) {
+          ctx.strokeStyle = alert
+            ? 'rgba(255,122,107,0.45)'
+            : (pressA > 0.01
+               ? hexA(btnStyle.primary, 0.35 + pressA * 0.40)
+               : UI_LINE);
+          ctx.lineWidth = 1;
+          rr(-b.w / 2, -b.h / 2, b.w, b.h, btnR); ctx.stroke();
         }
-        ctx.fillStyle = grad;
-        rr(-b.w / 2, -b.h / 2, b.w, b.h, b.h / 2); ctx.fill();
-        ctx.shadowBlur = 0;
-        /* top gloss line: same light on every button, every page */
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-b.w / 2 + b.h * 0.55, -b.h / 2 + 2.5);
-        ctx.lineTo(b.w / 2 - b.h * 0.55, -b.h / 2 + 2.5);
-        ctx.stroke();
-        ctx.strokeStyle = primary ? 'rgba(243,227,194,0.9)'
-          : (alert ? 'rgba(255,122,107,0.85)'
-                   : hexA(btnStyle.primary, 0.45 + pressA * 0.45));
-        ctx.lineWidth = 1.6 + pressA * 1.1;
-        rr(-b.w / 2, -b.h / 2, b.w, b.h, b.h / 2); ctx.stroke();
         var labelSize = clamp(b.h * 0.40, uiFont(16), uiFont(23));
         ctx.font = '700 ' + labelSize + 'px Fredoka, system-ui, sans-serif';
         /* shrink to fit narrow buttons (BAGIKAN / COBA LAGI row) */
@@ -44183,27 +44213,21 @@
         var meta = menuCardMeta(b.id);
         ctx.save();
         var cardPress = polishPressTransform(b);
-        var grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-        grad.addColorStop(0, 'rgba(20,42,78,0.86)');
-        grad.addColorStop(1, 'rgba(10,24,48,0.90)');
-        ctx.fillStyle = grad;
-        rr(b.x, b.y, b.w, b.h, ui(16)); ctx.fill();
-        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.75)'
-                                     : hexA(meta.color,
-                                            0.45 + cardPress * 0.45);
-        ctx.lineWidth = 1.4 + cardPress * 1.1;
-        rr(b.x, b.y, b.w, b.h, ui(16)); ctx.stroke();
-        polishPressGlow(b, meta.color, cardPress, ui(16));
-        /* chip ikon */
+        ctx.fillStyle = UI_SURFACE;
+        rr(b.x, b.y, b.w, b.h, UI_R.card); ctx.fill();
+        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.50)'
+                                     : (cardPress > 0.01
+                                        ? hexA(meta.color,
+                                               0.35 + cardPress * 0.40)
+                                        : UI_LINE);
+        ctx.lineWidth = 1;
+        rr(b.x, b.y, b.w, b.h, UI_R.card); ctx.stroke();
+        polishPressGlow(b, meta.color, cardPress, UI_R.card);
+        /* ikon polos tanpa kotak chip: warna identitas saja */
         var chip = Math.min(ui(42), b.h - ui(14));
         var chipX = b.x + ui(10), chipY = b.y + (b.h - chip) / 2;
-        ctx.fillStyle = hexA(meta.color, 0.18);
-        rr(chipX, chipY, chip, chip, ui(12)); ctx.fill();
-        ctx.strokeStyle = hexA(meta.color, 0.65);
-        ctx.lineWidth = 1.3;
-        rr(chipX, chipY, chip, chip, ui(12)); ctx.stroke();
         drawMenuIcon(b.id, chipX + chip / 2, b.y + b.h / 2,
-                     chip * 0.66, meta.color, meta.alert);
+                     chip * 0.80, meta.color, meta.alert);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         /* judul + specialty */
         var textX = chipX + chip + ui(12);
@@ -44244,7 +44268,7 @@
                     '"IBM Plex Mono", monospace',
                     uiFont(11), textMax, uiFont(9));
         else ctx.font = '500 ' + uiFont(10) + 'px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(190,205,255,0.78)';
+        ctx.fillStyle = UI_TEXT2;
         for (var si = 0; si < subLines.length; si++) {
           var sub = subLines[si];
           while (sub.length > 10 && ctx.measureText(sub).width > textMax) {
@@ -44260,7 +44284,7 @@
         /* chevron */
         ctx.textAlign = 'center';
         ctx.font = '700 ' + uiFont(20) + 'px Fredoka, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(190,205,255,0.45)';
+        ctx.fillStyle = 'rgba(190,205,255,0.38)';
         ctx.fillText('›', b.x + b.w - ui(18), b.y + b.h / 2);
         /* badge klaim di pojok */
         if (meta.badge) {
@@ -44288,17 +44312,16 @@
           'GHOST OFF': 'GHOST' }[meta.label] || meta.label;
         ctx.save();
         var tilePress = polishPressTransform(b);
-        var grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-        grad.addColorStop(0, 'rgba(20,42,78,0.86)');
-        grad.addColorStop(1, 'rgba(10,24,48,0.90)');
-        ctx.fillStyle = grad;
-        rr(b.x, b.y, b.w, b.h, ui(12)); ctx.fill();
-        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.75)'
-                                     : hexA(meta.color,
-                                            0.45 + tilePress * 0.45);
-        ctx.lineWidth = 1.3 + tilePress * 1.1;
-        rr(b.x, b.y, b.w, b.h, ui(12)); ctx.stroke();
-        polishPressGlow(b, meta.color, tilePress, ui(12));
+        ctx.fillStyle = UI_SURFACE;
+        rr(b.x, b.y, b.w, b.h, UI_R.tile); ctx.fill();
+        ctx.strokeStyle = meta.alert ? 'rgba(255,122,107,0.50)'
+                                     : (tilePress > 0.01
+                                        ? hexA(meta.color,
+                                               0.35 + tilePress * 0.40)
+                                        : UI_LINE);
+        ctx.lineWidth = 1;
+        rr(b.x, b.y, b.w, b.h, UI_R.tile); ctx.stroke();
+        polishPressGlow(b, meta.color, tilePress, UI_R.tile);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         /* icon art custom: 0,44 tinggi tile (rumus box) */
         drawMenuIcon(b.id, b.centerX, b.y + b.h * 0.31,
@@ -44338,74 +44361,61 @@
         ctx.restore();
       }
 
-      /* baris statistik hero: dompet tempe · best · gelar */
+      /* baris statistik hero: best · gelar, teks polos di
+         plate info hero (tanpa pill per item) */
       function drawMenuStats(geom) {
         var rank = rankInfo();
         var aset2 = activeSet();
-        var items = [
-          { text: 'best ' + best },
-          { text: aset2 ? aset2.icon + ' ' + aset2.gelar : rank.title,
-            gold: true }
-        ];
+        var bestTxt = 'best ' + best;
+        var gelarTxt = aset2 ? aset2.icon + ' ' + aset2.gelar
+                             : rank.title;
         ctx.font = '700 ' + uiFont(11.5) + 'px "IBM Plex Mono", monospace';
-        var widths = items.map(function (it) {
-          return ctx.measureText(it.text).width + ui(it.icon ? 44 : 26);
-        });
-        var total = widths[0] + widths[1] + ui(8);
-        var maxW = geom.landscape ? geom.leftW - 24 : W - 24;
-        if (total > maxW) {
-          /* layar sempit: buang pill best (bukan gelar turun
-             baris — baris ekstra itu nabrak nama karakter) */
-          items = [items[1]];
-          widths = [widths[1]];
-          total = widths[0];
-          if (total > maxW) {
-            items = [items[0]]; widths = [widths[0]];
-            total = widths[0];
-          }
-        }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        var maxW = (geom.landscape ? geom.leftW - 24 : W - 24);
+        var sep = '  ·  ';
+        var bestW = ctx.measureText(bestTxt).width;
+        var sepW = ctx.measureText(sep).width;
+        var gelarW = ctx.measureText(gelarTxt).width;
+        var showBest = bestW + sepW + gelarW <= maxW;
+        var total = showBest ? bestW + sepW + gelarW : gelarW;
         var x = geom.statsX - total / 2;
-        for (var i = 0; i < items.length; i++) {
-          var w = widths[i], h = ui(28), y = geom.statsY - h / 2;
-          ctx.fillStyle = 'rgba(8,18,36,0.90)';
-          rr(x, y, w, h, h / 2); ctx.fill();
-          ctx.strokeStyle = items[i].gold ? 'rgba(255,209,102,0.55)'
-                                          : hexA(selectedChar.accent, 0.45);
-          ctx.lineWidth = 1.2;
-          rr(x, y, w, h, h / 2); ctx.stroke();
-          if (items[i].icon) drawCollectibleIcon(ctx, x + ui(17), geom.statsY, ui(10), 0.7);
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = items[i].gold ? '#ffd166' : 'rgba(243,227,194,0.95)';
-          ctx.fillText(items[i].text,
-                       x + w / 2 + (items[i].icon ? ui(9) : 0), geom.statsY + 0.5);
-          x += w + 8;
+        if (showBest) {
+          ctx.fillStyle = 'rgba(243,227,194,0.82)';
+          ctx.fillText(bestTxt, x, geom.statsY + 0.5);
+          ctx.fillStyle = 'rgba(190,205,255,0.40)';
+          ctx.fillText(sep, x + bestW, geom.statsY + 0.5);
+          x += bestW + sepW;
         }
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(gelarTxt, x, geom.statsY + 0.5);
+        ctx.textAlign = 'center';
       }
 
-      /* tab bar bawah: 4 kategori, jempol-friendly, tab aktif
-         jelas (pill aksen), badge klaim per kategori */
+      /* tab bar bawah: 4 kategori, tab aktif = indikator
+         garis aksen + label putih (tanpa kapsul pill),
+         badge klaim per kategori tetap */
       function drawMenuTabBar(geom) {
         var bar = geom.tabBar;
-        ctx.fillStyle = 'rgba(6,14,30,0.94)';
+        ctx.fillStyle = 'rgba(7,15,30,0.96)';
         ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
-        ctx.fillStyle = hexA(selectedChar.accent, 0.40);
-        ctx.fillRect(bar.x, bar.y, bar.w, 1.5);
+        ctx.fillStyle = UI_LINE;
+        ctx.fillRect(bar.x, bar.y, bar.w, 1);
         for (var i = 0; i < geom.tabs.length; i++) {
           var t = geom.tabs[i];
           var active = t.tabId === menuTab;
           ctx.save();
           var tabPress = polishPressTransform(t);
-          if (active || tabPress > 0.01) {
-            ctx.fillStyle = hexA(selectedChar.accent,
-                                 active ? 0.20 : tabPress * 0.16);
+          if (tabPress > 0.01 && !active) {
+            ctx.fillStyle = 'rgba(190,205,255,' +
+                            (tabPress * 0.08) + ')';
             rr(t.x + ui(7), t.y + ui(6), t.w - ui(14),
-               t.h - ui(12), ui(14)); ctx.fill();
-            ctx.strokeStyle = hexA(selectedChar.accent,
-                                   (active ? 0.65 : 0.25) +
-                                   tabPress * 0.35);
-            ctx.lineWidth = 1.3 + tabPress;
-            rr(t.x + ui(7), t.y + ui(6), t.w - ui(14),
-               t.h - ui(12), ui(14)); ctx.stroke();
+               t.h - ui(12), ui(10)); ctx.fill();
+          }
+          if (active) {
+            ctx.fillStyle = selectedChar.accent;
+            var indW = ui(28);
+            rr(t.centerX - indW / 2, bar.y, indW, 3, 1.5);
+            ctx.fill();
           }
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.save();
@@ -44443,10 +44453,10 @@
            nongkrong di halaman BASE RONGAWI. */
         /* HEADER blueprint: logo kiri, tempe kanan, band
            gelap biar papan world tidak tembus header */
-        ctx.fillStyle = 'rgba(6,14,30,0.72)';
+        ctx.fillStyle = 'rgba(6,14,30,0.58)';
         ctx.fillRect(0, 0, W, geom.headerH);
-        ctx.fillStyle = hexA(selectedChar.accent, 0.35);
-        ctx.fillRect(0, geom.headerH - 1.5, W, 1.5);
+        ctx.fillStyle = UI_LINE;
+        ctx.fillRect(0, geom.headerH - 1, W, 1);
         /* pill tempe dihitung dulu, logo fit sisa ruang */
         ctx.font = '700 ' + uiFont(12) + 'px "IBM Plex Mono", monospace';
         var tempeTxt0 = wallet + ' tempe';
@@ -44462,10 +44472,6 @@
           ctx.font = '700 ' + logoSize + 'px Fredoka, system-ui, sans-serif';
         }
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = selectedChar.accent;
-        ctx.globalAlpha = 0.9;
-        ctx.fillText('AMBALAMUSE', geom.titleX + 2, geom.titleY + 3);
-        ctx.globalAlpha = 1;
         ctx.fillStyle = CREAM;
         ctx.fillText('AMBALAMUSE', geom.titleX, geom.titleY);
         var heroVisible = geom.landscape || menuTab === 'mode';
@@ -44477,13 +44483,6 @@
         var tempeRight = (!geom.landscape && menuTab !== 'mode')
           ? geom.buttons[0].x - ui(8) : W - ui(12);
         var tempeX = tempeRight - tempeW;
-        ctx.fillStyle = 'rgba(8,18,36,0.90)';
-        rr(tempeX, geom.titleY - ui(14), tempeW, ui(28), ui(14));
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,209,102,0.55)';
-        ctx.lineWidth = 1.2;
-        rr(tempeX, geom.titleY - ui(14), tempeW, ui(28), ui(14));
-        ctx.stroke();
         drawCollectibleIcon(ctx, tempeX + ui(16), geom.titleY,
                             ui(9), 0.7);
         ctx.textAlign = 'center';
@@ -44510,14 +44509,10 @@
            Registry teks juga menahan teks bg yg nabrak zona
            quote ini, jadi dua lapis pertahanan. */
         var quoteW = ctx.measureText(charQuote(selectedChar)).width;
-        ctx.fillStyle = 'rgba(6,12,26,0.93)';
+        ctx.fillStyle = 'rgba(6,12,26,0.58)';
         rr(geom.statsX - quoteW / 2 - ui(12), geom.quoteY - ui(13),
-           quoteW + ui(24), ui(26), ui(13)); ctx.fill();
-        ctx.strokeStyle = hexA(selectedChar.accent, 0.55);
-        ctx.lineWidth = 1.2;
-        rr(geom.statsX - quoteW / 2 - ui(12), geom.quoteY - ui(13),
-           quoteW + ui(24), ui(26), ui(13)); ctx.stroke();
-        ctx.fillStyle = 'rgba(240,246,255,0.97)';
+           quoteW + ui(24), ui(26), UI_R.tag); ctx.fill();
+        ctx.fillStyle = 'rgba(240,246,255,0.95)';
         ctx.fillText(charQuote(selectedChar), geom.statsX, geom.quoteY);
 
         /* nama karakter: pill nama di bawah hero (tanpa
@@ -44532,21 +44527,22 @@
           ? selectedChar.name + ' · ' + skinFor(selectedChar).name
           : selectedChar.name) +
           (charGoldOn(selectedChar) ? ' ★ EMAS' : '');
-        fitTextSize(heroName, '600', '"IBM Plex Mono", monospace',
-                    uiFont(13), geom.showcase.w - ui(44), uiFont(9));
-        /* pill nama OPAK seukuran teks di lapis UI (di atas
-           kaki/helm/awan hero yg menjorok): nama kebaca,
-           bukan strip sisa frame */
-        var nameW = Math.min(geom.showcase.w - ui(16),
-                             ctx.measureText(heroName).width + ui(28));
-        ctx.fillStyle = 'rgba(6,12,26,0.92)';
-        rr(geom.statsX - nameW / 2, geom.nameY - ui(13),
-           nameW, ui(26), ui(13)); ctx.fill();
-        ctx.strokeStyle = hexA(selectedChar.accent, 0.35);
+        /* satu plate info hero (nama + world + stats):
+           ganti tiga pill bertumpuk, teks tetap di posisi
+           yg sama persis */
+        var plateW = Math.min(geom.showcase.w - ui(8), ui(368));
+        ctx.fillStyle = 'rgba(7,15,30,0.66)';
+        rr(geom.statsX - plateW / 2, geom.nameY - ui(17),
+           plateW, (geom.statsY + ui(17)) - (geom.nameY - ui(17)),
+           UI_R.card); ctx.fill();
+        ctx.strokeStyle = UI_LINE;
         ctx.lineWidth = 1;
-        rr(geom.statsX - nameW / 2, geom.nameY - ui(13),
-           nameW, ui(26), ui(13)); ctx.stroke();
-        ctx.fillStyle = 'rgba(240,246,255,0.97)';
+        rr(geom.statsX - plateW / 2, geom.nameY - ui(17),
+           plateW, (geom.statsY + ui(17)) - (geom.nameY - ui(17)),
+           UI_R.card); ctx.stroke();
+        fitTextSize(heroName, '700', 'Fredoka, system-ui, sans-serif',
+                    uiFont(16), plateW - ui(28), uiFont(10));
+        ctx.fillStyle = CREAM;
         ctx.fillText(heroName, geom.statsX, geom.nameY);
         /* nama world di bawah nama, tanpa overlap stats */
         var worldNames = { vm: 'VIRTUAL MACHINE RONGAWI',
@@ -44599,12 +44595,12 @@
             calText = calText.slice(0, -1);
           }
           ctx.fillStyle = 'rgba(10,32,44,0.90)';
-          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 14);
+          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 10);
           ctx.fill();
           ctx.strokeStyle = MODE_ID.kalender.color;
-          ctx.lineWidth = 1.5;
-          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 14);
-          ctx.stroke();
+          ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+          rr(geom.bannerX - calW / 2, geom.bannerY - 14, calW, 28, 10);
+          ctx.stroke(); ctx.globalAlpha = 1;
           drawCollectibleIcon(ctx, geom.bannerX - calW / 2 + 18,
                               geom.bannerY, 9, 0.7, true);
           ctx.fillStyle = '#dff4ff';
@@ -44619,10 +44615,10 @@
           ctx.font = '700 12px "IBM Plex Mono", monospace';
           var kW = ctx.measureText(kText).width + 52;
           ctx.fillStyle = 'rgba(46,10,12,0.88)';
-          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 14); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,107,94,0.9)';
-          ctx.lineWidth = 1.5;
-          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 14); ctx.stroke();
+          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 10); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,107,94,0.55)';
+          ctx.lineWidth = 1;
+          rr(geom.bannerX - kW / 2, geom.bannerY - 14, kW, 28, 10); ctx.stroke();
           ctx.fillStyle = '#e2483a';
           ctx.beginPath();
           ctx.arc(geom.bannerX - kW / 2 + 18, geom.bannerY, 7, 0,
@@ -44738,14 +44734,14 @@
           if (sel) { ctx.shadowColor = c.accent; ctx.shadowBlur = 18; }
           ctx.fillStyle = sel ? 'rgba(13,30,56,0.90)'
             : (isChar ? 'rgba(8,18,36,0.66)' : 'rgba(6,12,26,0.72)');
-          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.fill();
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, UI_R.card); ctx.fill();
           ctx.shadowBlur = 0;
           ctx.strokeStyle = isChar && charGoldOn(c) ? '#ffd166'
             : sel ? c.accent
             : (isChar ? 'rgba(148,197,255,0.32)' : 'rgba(120,140,180,0.28)');
-          ctx.lineWidth = sel || (isChar && charGoldOn(c)) ? 3 : 1.5;
+          ctx.lineWidth = sel || (isChar && charGoldOn(c)) ? 2.5 : 1;
           if (!isChar) ctx.setLineDash([6, 5]);
-          rr(-card.w / 2, -card.h / 2, card.w, card.h, 16); ctx.stroke();
+          rr(-card.w / 2, -card.h / 2, card.w, card.h, UI_R.card); ctx.stroke();
           ctx.setLineDash([]);
 
           /* FIT CONTAIN + PADDING (Kathleen: sayap HambaTuhan
@@ -45019,10 +45015,10 @@
             /* affordance: siluet bisa di-tap buat preview art
                full-nya (tetap terkunci buat main) */
             ctx.fillStyle = 'rgba(6,14,30,0.88)';
-            rr(chipX, -card.h / 2 + 7, chipW, 17, 8.5); ctx.fill();
+            rr(chipX, -card.h / 2 + 7, chipW, 17, 6); ctx.fill();
             ctx.strokeStyle = hexA(c.accent, 0.75);
             ctx.lineWidth = 1.2;
-            rr(chipX, -card.h / 2 + 7, chipW, 17, 8.5); ctx.stroke();
+            rr(chipX, -card.h / 2 + 7, chipW, 17, 6); ctx.stroke();
             fitTextSize('◉ LIHAT', '700',
                         '"IBM Plex Mono", monospace',
                         8.5, chipW - 8, 6);
@@ -45091,17 +45087,15 @@
         ctx.fillStyle = 'rgba(2,6,16,0.76)';
         ctx.fillRect(0, 0, W, playH);
         ctx.save();
-        ctx.shadowColor = c.accent;
-        ctx.shadowBlur = 26;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
         var grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
-        grad.addColorStop(0, 'rgba(16,34,64,0.97)');
-        grad.addColorStop(1, 'rgba(7,16,34,0.97)');
-        ctx.fillStyle = grad;
-        rr(p.x, p.y, p.w, p.h, 22); ctx.fill();
+        ctx.fillStyle = 'rgba(11,22,42,0.97)';
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = hexA(c.accent, 0.85);
-        ctx.lineWidth = 2;
-        rr(p.x, p.y, p.w, p.h, 22); ctx.stroke();
+        ctx.strokeStyle = hexA(c.accent, 0.45);
+        ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
         ctx.restore();
         /* art full, bukan siluet (HambaTuhan 0.70 + turun:
            sayap mengepak jauh di
@@ -45123,7 +45117,7 @@
            mengepak lebar terpotong rapi di tepi panel,
            tidak meluber menutup halaman di belakangnya */
         ctx.save();
-        rr(p.x, p.y, p.w, p.h, 22); ctx.clip();
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.clip();
         var glow = ctx.createRadialGradient(
           artCx, artCy, 6, artCx, artCy, Math.max(imgW, imgH) * 0.72);
         glow.addColorStop(0, hexA(c.accent, 0.30));
@@ -45275,7 +45269,7 @@
            status) yang meluber keluar frame, buat karakter
            mana pun, portrait maupun landscape */
         ctx.save();
-        rr(p.x, p.y, p.w, p.h, 22); ctx.clip();
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.clip();
         /* chip status di atas art (sayap tidak menutupnya) */
         var chipText = '◉ PREVIEW ANIMASI · MASIH TERKUNCI';
         var chipSize = 11;
@@ -45287,7 +45281,7 @@
         }
         var chipW = ctx.measureText(chipText).width + 26;
         ctx.fillStyle = c.accent;
-        rr(W / 2 - chipW / 2, p.y + 12, chipW, 24, 12); ctx.fill();
+        rr(W / 2 - chipW / 2, p.y + 12, chipW, 24, 8); ctx.fill();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = c.btnText;
         ctx.fillText(chipText, W / 2, p.y + 24.5);
@@ -45390,7 +45384,7 @@
           ? 'rgba(255,209,102,' +
             (0.65 + 0.35 * Math.sin(uiTime * 5)) + ')'
           : 'rgba(255,209,102,0.45)';
-        ctx.lineWidth = goldOn || ready ? 2.2 : 1.4;
+        ctx.lineWidth = goldOn || ready ? 1.8 : 1;
         rr(strip.x, strip.y, strip.w, strip.h, 14); ctx.stroke();
         /* mini preview karakter terpilih */
         var prevAspect = kingEjaEquipped(c)
@@ -45590,15 +45584,13 @@
         ctx.fillStyle = 'rgba(2,6,16,0.78)';
         ctx.fillRect(0, 0, W, playH);
         ctx.save();
-        ctx.shadowColor = c.accent; ctx.shadowBlur = 24;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
         var grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
-        grad.addColorStop(0, 'rgba(16,34,64,0.98)');
-        grad.addColorStop(1, 'rgba(7,16,34,0.98)');
-        ctx.fillStyle = grad;
-        rr(p.x, p.y, p.w, p.h, 20); ctx.fill();
+        ctx.fillStyle = 'rgba(11,22,42,0.98)';
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = hexA(c.accent, 0.85); ctx.lineWidth = 2;
-        rr(p.x, p.y, p.w, p.h, 20); ctx.stroke();
+        ctx.strokeStyle = hexA(c.accent, 0.45); ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
         ctx.restore();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var listTitle = 'LIST SKIN ' + c.name.toUpperCase();
@@ -45635,7 +45627,7 @@
                           : equipped ? '#ffd166'
                           : locked ? 'rgba(120,140,180,0.40)'
                           : hexA(e.color, 0.75);
-          ctx.lineWidth = e.legend ? 2.4 : equipped ? 2.4 : 1.4;
+          ctx.lineWidth = e.legend ? 2 : equipped ? 2 : 1;
           if (locked) ctx.setLineDash([5, 4]);
           rr(row.x, row.y, row.w, row.h, 14); ctx.stroke();
           ctx.setLineDash([]);
@@ -45774,8 +45766,8 @@
           var done = !!unlockedAch[ach.id];
           ctx.fillStyle = done ? 'rgba(58,44,10,0.88)' : 'rgba(8,18,36,0.72)';
           rr(row.x, row.y, row.w, row.h, 14); ctx.fill();
-          ctx.strokeStyle = done ? 'rgba(255,209,102,0.9)' : 'rgba(148,197,255,0.30)';
-          ctx.lineWidth = done ? 2 : 1.4;
+          ctx.strokeStyle = done ? 'rgba(255,209,102,0.65)' : UI_LINE;
+          ctx.lineWidth = done ? 1.6 : 1;
           rr(row.x, row.y, row.w, row.h, 14); ctx.stroke();
           /* medallion */
           var medR = Math.min(17, row.h * 0.34);
@@ -45842,10 +45834,10 @@
              di HP ini (board global tidak punya tanggal) */
           var ny = page.listTop;
           ctx.fillStyle = 'rgba(46,10,12,0.88)';
-          rr(page.px, ny, page.pw, page.nightH, 16); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,94,77,0.85)';
-          ctx.lineWidth = 1.6;
-          rr(page.px, ny, page.pw, page.nightH, 16); ctx.stroke();
+          rr(page.px, ny, page.pw, page.nightH, UI_R.card); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,94,77,0.55)';
+          ctx.lineWidth = 1;
+          rr(page.px, ny, page.pw, page.nightH, UI_R.card); ctx.stroke();
           ctx.fillStyle = '#e2483a';
           ctx.beginPath();
           ctx.arc(page.px + 22, ny + 18, 7, 0, Math.PI * 2); ctx.fill();
@@ -45883,10 +45875,10 @@
           (page.nightOn ? page.nightH + 10 : 0);
         var listH = page.rowH * page.rows;
         ctx.fillStyle = 'rgba(8,18,36,0.66)';
-        rr(page.px, listTop2, page.pw, listH, 16); ctx.fill();
-        ctx.strokeStyle = 'rgba(148,197,255,0.32)';
-        ctx.lineWidth = 1.5;
-        rr(page.px, listTop2, page.pw, listH, 16); ctx.stroke();
+        rr(page.px, listTop2, page.pw, listH, UI_R.card); ctx.fill();
+        ctx.strokeStyle = UI_LINE;
+        ctx.lineWidth = 1;
+        rr(page.px, listTop2, page.pw, listH, UI_R.card); ctx.stroke();
 
         if (lbStatus === 'loading' || lbStatus === 'idle') {
           ctx.font = '600 14px "IBM Plex Mono", monospace';
@@ -45978,16 +45970,12 @@
                        titleY, iconS,
                        iconColor || selectedChar.accent);
         }
-        ctx.fillStyle = selectedChar.accent;
-        ctx.globalAlpha = 0.9;
-        ctx.fillText(text, titleX + 2, titleY + 3);
-        ctx.globalAlpha = 1;
         ctx.fillStyle = CREAM;
         ctx.fillText(text, titleX, titleY);
-        /* accent rule under every page title: one rhythm */
-        var ruleW = Math.min(120, ctx.measureText(text).width * 0.42);
+        /* garis aksen pendek di bawah judul halaman */
+        var ruleW = Math.min(56, ctx.measureText(text).width * 0.42);
         ctx.fillStyle = hexA(selectedChar.accent, 0.85);
-        rr(W / 2 - ruleW / 2, titleY + titleSize * 0.52, ruleW, 3, 1.5);
+        rr(W / 2 - ruleW / 2, titleY + titleSize * 0.52, ruleW, 2, 1);
         ctx.fill();
       }
       function dimPage() {
@@ -46014,11 +46002,11 @@
           var done = prog >= def.target;
           var claimed = daily.claimed[i];
           ctx.fillStyle = done && !claimed ? 'rgba(58,44,10,0.88)' : 'rgba(8,18,36,0.72)';
-          rr(card.x, card.y, card.w, card.h, 16); ctx.fill();
+          rr(card.x, card.y, card.w, card.h, UI_R.card); ctx.fill();
           ctx.strokeStyle = done && !claimed ? 'rgba(255,209,102,0.9)'
             : (claimed ? 'rgba(45,212,191,0.55)' : 'rgba(148,197,255,0.32)');
-          ctx.lineWidth = done && !claimed ? 2.2 : 1.5;
-          rr(card.x, card.y, card.w, card.h, 16); ctx.stroke();
+          ctx.lineWidth = done && !claimed ? 1.8 : 1;
+          rr(card.x, card.y, card.w, card.h, UI_R.card); ctx.stroke();
           /* mission label */
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.font = '700 ' + clamp(card.w * 0.055, 15, 19) + 'px Fredoka, system-ui, sans-serif';
@@ -46114,14 +46102,14 @@
         ctx.fillRect(0, 0, W, playH);
         var p = page.panel;
         ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.55)';
-        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
-        ctx.fillStyle = 'rgba(13,26,50,0.97)';
-        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(11,22,42,0.97)';
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = 'rgba(148,197,255,0.40)';
-        ctx.lineWidth = 1.5;
-        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        ctx.strokeStyle = UI_LINE;
+        ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var titleSize = titleOpt && titleOpt.size ? titleOpt.size
           : clamp(p.w * 0.062, uiFont(22), uiFont(30));
@@ -46238,10 +46226,12 @@
             var chipY = artY + (chi - 1) * (ls ? ui(38) : 42);
             var chipW = ls ? ui(168) : Math.min(p.w - 110, 250);
             var chipH = ls ? ui(30) : 30;
-            ctx.fillStyle = 'rgba(8,18,36,0.88)';
-            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, chipH / 2); ctx.fill();
-            ctx.strokeStyle = chipDefs[chi].color; ctx.lineWidth = 1.8;
-            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, chipH / 2); ctx.stroke();
+            ctx.fillStyle = UI_SURFACE;
+            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, UI_R.tag); ctx.fill();
+            ctx.strokeStyle = chipDefs[chi].color;
+            ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+            rr(artCx - chipW / 2, chipY - chipH / 2, chipW, chipH, UI_R.tag); ctx.stroke();
+            ctx.globalAlpha = 1;
             ctx.font = '700 ' + (ls ? uiFont(12) : 13) +
                        'px "IBM Plex Mono", monospace';
             drawMenuIcon(modeIconId(chipDefs[chi]),
@@ -46265,11 +46255,11 @@
             var chipTop = ls ? artY + ui(12) + Math.floor(ci / 4) * ui(34)
                              : artY + 56;
             var chipW2 = ls ? ui(40) : 42, chipH2 = ls ? ui(27) : 28;
-            ctx.fillStyle = 'rgba(8,18,36,0.85)';
-            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, chipH2 / 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(255,209,102,0.55)';
-            ctx.lineWidth = 1.2;
-            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, chipH2 / 2); ctx.stroke();
+            ctx.fillStyle = UI_SURFACE;
+            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, UI_R.tag); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,209,102,0.40)';
+            ctx.lineWidth = 1;
+            rr(chipX - chipW2 / 2, chipTop, chipW2, chipH2, UI_R.tag); ctx.stroke();
             ctx.fillStyle = 'rgba(243,227,194,0.95)';
             ctx.fillText(chips[ci], chipX, chipTop + chipH2 / 2 + 1);
           }
@@ -46375,6 +46365,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ MENU MODERN MINIMAL (blueprint Kathleen): tampilan menu dirombak jadi modern tapi tidak berlebihan — pill kapsul di mana-mana dihapus, diganti satu sistem flat radius kecil konsisten (panel 16, kartu 14, tile/tombol 12, tag 8) dengan border hairline tipis. Tombol MAIN flat solid tanpa gradasi/gloss/pulse/glow, kartu + tile grid flat dengan ikon polos tanpa kotak chip dan tanpa border pelangi per item, tab bawah aktif cukup indikator garis aksen, quote/nama/world/stats hero jadi satu plate info dengan nama Fredoka besar, tempe header + best/gelar teks polos tanpa pill, logo + judul halaman tanpa bayangan offset. Panel, jeda, tutorial, chip filter koleksi, banner/toast/hint, dan chip HUD gameplay ikut bahasa yang sama. ISI DAN FUNGSI SAMA PERSIS: semua menu, mode, tab, kartu, badge klaim, geometri, area tap, karakter, world, rarity/VFX/juice update sebelumnya tidak ada yang berubah atau hilang',
           '★ RARITY BERLAPIS BENERAN: UMUM, LANGKA, EPIK, LEGENDARIS, LEGEND sekarang beda di semua lapis — warna/frame/pips kartu, rays + cincin residual glow, jumlah soft particle, orbit mote, flash/shake/hitstop/slowmo layar, dan audio charge/reveal. SkinData rarity config jadi sumber tunggal buat skin basic/lore/varian/emas/LEGEND; prestige fusion nambah setengah tier visual. Anti silau: alpha glow/flash dicap, biru-cyan diredam ekstra',
           '★ GACHA PRESENTASI MEWAH PER RARITY: delay reveal naik per tier (umum cepat, LEGEND ditahan paling lama), mesin + bola kubah ganti palette rarity, ikon muter melambat masuk slowmo antisipasi di tier tinggi, reveal meledak spawnBurst + residual glow + rays + squash mesin/ikon + fanfare audio berlapis. Odds, pity, harga, duplikat, shard sama persis',
           '★ WORLD PACK PER KARAKTER + WORLD BEREAKSI: 13 karakter punya config pack sendiri (nama world, palette, motif, reaksi, root audio, kecepatan ambient), skin LEGEND menimpa pack-nya. Ganti karakter/skin = world config swap satu paket. Skor, ambil tempe, skill, boss, mati, equip, dan gacha bikin world bereaksi: gelombang motif dari titik event, berkas cahaya, motif lantai/tepi menyala, partikel masuk dari tepi layar',
@@ -46671,7 +46662,8 @@
           var maxLinesPerRow = 0, truncated = 0, maxLineW = 0;
           for (var ci2 = 0; ci2 < items.length; ci2++) {
             var wrapped = wrapText(items[ci2], textW, 999);
-            if (wrapped.join(' ') !== items[ci2]) truncated++;
+            if (wrapped.join(' ').replace(/ /g, '') !==
+                items[ci2].replace(/ /g, '')) truncated++;
             totalLines += wrapped.length;
             if (wrapped.length > maxLinesPerRow) {
               maxLinesPerRow = wrapped.length;
@@ -46826,11 +46818,11 @@
         ctx.shadowColor = 'rgba(0,0,0,0.55)';
         ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
         ctx.fillStyle = 'rgba(13,26,50,0.97)';
-        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.restore();
         ctx.strokeStyle = 'rgba(103,232,249,0.45)';
-        ctx.lineWidth = 1.5;
-        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 ' + clamp(p.w * 0.062, 22, 30) + 'px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = CREAM;
@@ -46895,10 +46887,10 @@
         var bw = Math.min(W - 24, tw + 36), bh = 38;
         var bx = (W - bw) / 2, by = 72 + slide + Math.sin(uiTime * 5) * 1.5;
         ctx.fillStyle = 'rgba(8,18,36,0.88)';
-        rr(bx, by, bw, bh, bh / 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,209,102,0.85)';
-        ctx.lineWidth = 1.6;
-        rr(bx, by, bw, bh, bh / 2); ctx.stroke();
+        rr(bx, by, bw, bh, 10); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,209,102,0.50)';
+        ctx.lineWidth = 1;
+        rr(bx, by, bw, bh, 10); ctx.stroke();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffe9b8';
         var size = 14.5;
@@ -46916,14 +46908,14 @@
         ctx.fillRect(0, 0, W, playH);
         var p = page.panel;
         ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.55)';
-        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
-        ctx.fillStyle = 'rgba(13,26,50,0.96)';
-        rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(11,22,42,0.96)';
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = 'rgba(148,197,255,0.40)';
-        ctx.lineWidth = 1.5;
-        rr(p.x, p.y, p.w, p.h, 18); ctx.stroke();
+        ctx.strokeStyle = UI_LINE;
+        ctx.lineWidth = 1;
+        rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.stroke();
 
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 26px Fredoka, system-ui, sans-serif';
@@ -46971,7 +46963,7 @@
         ctx.shadowColor = 'rgba(0,0,0,0.55)';
         ctx.shadowBlur = 28; ctx.shadowOffsetY = 10;
         ctx.fillStyle = '#101d38';
-        rr(px, py, pw, ph, 18); ctx.fill();
+        rr(px, py, pw, ph, UI_R.panel); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         var lgD = legendWorldOn();
         var levD = leviathanEquipped(selectedChar);
@@ -46987,12 +46979,12 @@
                         : kubD ? '#051410'
                         : ratuD ? '#22050f'
                         : rajaD ? '#0a1a33' : '#1a0538';
-          rr(px, py, pw, ph, 18); ctx.fill();
+          rr(px, py, pw, ph, UI_R.panel); ctx.fill();
         }
 
         /* dialog title bar */
         ctx.save();
-        rr(px, py, pw, ph, 18); ctx.clip();
+        rr(px, py, pw, ph, UI_R.panel); ctx.clip();
         ctx.fillStyle = levD ? '#083344'
                         : kingD ? '#57101e'
                         : putriD ? '#0b3550'
@@ -47030,8 +47022,8 @@
         ctx.fillStyle = 'rgba(255,179,163,0.9)';
         ctx.fillText(lgD || rajaD ? 'LEGEND \u2605' : '0x503', px + pw - 14, py + headH / 2 + 0.5);
         ctx.strokeStyle = 'rgba(243,227,194,0.32)';
-        ctx.lineWidth = 1.6;
-        rr(px + 0.8, py + 0.8, pw - 1.6, ph - 1.6, 17); ctx.stroke();
+        ctx.lineWidth = 1;
+        rr(px + 0.8, py + 0.8, pw - 1.6, ph - 1.6, 15); ctx.stroke();
 
         /* death art matches the character played: Ambalamuse keeps
            Kathleen's belt meme, Ambacong his full-pocong DENDAM
@@ -47691,11 +47683,11 @@
         var bw = tw + 28, bh = 26;
         var bx = (W - bw) / 2, by = clamp(playH * 0.11, 44, 56) + 16;
         ctx.fillStyle = 'rgba(8,18,36,0.66)';
-        rr(bx, by, bw, bh, bh / 2); ctx.fill();
+        rr(bx, by, bw, bh, 9); ctx.fill();
         ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.75;
-        ctx.lineWidth = 1.3;
-        rr(bx, by, bw, bh, bh / 2); ctx.stroke();
+        ctx.globalAlpha = 0.50;
+        ctx.lineWidth = 1;
+        rr(bx, by, bw, bh, 9); ctx.stroke();
         ctx.globalAlpha = 1;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = color;
@@ -47723,10 +47715,12 @@
         }
         var bw = tw + 52, bh = titleSize + 52;
         ctx.fillStyle = 'rgba(10,8,18,0.85)';
-        rr(-bw / 2, -bh / 2, bw, bh, 16); ctx.fill();
+        rr(-bw / 2, -bh / 2, bw, bh, UI_R.card); ctx.fill();
         ctx.strokeStyle = banner.color;
-        ctx.lineWidth = 2.4;
-        rr(-bw / 2, -bh / 2, bw, bh, 16); ctx.stroke();
+        ctx.globalAlpha = alpha * 0.60;
+        ctx.lineWidth = 1.2;
+        rr(-bw / 2, -bh / 2, bw, bh, UI_R.card); ctx.stroke();
+        ctx.globalAlpha = alpha;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = banner.color;
         ctx.fillText(banner.title, 0, -14);
@@ -47753,10 +47747,10 @@
         var bx = (W - bw) / 2;
         var by = (state === 'playing' ? clamp(playH * 0.17, 72, 118) : 14) + slide;
         ctx.fillStyle = 'rgba(20,16,6,0.92)';
-        rr(bx, by, bw, bh, 14); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,209,102,0.9)';
-        ctx.lineWidth = 1.8;
-        rr(bx, by, bw, bh, 14); ctx.stroke();
+        rr(bx, by, bw, bh, UI_R.card); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,209,102,0.50)';
+        ctx.lineWidth = 1;
+        rr(bx, by, bw, bh, UI_R.card); ctx.stroke();
         ctx.font = '700 19px Fredoka, system-ui, sans-serif';
         ctx.fillStyle = '#ffd166';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
