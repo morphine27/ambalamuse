@@ -5462,7 +5462,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.13-menu-tanpa-logo-bintang-4chip';
+      var BUILD_VERSION = '2026.12.13-aksesoris-padding-pakai-lepas-qa';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -6787,6 +6787,16 @@
       }
       function buyOrEquipTrail(id) {
         var def = trailDef(id);
+        if (id !== 'none' && equippedTrail === id &&
+            trailOwned(id)) {
+          /* LEPAS trail yg sedang dipakai -> BAWAAN */
+          equippedTrail = 'none';
+          try { localStorage.setItem(TRAIL_EQUIP_KEY, 'none'); }
+          catch (e) { /* private */ }
+          sfxSelect();
+          showToast('TRAIL DILEPAS', def.name + ' · balik BAWAAN');
+          return true;
+        }
         if (!trailOwned(id)) {
           if (wallet < def.price) {
             tone(170, 115, 0.12, 'triangle', 0.09);
@@ -7796,7 +7806,7 @@
           (bot - top + 8) / (minCh2 + 8)));
         var perPage2 = cols * rowsFit2;
         var pages2 = Math.max(1, Math.ceil(TRAILS.length / perPage2));
-        if (pages2 > 1) {
+        if (pages2 > 1 && !landscape) {
           rowsFit2 = Math.max(1, Math.floor(
             (bot - top - ui(44) + 8) / (minCh2 + 8)));
           perPage2 = cols * rowsFit2;
@@ -7807,9 +7817,11 @@
         var pageTrails = TRAILS.slice(trailPage * perPage2,
                                       trailPage * perPage2 + perPage2);
         var rows = Math.max(1, Math.ceil(pageTrails.length / cols));
-        var gridBot2 = pages2 > 1 ? bot - ui(44) : bot;
-        var ch = clamp((gridBot2 - top - (rowsFit2 - 1) * 8) / rowsFit2,
-                       minCh2, ui(landscape ? 170 : 118));
+        var gridBot2 = (pages2 > 1 && !landscape) ? bot - ui(44) : bot;
+        var ch = Math.min(
+          clamp((gridBot2 - top - (rowsFit2 - 1) * 8) / rowsFit2,
+                minCh2, ui(landscape ? 170 : 118)),
+          (gridBot2 - top - (rowsFit2 - 1) * 8) / rowsFit2);
         var gridH = rows * ch + (rows - 1) * 8;
         var startY = top + Math.max(0, (gridBot2 - top - gridH) / 2);
         var cards = [];
@@ -7823,10 +7835,28 @@
                        w: cw, h: ch, centerX: x + cw / 2,
                        centerY: y + ch / 2 });
         }
-        var pager2 = pages2 > 1
-          ? pagerGeom((W - pw) / 2, pw, bot, 'tprev', 'tnext',
-                      trailPage, pages2, TRAILS.length)
-          : null;
+        var pager2 = null;
+        if (pages2 > 1 && landscape) {
+          var pbw2 = ui(92);
+          pager2 = {
+            prev: { id: 'tprev', x: (W - pw) / 2,
+                    y: back.y + (back.h - ui(36)) / 2,
+                    w: pbw2, h: ui(36),
+                    centerX: (W - pw) / 2 + pbw2 / 2,
+                    centerY: back.y + back.h / 2 },
+            next: { id: 'tnext', x: (W + pw) / 2 - pbw2,
+                    y: back.y + (back.h - ui(36)) / 2,
+                    w: pbw2, h: ui(36),
+                    centerX: (W + pw) / 2 - pbw2 / 2,
+                    centerY: back.y + back.h / 2 },
+            page: trailPage, pages: pages2,
+            total: TRAILS.length, inline: true
+          };
+        } else if (pages2 > 1) {
+          pager2 = pagerGeom((W - pw) / 2, pw, bot, 'tprev',
+                             'tnext', trailPage, pages2,
+                             TRAILS.length);
+        }
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
                                       : clamp(W * 0.085, 26, 38),
@@ -7842,7 +7872,10 @@
         drawPageShell('TRAIL SHOP',
           'tempe: ' + wallet + ' · UMUM ' + TRAIL_PRICES.umum +
           ' · LANGKA ' + TRAIL_PRICES.langka +
-          ' · EPIK ' + TRAIL_PRICES.epik + ' · tap buat beli/pakai',
+          ' · EPIK ' + TRAIL_PRICES.epik + ' · tap beli/pakai/lepas' +
+          (page.pager && page.pager.inline
+            ? ' · hal ' + (page.pager.page + 1) + '/' +
+              page.pager.pages : ''),
           page.titleY, page.titleSize, 'trail', '#2dd4bf');
         for (var i = 0; i < page.cards.length; i++) {
           var card = page.cards[i];
@@ -7892,32 +7925,42 @@
           }
           ctx.fillStyle = '#ffffff';
           ctx.fillText(trailName, card.centerX, card.y + card.h * 0.63);
-          /* status: price, or DIMILIKI when already owned */
-          ctx.font = '700 11.5px "IBM Plex Mono", monospace';
-          if (equipped) {
-            ctx.fillStyle = '#ffd166';
-            ctx.fillText('DIPAKAI ✓', card.centerX, card.y + card.h - 14);
-          } else if (owned) {
-            ctx.fillStyle = '#9be7c4';
-            ctx.fillText('DIMILIKI · PAKAI', card.centerX,
-                         card.y + card.h - 14);
-          } else {
-            ctx.fillStyle = wallet >= def.price ? '#f8fafc' : '#ff9d8a';
-            ctx.fillText('BELI ' + def.price + ' TEMPE', card.centerX,
-                         card.y + card.h - 14);
+          /* status: price, or DIMILIKI when already owned;
+             font auto-fit lebar kartu (landscape sempit) */
+          var statusTxt = equipped
+            ? (def.id === 'none' ? 'DIPAKAI ✓'
+                                 : 'DIPAKAI ✓ · TAP LEPAS')
+            : owned ? 'DIMILIKI · PAKAI'
+                    : 'BELI ' + def.price + ' TEMPE';
+          var statusSize = 11.5;
+          ctx.font = '700 ' + statusSize +
+                     'px "IBM Plex Mono", monospace';
+          while (statusSize > 7 &&
+                 ctx.measureText(statusTxt).width > card.w - 10) {
+            statusSize -= 0.5;
+            ctx.font = '700 ' + statusSize +
+                       'px "IBM Plex Mono", monospace';
           }
+          ctx.fillStyle = equipped ? '#ffd166'
+                        : owned ? '#9be7c4'
+                        : wallet >= def.price ? '#f8fafc'
+                                              : '#ff9d8a';
+          ctx.fillText(statusTxt, card.centerX,
+                       card.y + card.h - 14);
         }
         if (page.pager) {
           drawMenuButton(page.pager.prev, '‹ SEBELUM', false,
                          page.pager.page <= 0);
           drawMenuButton(page.pager.next, 'BERIKUT ›', false,
                          page.pager.page >= page.pager.pages - 1);
-          ctx.font = '700 12px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = 'rgba(248,250,252,0.92)';
-          ctx.fillText('HAL ' + (page.pager.page + 1) + '/' +
-                       page.pager.pages + ' · ' + page.pager.total +
-                       ' trail', W / 2, page.pager.prev.centerY);
+          if (!page.pager.inline) {
+            ctx.font = '700 12px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(248,250,252,0.92)';
+            ctx.fillText('HAL ' + (page.pager.page + 1) + '/' +
+                         page.pager.pages + ' · ' + page.pager.total +
+                         ' trail', W / 2, page.pager.prev.centerY);
+          }
         }
         drawMenuButton(page.back, '← KEMBALI', false);
       }
@@ -10581,8 +10624,9 @@
             !gachaState.owned[item.id]) return false;
         var c = charById(item.charId);
         if (!c) return false;
-        if (gachaState.equip.accessory === item.id &&
-            accessoryActive(c) && !silent) {
+        if (gachaState.equip.accessory === item.id && !silent) {
+          /* LEPAS walau lagi tidak aktif (skin non-basic):
+             dulu tap malah pasang ulang, tidak bisa unused */
           delete gachaState.equip.accessory;
         } else {
           gachaState.equip.accessory = item.id;
@@ -10875,11 +10919,20 @@
         if (!item || !gachaState.owned[item.id]) return false;
         if (item.kind === 'character') return false; /* karakter dipilih di KARAKTER */
         if (item.kind === 'trail') {
-          equippedTrail = item.id;
-          ownedTrails[item.id] = true;
-          saveJSON(TRAIL_OWNED_KEY, ownedTrails);
-          try { localStorage.setItem(TRAIL_EQUIP_KEY, item.id); }
-          catch (e) { /* private */ }
+          /* toggle beneran (fix Kathleen 2026-12-13: Jejak
+             Petir DIPAKAI tidak bisa di-unused): tap item
+             trail yg sedang dipakai = LEPAS ke BAWAAN
+             ('none'), tersimpan, efek in-game ikut lepas */
+          if (equippedTrail === item.id && !silent) {
+            equippedTrail = 'none';
+          } else {
+            equippedTrail = item.id;
+            ownedTrails[item.id] = true;
+            saveJSON(TRAIL_OWNED_KEY, ownedTrails);
+          }
+          try {
+            localStorage.setItem(TRAIL_EQUIP_KEY, equippedTrail);
+          } catch (e) { /* private */ }
         } else if (item.kind === 'accessory') {
           return equipAccessoryItem(item, silent);
         } else if (item.kind === 'variant') {
@@ -10927,6 +10980,23 @@
           return !!(cur && cur.id === item.id);
         }
         return gachaState.equip[item.kind] === item.id;
+      }
+      /* label tombol equip kartu KOLEKSI (Kathleen
+         2026-12-13: "ini ga bisa unused, jadi lu kasih
+         tombol pakai atau lepas"): semua kategori equip
+         (trail/pet/aura/frame/varian/aksesoris/title/
+         nyaris) PAKAI <-> LEPAS beneran; karakter aktif
+         DIPAKAI (harus ada karakter yg dipakai); varian
+         terkunci TERKUNCI; belum punya BELUM PUNYA */
+      function koleksiEquipLabel(item) {
+        if (!item || !gachaState.owned[item.id])
+          return 'BELUM PUNYA';
+        if (item.kind === 'variant' && variantLockReason(item) &&
+            !isItemEquipped(item))
+          return 'TERKUNCI';
+        if (isItemEquipped(item))
+          return item.kind === 'character' ? 'DIPAKAI ✓' : 'LEPAS';
+        return 'PAKAI';
       }
       /* MIGRASI SAVE SKIN: equip lama yang tidak sah dibersihkan
          sekali jalan — varian bukan milik karakter itu, belum
@@ -11672,7 +11742,41 @@
           (legendOddsNow() * 100).toFixed(1).replace('.', ',') +
           '% · dijamin pull ke-' + LEGEND_PITY_MAX;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (page.landscape) {
+        if (page.landscape && playH < 300) {
+          /* landscape pendek: odds 2 baris compact di kolom
+             kanan, tidak nabrak subtitle/tombol TARIK */
+          var oddsYc = Math.max(oddsY + 26, 78);
+          ctx.font = '700 11px "IBM Plex Mono", monospace';
+          var rowsC = [odds.slice(0, 3), odds.slice(3)];
+          for (var rc = 0; rc < 2; rc++) {
+            var rowWC = 0, widthsC = [];
+            for (var oc = 0; oc < rowsC[rc].length; oc++) {
+              widthsC[oc] =
+                ctx.measureText(rowsC[rc][oc][0]).width + 12;
+              rowWC += widthsC[oc];
+            }
+            var oxc = oddsX - rowWC / 2;
+            ctx.textAlign = 'left';
+            for (var oc2 = 0; oc2 < rowsC[rc].length; oc2++) {
+              ctx.fillStyle = rowsC[rc][oc2][1];
+              ctx.fillText(rowsC[rc][oc2][0], oxc,
+                           oddsYc + rc * 17);
+              oxc += widthsC[oc2];
+            }
+          }
+          ctx.textAlign = 'center';
+          var pitySizeC = 10.5;
+          ctx.font = '600 ' + pitySizeC +
+                     'px "IBM Plex Mono", monospace';
+          while (pitySizeC > 7.5 &&
+                 ctx.measureText(pityTxt).width > W * 0.56) {
+            pitySizeC -= 0.5;
+            ctx.font = '600 ' + pitySizeC +
+                       'px "IBM Plex Mono", monospace';
+          }
+          ctx.fillStyle = '#f0abfc';
+          ctx.fillText(pityTxt, oddsX, oddsYc + 40);
+        } else if (page.landscape) {
           ctx.font = '700 12px "IBM Plex Mono", monospace';
           for (var o = 0; o < odds.length; o++) {
             ctx.fillStyle = odds[o][1];
@@ -11731,8 +11835,12 @@
         var back = pageBackButton(landscape);
         var pw = Math.min(ui(landscape ? 900 : 440), W - ui(24));
         var px = (W - pw) / 2;
-        var top0 = titleY + ui(landscape ? 44 : 56);
-        var search = { x: px, y: top0, w: pw, h: ui(landscape ? 32 : 38) };
+        /* landscape pendek: chrome compact biar grid +
+           tombol PAKAI/LEPAS muat, pager tidak nabrak kartu */
+        var compactL = landscape && playH < ui(380);
+        var top0 = titleY + ui(landscape ? (compactL ? 42 : 44) : 56);
+        var search = { x: px, y: top0, w: pw,
+                       h: ui(landscape ? (compactL ? 26 : 32) : 38) };
         /* chip filter: kategori + rarity (tap = ganti) + set */
         var chipDefs = KOLEKSI_KINDS.map(function (k) {
           return { kind: 'kind', value: k[0], label: k[1] };
@@ -11748,9 +11856,9 @@
         });
         chipDefs.push({ kind: 'set', value: koleksiFilter.set,
                         label: setLabel });
-        var chipCols = landscape ? 5 : 5;
+        var chipCols = landscape ? 10 : 5;
         var chipRows = Math.ceil(chipDefs.length / chipCols);
-        var chipH = ui(landscape ? 26 : 30);
+        var chipH = ui(landscape ? (compactL ? 22 : 26) : 30);
         var chips = [];
         for (var ci = 0; ci < chipDefs.length; ci++) {
           var ccol = ci % chipCols, crow = Math.floor(ci / chipCols);
@@ -11770,13 +11878,17 @@
         var bot = back.y - ui(10);
         var items = koleksiFilteredItems();
         var cols = landscape ? (W > 700 ? 10 : 8) : 4;
-        var minCh = ui(landscape ? 50 : 66);
+        /* kartu cukup tinggi buat tombol PAKAI/LEPAS jelas
+           di bawah (Kathleen 2026-12-13) */
+        var minCh = ui(landscape ? 56 : 80);
         var rowsFit = Math.max(1, Math.floor(
           (bot - top + 7) / (minCh + 7)));
         var perPage = cols * rowsFit;
         var pages = Math.max(1, Math.ceil(items.length / perPage));
-        if (pages > 1) {
-          /* sisakan ruang pager di bawah grid */
+        if (pages > 1 && !landscape) {
+          /* portrait: sisakan ruang pager di bawah grid.
+             Landscape pager sebaris tombol KEMBALI (kiri/
+             kanan), grid pakai ruang penuh */
           rowsFit = Math.max(1, Math.floor(
             (bot - top - ui(44) + 7) / (minCh + 7)));
           perPage = cols * rowsFit;
@@ -11787,24 +11899,57 @@
         var pageItems = items.slice(koleksiPage * perPage,
                                     koleksiPage * perPage + perPage);
         var rows = Math.max(1, Math.ceil(pageItems.length / cols));
-        var gridBot = pages > 1 ? bot - ui(44) : bot;
+        var gridBot = (pages > 1 && !landscape) ? bot - ui(44) : bot;
         var cw = (pw - (cols - 1) * 7) / cols;
-        var ch = clamp((gridBot - top - (rowsFit - 1) * 7) / rowsFit,
-                       minCh, ui(92));
+        var ch = Math.min(
+          clamp((gridBot - top - (rowsFit - 1) * 7) / rowsFit,
+                minCh, ui(landscape ? 84 : 104)),
+          (gridBot - top - (rowsFit - 1) * 7) / rowsFit);
         var cards = [];
         for (var i = 0; i < pageItems.length; i++) {
           var col = i % cols, row = Math.floor(i / cols);
+          var cardX = px + col * (cw + 7);
+          var cardY = top + row * (ch + 7);
+          /* tombol PAKAI/LEPAS: inset aman dari frame kartu,
+             tap area sendiri terpisah dari badan kartu
+             (badan kartu tetap fusion buat dupe/prestige) */
+          var btnInset = ui(6), btnH = ui(landscape ? 18 : 21);
           cards.push({ id: pageItems[i].id,
                        index: GACHA_ITEMS.indexOf(pageItems[i]),
-                       x: px + col * (cw + 7),
-                       y: top + row * (ch + 7), w: cw, h: ch,
-                       centerX: px + col * (cw + 7) + cw / 2,
-                       centerY: top + row * (ch + 7) + ch / 2 });
+                       x: cardX, y: cardY, w: cw, h: ch,
+                       centerX: cardX + cw / 2,
+                       centerY: cardY + ch / 2,
+                       button: {
+                         id: 'koleksi-equip-' + pageItems[i].id,
+                         x: cardX + btnInset,
+                         y: cardY + ch - btnInset - btnH,
+                         w: cw - btnInset * 2, h: btnH,
+                         centerX: cardX + cw / 2,
+                         centerY: cardY + ch - btnInset - btnH / 2
+                       } });
         }
-        var pager = pages > 1
-          ? pagerGeom(px, pw, bot, 'kprev', 'knext',
-                      koleksiPage, pages, items.length)
-          : null;
+        var pager = null;
+        if (pages > 1 && landscape) {
+          /* pager sebaris KEMBALI: SEBELUM kiri, BERIKUT
+             kanan, info halaman di subtitle */
+          var pbw = ui(92), pbh = ui(36);
+          pager = {
+            prev: { id: 'kprev', x: px,
+                    y: back.y + (back.h - pbh) / 2, w: pbw, h: pbh,
+                    centerX: px + pbw / 2,
+                    centerY: back.y + back.h / 2 },
+            next: { id: 'knext', x: px + pw - pbw,
+                    y: back.y + (back.h - pbh) / 2,
+                    w: pbw, h: pbh,
+                    centerX: px + pw - pbw / 2,
+                    centerY: back.y + back.h / 2 },
+            page: koleksiPage, pages: pages,
+            total: items.length, inline: true
+          };
+        } else if (pages > 1) {
+          pager = pagerGeom(px, pw, bot, 'kprev', 'knext',
+                            koleksiPage, pages, items.length);
+        }
         return { landscape: landscape, titleY: titleY,
                  titleSize: landscape ? clamp(playH * 0.12, 24, 32)
                                       : clamp(W * 0.085, 26, 38),
@@ -11816,8 +11961,11 @@
         var aset = activeSet();
         drawPageShell('KOLEKSI · PET · AURA',
           gachaOwnedCount() + '/' + GACHA_ITEMS.length + ' dimiliki' +
-          (aset ? ' · ' + aset.icon + ' ' + aset.name + ' AKTIF'
-                : ' · filter kategori/rarity/set + cari'),
+          (page.pager && page.pager.inline
+            ? ' · hal ' + (page.pager.page + 1) + '/' +
+              page.pager.pages + ' · ' + page.pager.total + ' item'
+            : aset ? ' · ' + aset.icon + ' ' + aset.name + ' AKTIF'
+                   : ' · filter kategori/rarity/set + cari'),
           page.titleY, page.titleSize, 'koleksi', '#e3b341');
         /* chip filter */
         page.chips.forEach(function (chip) {
@@ -11869,14 +12017,26 @@
           rr(card.x, card.y, card.w, card.h, 11); ctx.stroke();
           ctx.setLineDash([]);
           drawRarityCardFx(card, item, owned, equipped, 11);
+          /* susunan kartu dari bawah: tombol PAKAI/LEPAS
+             (inset aman) -> foot info -> nama -> ikon sisa
+             ruang atas, semua in-frame portrait+landscape */
+          var btnTop = card.button ? card.button.y
+                                   : card.y + card.h;
+          var showFoot = card.h >= ui(72);
+          var footY = btnTop - ui(7.5);
+          var nameY = (showFoot ? footY - ui(12.5)
+                                : btnTop - ui(9));
+          var iconCy = card.y + Math.max(ui(10),
+                         (nameY - card.y - ui(7)) / 2);
+          var iconSize = clamp((nameY - card.y - ui(8)) * 0.40,
+                               11, 20);
           if (owned || isLegendItem(item)) {
             /* item LEGEND kelihatan sebelum punya: target klaim
                jelas, bukan ??? — tapi tetap bukan dari gacha */
-            drawGachaIcon(item, card.centerX, card.y + card.h * 0.34,
-                          clamp(card.h * 0.26, 12, 20), card.w - 10);
+            drawGachaIcon(item, card.centerX, iconCy,
+                          iconSize, card.w - 10);
           } else {
-            drawGachaIcon(null, card.centerX, card.y + card.h * 0.34,
-                          clamp(card.h * 0.26, 12, 20));
+            drawGachaIcon(null, card.centerX, iconCy, iconSize);
           }
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           var nameTxt = (owned || isLegendItem(item))
@@ -11890,7 +12050,7 @@
                        'px "Plus Jakarta Sans", system-ui, sans-serif';
           }
           ctx.fillStyle = owned ? '#ffffff' : 'rgba(170,190,225,0.62)';
-          ctx.fillText(nameTxt, card.centerX, card.y + card.h * 0.64);
+          ctx.fillText(nameTxt, card.centerX, nameY);
           ctx.font = '700 8px "IBM Plex Mono", monospace';
           ctx.fillStyle = equipped ? '#ffd166' : rdef.color;
           ctx.globalAlpha = owned ? 1 : 0.65;
@@ -11933,20 +12093,63 @@
             footSize -= 0.5;
             ctx.font = '700 ' + footSize + 'px "IBM Plex Mono", monospace';
           }
-          ctx.fillText(footTxt, card.centerX, card.y + card.h - 7);
+          if (showFoot) ctx.fillText(footTxt, card.centerX, footY);
           ctx.globalAlpha = 1;
+          /* TOMBOL PAKAI/LEPAS jelas di tiap kartu equip:
+             PAKAI = teal, LEPAS = merah lembut (sedang
+             dipakai, tap = benar-benar melepas), TERKUNCI/
+             BELUM PUNYA/DIPAKAI karakter = redup */
+          if (card.button) {
+            var eLabel = koleksiEquipLabel(item);
+            var eBtn = card.button;
+            var eFill = eLabel === 'LEPAS'
+                        ? 'rgba(120,32,24,0.92)'
+                      : eLabel === 'PAKAI'
+                        ? 'rgba(10,74,72,0.92)'
+                      : eLabel === 'DIPAKAI ✓'
+                        ? 'rgba(58,44,10,0.92)'
+                        : 'rgba(17,23,38,0.72)';
+            var eLine = eLabel === 'LEPAS' ? '#ff9d8a'
+                      : eLabel === 'PAKAI' ? '#2dd4bf'
+                      : eLabel === 'DIPAKAI ✓' ? '#ffd166'
+                        : 'rgba(255,255,255,0.16)';
+            var eText = eLabel === 'LEPAS' ? '#ffd9d2'
+                      : eLabel === 'PAKAI' ? '#ccfbf1'
+                      : eLabel === 'DIPAKAI ✓' ? '#ffe9b8'
+                        : 'rgba(203,213,225,0.62)';
+            ctx.fillStyle = eFill;
+            rr(eBtn.x, eBtn.y, eBtn.w, eBtn.h, UI_R.tag);
+            ctx.fill();
+            ctx.strokeStyle = eLine;
+            ctx.lineWidth = 1.2;
+            rr(eBtn.x + 0.5, eBtn.y + 0.5, eBtn.w - 1,
+               eBtn.h - 1, UI_R.tag);
+            ctx.stroke();
+            var eSize = uiFont(9.5);
+            ctx.font = '800 ' + eSize + 'px ' + FONT_UI;
+            while (eSize > uiFont(7) &&
+                   ctx.measureText(eLabel).width > eBtn.w - ui(8)) {
+              eSize -= 0.5;
+              ctx.font = '800 ' + eSize + 'px ' + FONT_UI;
+            }
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = eText;
+            ctx.fillText(eLabel, eBtn.centerX, eBtn.centerY);
+          }
         }
         if (page.pager) {
           drawMenuButton(page.pager.prev, '‹ SEBELUM', false,
                          page.pager.page <= 0);
           drawMenuButton(page.pager.next, 'BERIKUT ›', false,
                          page.pager.page >= page.pager.pages - 1);
-          ctx.font = '700 12px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = 'rgba(248,250,252,0.92)';
-          ctx.fillText('HAL ' + (page.pager.page + 1) + '/' +
-                       page.pager.pages + ' · ' + page.pager.total +
-                       ' item', W / 2, page.pager.prev.centerY);
+          if (!page.pager.inline) {
+            ctx.font = '700 12px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(248,250,252,0.92)';
+            ctx.fillText('HAL ' + (page.pager.page + 1) + '/' +
+                         page.pager.pages + ' · ' + page.pager.total +
+                         ' item', W / 2, page.pager.prev.centerY);
+          }
         }
         drawMenuButton(page.back, '← KEMBALI', false);
       }
@@ -18743,10 +18946,19 @@
         var barTop = page.buttons[0].y - 34;
         ctx.fillRect(0, barTop, W, playH - barTop);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+        var fotoHint = foto.msg ||
+          'tap scene buat nempel stiker · UI ga ikut kefoto';
+        var fotoHintSize = 12.5;
+        ctx.font = '700 ' + fotoHintSize +
+                   'px "IBM Plex Mono", monospace';
+        while (fotoHintSize > 8.5 &&
+               ctx.measureText(fotoHint).width > W - 24) {
+          fotoHintSize -= 0.5;
+          ctx.font = '700 ' + fotoHintSize +
+                     'px "IBM Plex Mono", monospace';
+        }
         ctx.fillStyle = 'rgba(240,246,255,0.95)';
-        ctx.fillText(foto.msg || 'tap scene buat nempel stiker · UI ga ikut kefoto',
-                     W / 2, barTop + 15);
+        ctx.fillText(fotoHint, W / 2, barTop + 15);
         page.buttons.forEach(function (b) {
           drawMenuButton(b, labels[b.id], b.id === 'simpan');
         });
@@ -20206,20 +20418,29 @@
          (POLOS + aksesoris karakter terpilih). Layout
          sama buat semua karakter biar tidak lompat. */
       function accSlotGeom(x, y, w, h, landscape) {
-        var labelW = ui(landscape ? 72 : 56);
-        var gap = ui(6);
-        var slotW = (w - labelW - ui(16) - gap * 3) / 4;
-        var slotH = h - ui(12);
+        /* padding aman panel (fix screenshot Kathleen
+           2026-12-13: tulisan AKSESORIS mepet frame kiri +
+           nabrak slot POLOS): padX/padY turunan uiScale,
+           kolom label cukup lebar buat "AKSESORIS" utuh,
+           gap label->slot + slot->frame kanan sama lega */
+        var padX = ui(14), padY = ui(8);
+        var labelW = ui(landscape ? 76 : 70);
+        var gapLabel = ui(10), gap = ui(6);
+        var slotW = (w - padX * 2 - labelW - gapLabel -
+                     gap * 3) / 4;
+        var slotH = h - padY * 2;
         var slots = [];
         for (var i = 0; i < 4; i++) {
-          var sx = x + labelW + ui(8) + i * (slotW + gap);
+          var sx = x + padX + labelW + gapLabel +
+                   i * (slotW + gap);
           slots.push({ id: 'acc-slot-' + i, index: i,
-                       x: sx, y: y + ui(6), w: slotW, h: slotH,
+                       x: sx, y: y + padY, w: slotW, h: slotH,
                        centerX: sx + slotW / 2,
                        centerY: y + h / 2 });
         }
         return { x: x, y: y, w: w, h: h, labelW: labelW,
-                 slots: slots };
+                 padX: padX, padY: padY,
+                 labelX: x + padX, slots: slots };
       }
       function charLayout() {
         var landscape = W > playH * 1.15;
@@ -20238,25 +20459,36 @@
         if (landscape) {
           /* one row; slot AKSESORIS + skin strip + back
              berbagi area bawah, kartu menyusut secukupnya */
-          cw = Math.min(ui(108), (W - ui(120)) / CHARACTERS.length);
+          /* gap turunan uiScale + inset tepi: 13 kartu
+             tidak overflow kiri-kanan di landscape pendek
+             (dulu gap 10 mentah bikin total > W) */
+          var gapL = ui(6);
+          cw = Math.min(ui(108),
+            (W - ui(32) - gapL * (CHARACTERS.length - 1)) /
+              CHARACTERS.length);
           var stripY = playH - ui(64);
           var accH = ui(58);
           var accY = stripY - accH - ui(8);
           ch = Math.min(playH * 0.47, ui(150),
                         accY - ui(76));
-          var totalW = cw * CHARACTERS.length + 10 * (CHARACTERS.length - 1);
+          var totalW = cw * CHARACTERS.length +
+                       gapL * (CHARACTERS.length - 1);
           var cy = (ui(70) + accY - ui(8)) / 2;
           for (i = 0; i < CHARACTERS.length; i++) {
-            cards.push({ x: (W - totalW) / 2 + i * (cw + 10), y: cy - ch / 2, w: cw, h: ch });
+            cards.push({ x: (W - totalW) / 2 + i * (cw + gapL), y: cy - ch / 2, w: cw, h: ch });
           }
           var stripW = Math.min(ui(560), W - backW - ui(64));
-          var shardBtnL = { id: 'shard', x: 20 + stripW - 136,
-                            y: stripY + 9, w: 128, h: 38,
-                            centerX: 20 + stripW - 72,
+          var shardWL = Math.min(128, stripW * 0.26);
+          var skinWL = Math.min(110, stripW * 0.23);
+          var shardBtnL = { id: 'shard',
+                            x: 20 + stripW - 12 - shardWL,
+                            y: stripY + 9, w: shardWL, h: 38,
+                            centerX: 20 + stripW - 12 - shardWL / 2,
                             centerY: stripY + 28 };
-          var skinBtnL = { id: 'skin', x: shardBtnL.x - 118,
-                           y: stripY + 9, w: 110, h: 38,
-                           centerX: shardBtnL.x - 63,
+          var skinBtnL = { id: 'skin',
+                           x: shardBtnL.x - 8 - skinWL,
+                           y: stripY + 9, w: skinWL, h: 38,
+                           centerX: shardBtnL.x - 8 - skinWL / 2,
                            centerY: stripY + 28 };
           g.skin = { x: 20, y: stripY, w: stripW, h: 56,
                      button: skinBtnL, shardButton: shardBtnL };
@@ -20276,18 +20508,27 @@
           var accY2 = stripY2 - accH2 - ui(8);
           g.acc = accSlotGeom((W - stripW2) / 2, accY2,
                               stripW2, accH2, false);
-          var btnXP = (W + stripW2) / 2 - 132;
-          var shardBtnP = { id: 'shard', x: btnXP, y: stripY2 + 5,
-                            w: 124, h: 36, centerX: btnXP + 62,
-                            centerY: stripY2 + 23 };
-          var skinBtnP = { id: 'skin', x: btnXP, y: stripY2 + 45,
-                           w: 124, h: 36, centerX: btnXP + 62,
-                           centerY: stripY2 + 63 };
+          /* tombol strip: inset aman kanan ui(12)-ish +
+             atas/bawah 7 dari frame panel (dulu LIST SKIN
+             cuma 3px dari frame bawah, mepet) */
+          var btnWP = Math.min(124, stripW2 * 0.38);
+          var btnXP = (W + stripW2) / 2 - 12 - btnWP;
+          var shardBtnP = { id: 'shard', x: btnXP, y: stripY2 + 7,
+                            w: btnWP, h: 34,
+                            centerX: btnXP + btnWP / 2,
+                            centerY: stripY2 + 24 };
+          var skinBtnP = { id: 'skin', x: btnXP, y: stripY2 + 43,
+                           w: btnWP, h: 34,
+                           centerX: btnXP + btnWP / 2,
+                           centerY: stripY2 + 60 };
           g.skin = { x: (W - stripW2) / 2, y: stripY2, w: stripW2,
                      h: stripH, button: skinBtnP,
                      shardButton: shardBtnP };
           cw = Math.min(ui(114), (W - ui(44)) / 3);
-          var availTop = playH * 0.108;
+          /* kartu tidak nabrak baris wallet di layar
+             pendek/sempit: mulai di bawah judul+wallet */
+          var availTop = Math.max(playH * 0.108,
+                                  g.titleY + ui(54));
           var availBot = accY2 - 10;
           var rowsP = Math.ceil(CHARACTERS.length / 3);
           ch = Math.min(cw * 1.32,
@@ -20327,8 +20568,10 @@
         if (landscape) {
           var cw = Math.min(372, (W - 48 - 12) / 2);
           var aRows = Math.ceil(ACHIEVEMENTS.length / 2);
-          var ch = clamp((backY - 10 - listTop -
-                          (aRows - 1) * 6) / aRows, 30, 52);
+          var ch = Math.min(
+            clamp((backY - 10 - listTop -
+                   (aRows - 1) * 6) / aRows, 30, 52),
+            (backY - 10 - listTop - (aRows - 1) * 6) / aRows);
           var totalH = ch * aRows + (aRows - 1) * 6;
           var startY = listTop + Math.max(0, (backY - 10 - listTop - totalH) / 2);
           for (i = 0; i < ACHIEVEMENTS.length; i++) {
@@ -20338,9 +20581,13 @@
           }
         } else {
           var pw = Math.min(440, W - 28);
-          var chh = clamp((backY - 12 - listTop -
-                           (ACHIEVEMENTS.length - 1) * 8) /
-                          ACHIEVEMENTS.length, 36, 62);
+          var chh = Math.min(
+            clamp((backY - 12 - listTop -
+                   (ACHIEVEMENTS.length - 1) * 8) /
+                  ACHIEVEMENTS.length, 36, 62),
+            (backY - 12 - listTop -
+             (ACHIEVEMENTS.length - 1) * 8) /
+              ACHIEVEMENTS.length);
           var totalH2 = chh * ACHIEVEMENTS.length +
                         (ACHIEVEMENTS.length - 1) * 8;
           var startY2 = listTop + Math.max(0, (backY - 12 - listTop - totalH2) / 2);
@@ -31727,6 +31974,59 @@
             for (i = 0; i < kpage.cards.length; i++) {
               if (!inRect(x, py, kpage.cards[i])) continue;
               var kitem = GACHA_ITEMS[kpage.cards[i].index];
+              /* TOMBOL PAKAI/LEPAS kartu: tap area sendiri,
+                 selalu toggle equip (termasuk item ber-dupe/
+                 prestige yg badan kartunya membuka fusion,
+                 dan trail yg dulu tidak bisa di-unused) */
+              if (kpage.cards[i].button &&
+                  inRect(x, py, kpage.cards[i].button)) {
+                var eLab = koleksiEquipLabel(kitem);
+                if (eLab === 'PAKAI' || eLab === 'LEPAS') {
+                  if (kitem.kind === 'character') {
+                    selectCharacter(kitem.charId);
+                    showToast('★ ' + kitem.name.toUpperCase() +
+                              ' DIPAKAI!', kitem.lore || kitem.name);
+                  } else {
+                    equipGachaItem(kitem);
+                    showToast(isItemEquipped(kitem)
+                                ? 'DIPAKAI!' : 'DILEPAS',
+                              isItemEquipped(kitem) && kitem.lore
+                                ? kitem.lore : kitem.name);
+                  }
+                } else if (eLab === 'TERKUNCI') {
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                  showToast('SKIN TERKUNCI',
+                            kitem.name + ' · ' +
+                            variantLockReason(kitem));
+                } else if (eLab === 'DIPAKAI ✓') {
+                  tone(170, 115, 0.08, 'triangle', 0.06);
+                  showToast('KARAKTER AKTIF',
+                            kitem.name + ' sedang dipakai · ' +
+                            'ganti karakter di menu KARAKTER');
+                } else {
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                  showToast('BELUM PUNYA',
+                            isLegendItem(kitem)
+                            ? kitem.eventSkin
+                              ? kitem.name + ' · LEGEND EKSKLUSIF EVENT · ' +
+                                'kalahkan boss Ambacong Raksasa pas ' +
+                                'Jumat Kliwon · bukan gacha'
+                              : kitem.gachaLegend
+                              ? kitem.name + ' · LEGEND gacha 0,8% · pity ' +
+                                (gachaState.legendPity || 0) + '/' +
+                                LEGEND_PITY_MAX
+                              : kitem.name + ' · LEGEND · klaim di LIST SKIN ' +
+                                (charById(kitem.charId) ? charById(kitem.charId).name : '') +
+                                ' saat total tempe ' +
+                                legendNeed(kitem) + ' (' + lifetime + '/' +
+                                legendNeed(kitem) + ') · bukan gacha'
+                            : kitem.name + ' · ' +
+                              RARITY[kitem.rarity].label +
+                              ' dari gacha');
+                }
+                spawnRipple(x, y);
+                return;
+              }
               if (!gachaState.owned[kitem.id] &&
                   isLegendItem(kitem) && kitem.gachaLegend) {
                 /* LEGEND gacha (pet naga / Suki): odds + pity jujur */
@@ -45114,7 +45414,9 @@
           var pad = 8;
           var boxW = card.w - pad * 2;
           var boxTop = -card.h / 2 + 6;
-          var boxBot = card.h / 2 - (isChar ? 36 : 52);
+          var boxBot = card.h / 2 - (isChar
+            ? (card.h < 76 ? 32 : 36)
+            : (card.h < 76 ? 38 : 52));
           var boxH = Math.max(20, boxBot - boxTop);
           var boxCy = (boxTop + boxBot) / 2;
           if (isChar) {
@@ -45287,8 +45589,14 @@
             var dispName = c.name + (charGoldOn(c) ? ' ★' : '');
             fitTextSize(dispName, '700', FONT_SERIF,
                         clamp(card.w * 0.115, 11, 17), card.w - 10, 6.5);
+            while (dispName.length > 5 &&
+                   ctx.measureText(dispName).width > card.w - 8)
+              dispName = dispName.slice(0, -1);
+            if (dispName !== c.name + (charGoldOn(c) ? ' ★' : ''))
+              dispName = dispName.slice(0, -1) + '…';
             ctx.fillStyle = sel ? NG.cream : 'rgba(248,250,252,0.78)';
-            ctx.fillText(dispName, 0, card.h / 2 - 30);
+            ctx.fillText(dispName, 0,
+                         card.h / 2 - (card.h < 76 ? 25 : 30));
             if (c.rarity === 'legend') {
               /* geser kiri pas terpilih: badge tidak nabrak
                  lingkaran centang pojok kanan atas */
@@ -45303,7 +45611,8 @@
                label EMAS cuma kalau muat di samping pips (kartu
                landscape sempit: bintang di nama sudah menandai) */
             var showEmas = isCharGold(c) && card.w >= 104;
-            drawShardPips(showEmas ? -14 : 0, card.h / 2 - 12, c);
+            drawShardPips(showEmas ? -14 : 0,
+                          card.h / 2 - (card.h < 76 ? 10 : 12), c);
             if (showEmas) {
               fitTextSize('EMAS', '700', '"IBM Plex Mono", monospace',
                           10, card.w / 2 - 26, 7);
@@ -45338,14 +45647,21 @@
               drawSilhouette(card.silIndex, 0, boxCy,
                              Math.min(boxW, boxH) * 0.92);
             }
-            fitTextSize(c.name, '700', FONT_SERIF,
+            var lockName = c.name;
+            fitTextSize(lockName, '700', FONT_SERIF,
                         clamp(card.w * 0.105, 9.5, 14), card.w - 8, 6.5);
+            while (lockName.length > 5 &&
+                   ctx.measureText(lockName).width > card.w - 8)
+              lockName = lockName.slice(0, -1);
+            if (lockName !== c.name)
+              lockName = lockName.slice(0, -1) + '…';
             ctx.fillStyle = 'rgba(248,250,252,0.85)';
-            ctx.fillText(c.name, 0, card.h / 2 - 40);
+            ctx.fillText(lockName, 0,
+                         card.h / 2 - (card.h < 76 ? 28 : 40));
             /* chip LIHAT adaptif lebar kartu (landscape sempit) */
             var chipW = Math.min(51, card.w - 12);
             var chipX = card.w / 2 - chipW - 6;
-            if (c.rarity === 'legend') {
+            if (c.rarity === 'legend' && card.w >= 112) {
               /* LEGEND di kiri, chip LIHAT di kanan: tidak
                  tabrakan / kepotong lagi kayak screenshot Suki */
               fitTextSize('★ LEGEND', '700',
@@ -45374,28 +45690,33 @@
                         clamp(card.w * 0.11, 11, 14), card.w - 10, 7);
             ctx.fillStyle = c.gachaOnly ? '#f0abfc'
                                         : 'rgba(248,250,252,0.92)';
-            ctx.fillText(pityLabel, 0, card.h / 2 - 24);
+            var lockCompact = card.h < 76;
+            ctx.fillText(pityLabel, 0,
+                         card.h / 2 - (lockCompact ? 16 : 24));
             var barW = card.w - 28, barH = 6;
+            var barY = card.h / 2 - (lockCompact ? 8 : 13);
             ctx.fillStyle = 'rgba(245,196,81,0.18)';
-            rr(-barW / 2, card.h / 2 - 13, barW, barH, barH / 2); ctx.fill();
+            rr(-barW / 2, barY, barW, barH, barH / 2); ctx.fill();
             if (filled > 0) {
               ctx.fillStyle = c.accent;
-              rr(-barW / 2, card.h / 2 - 13,
+              rr(-barW / 2, barY,
                  Math.max(barH, barW * filled / threshold), barH, barH / 2); ctx.fill();
             }
             /* affordance: siluet bisa di-tap buat preview art
                full-nya (tetap terkunci buat main) */
+            var chipH2 = lockCompact ? 13 : 17;
+            var chipY2 = -card.h / 2 + (lockCompact ? 5 : 7);
             ctx.fillStyle = 'rgba(8,11,18,0.88)';
-            rr(chipX, -card.h / 2 + 7, chipW, 17, 6); ctx.fill();
+            rr(chipX, chipY2, chipW, chipH2, 6); ctx.fill();
             ctx.strokeStyle = hexA(c.accent, 0.75);
             ctx.lineWidth = 1.2;
-            rr(chipX, -card.h / 2 + 7, chipW, 17, 6); ctx.stroke();
+            rr(chipX, chipY2, chipW, chipH2, 6); ctx.stroke();
             fitTextSize('◉ LIHAT', '700',
                         '"IBM Plex Mono", monospace',
                         8.5, chipW - 8, 6);
             ctx.fillStyle = c.accent;
             ctx.fillText('◉ LIHAT', chipX + chipW / 2,
-                         -card.h / 2 + 16);
+                         chipY2 + chipH2 / 2);
           }
           ctx.restore();
         }
@@ -45760,17 +46081,32 @@
         rr(acc.x + 0.5, acc.y + 0.5, acc.w - 1, acc.h - 1,
            UI_R.card); ctx.stroke();
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + uiFont(10) + 'px ' + FONT_UI;
+        /* label di dalam padding aman, font auto-fit ke
+           lebar kolom label: tidak pernah mepet frame,
+           tidak pernah nabrak slot POLOS */
+        var labX = acc.labelX != null ? acc.labelX
+                                      : acc.x + ui(14);
+        var labSize = uiFont(10.5);
+        ctx.font = '700 ' + labSize + 'px ' + FONT_UI;
+        while (labSize > uiFont(8) &&
+               ctx.measureText('AKSESORIS').width > acc.labelW) {
+          labSize -= 0.5;
+          ctx.font = '700 ' + labSize + 'px ' + FONT_UI;
+        }
         ctx.fillStyle = NG.gold;
-        ctx.fillText('AKSESORIS', acc.x + ui(9),
-                     acc.y + acc.h * 0.32);
-        ctx.font = '500 ' + uiFont(8.5) +
+        ctx.fillText('AKSESORIS', labX, acc.y + acc.h * 0.30);
+        var subSize = uiFont(8.5);
+        ctx.font = '500 ' + subSize +
                    'px "JetBrains Mono", monospace';
+        while (subSize > uiFont(7) &&
+               ctx.measureText('basic saja').width > acc.labelW) {
+          subSize -= 0.5;
+          ctx.font = '500 ' + subSize +
+                     'px "JetBrains Mono", monospace';
+        }
         ctx.fillStyle = NG.muted;
-        ctx.fillText('basic saja', acc.x + ui(9),
-                     acc.y + acc.h * 0.56);
-        ctx.fillText('dari gacha', acc.x + ui(9),
-                     acc.y + acc.h * 0.76);
+        ctx.fillText('basic saja', labX, acc.y + acc.h * 0.54);
+        ctx.fillText('dari gacha', labX, acc.y + acc.h * 0.74);
         for (var i = 0; i < acc.slots.length; i++) {
           var slot = acc.slots[i];
           var item = i === 0 ? null : items[i - 1] || null;
@@ -45801,7 +46137,7 @@
           var img = isPolos ? c.img
                     : item ? accessoryFrameImgFor(item, uiTime)
                            : null;
-          var thumbBoxH = slot.h - ui(24);
+          var thumbBoxH = slot.h - ui(27);
           if (img && img.complete && img.naturalWidth) {
             var asp = img.naturalWidth / img.naturalHeight;
             var th = Math.min(thumbBoxH - 4,
@@ -45842,7 +46178,7 @@
           }
           ctx.fillStyle = owned ? NG.cream : NG.muted;
           ctx.fillText(nm, slot.centerX,
-                       slot.y + slot.h - ui(15));
+                       slot.y + slot.h - ui(17.5));
           if (st) {
             var ss = uiFont(7.5);
             ctx.font = '700 ' + ss +
@@ -45855,7 +46191,7 @@
             }
             ctx.fillStyle = isEquipped ? NG.gold : NG.muted;
             ctx.fillText(st, slot.centerX,
-                         slot.y + slot.h - ui(6));
+                         slot.y + slot.h - ui(7.5));
           }
         }
         ctx.textAlign = 'center';
@@ -45937,8 +46273,10 @@
           : rajaSukiEquipped(c) ? RAJA_SUKI_ASPECT
           : accessoryActive(c) ? ACC_FRAME_ASPECT
           : c.aspect;
-        /* contain utuh di kotak 62 x (strip-16), in-frame */
-        var prevBoxW = 62, prevBoxH = strip.h - 16;
+        /* contain utuh di kotak preview (menyusut di strip
+           sempit biar teks tidak nabrak tombol), in-frame */
+        var prevBoxW = clamp(strip.w * 0.16, 40, 62);
+        var prevBoxH = strip.h - 16;
         var prevH = Math.min(prevBoxH, prevBoxW / prevAspect);
         var prevW = prevH * prevAspect;
         var prevX = strip.x + 10 + (prevBoxW - prevW) / 2;
@@ -45987,56 +46325,69 @@
         var btnLeft = strip.button
           ? Math.min(strip.button.x, strip.shardButton.x)
           : strip.shardButton.x;
-        var textX = strip.x + 10 + prevBoxW + 10;
-        var textMaxW = btnLeft - textX - 8;
+        var textX = strip.x + 10 + prevBoxW + 8;
+        var textMaxW = Math.max(40, btnLeft - textX - 8);
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        /* satu baris strip selalu muat area teks: font
+           menyusut, terakhir ellipsis — tidak nabrak
+           tombol, tidak kepotong frame (hostile 320px) */
+        function stripLine(txt, size, weight, family, maxW) {
+          var s = size;
+          ctx.font = weight + ' ' + s + 'px ' + family;
+          while (s > 7.5 && ctx.measureText(txt).width > maxW) {
+            s -= 0.5;
+            ctx.font = weight + ' ' + s + 'px ' + family;
+          }
+          var out = txt;
+          while (out.length > 6 &&
+                 ctx.measureText(out).width > maxW)
+            out = out.slice(0, -1);
+          if (out !== txt) out = out.slice(0, -1) + '…';
+          return out;
+        }
         var title = gold
           ? '★ ' + c.name.toUpperCase() + ' EMAS' +
             (goldOn ? '' : ' (OFF)')
           : '◆ SHARD ' + c.name.toUpperCase() + ' ' +
             Math.min(shards, SHARD_NEED) + '/' + SHARD_NEED;
-        var titleSize = 14.5;
-        ctx.font = '700 ' + titleSize +
-                   'px "Plus Jakarta Sans", system-ui, sans-serif';
-        while (titleSize > 8.5 &&
-               ctx.measureText(title).width > textMaxW) {
-          titleSize -= 0.5;
-          ctx.font = '700 ' + titleSize +
-                     'px "Plus Jakarta Sans", system-ui, sans-serif';
-        }
+        var stripTall = strip.h > 60;
         ctx.fillStyle = '#ffe9b8';
-        ctx.fillText(title, textX,
-                     strip.y + (strip.h > 64 ? 15 : 13));
-        ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+        ctx.fillText(stripLine(title, 14.5, '700',
+                       '"Plus Jakarta Sans", system-ui, sans-serif',
+                       textMaxW),
+                     textX, strip.y + (stripTall ? strip.h * 0.18 : 13));
         ctx.fillStyle = 'rgba(248,250,252,0.88)';
         var sub = gold ? charQuote(c)
           : ready ? 'shard penuh! upgrade jadi versi EMAS ★'
           : 'duplikat → +1 shard · 5 = EMAS ★';
-        var subLines = wrapText(sub, textMaxW);
-        ctx.fillText(subLines[0] || '', textX,
-                     strip.y + (strip.h > 64 ? 32 : 29));
+        ctx.fillText(stripLine(sub, 10.5, '500',
+                       '"IBM Plex Mono", monospace', textMaxW),
+                     textX, strip.y + (stripTall ? strip.h * 0.38 : 29));
         var skinLine = 'skin dipakai: ' + currentSkinName(c) +
                        (accessoryActive(c)
                         ? ' + aksesoris ' +
                           equippedAccessory(c).short : '') +
                        (goldOn ? ' + EMAS ★' : '');
-        if (strip.h > 64) {
+        if (stripTall) {
           ctx.fillStyle = '#ffe9b8';
-          ctx.font = '500 9.5px "IBM Plex Mono", monospace';
-          var vLines = wrapText(skinLine, textMaxW);
-          ctx.fillText(vLines[0] || '', textX, strip.y + 47);
+          ctx.fillText(stripLine(skinLine, 9.5, '500',
+                         '"IBM Plex Mono", monospace', textMaxW),
+                       textX, strip.y + strip.h * 0.56);
           ctx.fillStyle = 'rgba(203,213,225,0.68)';
-          var skLines2 = wrapText(
-            'basic selalu ada di list', textMaxW);
-          ctx.fillText(skLines2[0] || '', textX, strip.y + 61);
-          drawShardPips(textX + 30, strip.y + strip.h - 10, c);
+          ctx.fillText(stripLine('basic selalu ada di list',
+                         9.5, '500',
+                         '"IBM Plex Mono", monospace', textMaxW),
+                       textX, strip.y + strip.h * 0.72);
+          drawShardPips(textX + 30, strip.y + strip.h * 0.90, c);
         } else {
           drawShardPips(textX + 30, strip.y + strip.h - 9, c);
           ctx.fillStyle = '#ffe9b8';
-          ctx.font = '500 9.5px "IBM Plex Mono", monospace';
-          var vLinesL = wrapText(skinLine, textMaxW - 96);
-          ctx.fillText(vLinesL[0] || '', textX + 92,
-                       strip.y + strip.h - 9);
+          if (textMaxW > 110) {
+            ctx.fillText(stripLine(skinLine, 9.5, '500',
+                           '"IBM Plex Mono", monospace',
+                           textMaxW - 96),
+                         textX + 92, strip.y + strip.h - 9);
+          }
         }
         /* tombol shard: upgrade / toggle / cara dapat */
         var shardLabel = gold
@@ -46314,11 +46665,29 @@
                         '#ffd166',
                         0.65 + 0.35 * Math.cos(uiTime * 4.2));
           }
-          ctx.font = '500 ' + (page.landscape ? 9.5 : 10.5) +
+          var subSize2 = page.landscape ? 9.5 : 10.5;
+          ctx.font = '500 ' + subSize2 +
                      'px "IBM Plex Mono", monospace';
           ctx.fillStyle = e.shardSkin && locked ? '#ffb3a3'
                         : 'rgba(203,213,225,0.88)';
           var subLines = wrapText(e.sub, textW);
+          /* sub tidak kepotong diam-diam: font menyusut
+             sampai muat 2 baris yg digambar */
+          while (subLines.length > 2 && subSize2 > 8) {
+            subSize2 -= 0.5;
+            ctx.font = '500 ' + subSize2 +
+                       'px "IBM Plex Mono", monospace';
+            subLines = wrapText(e.sub, textW);
+          }
+          if (subLines.length > 2) {
+            subLines = [subLines[0],
+                        subLines.slice(1).join(' ')];
+            while (subLines[1].length > 8 &&
+                   ctx.measureText(subLines[1] + '…').width >
+                     textW)
+              subLines[1] = subLines[1].slice(0, -1);
+            subLines[1] += '…';
+          }
           ctx.fillText(subLines[0] || '', tx, row.y + row.h * 0.58);
           if (subLines[1]) {
             ctx.fillText(subLines[1], tx, row.y + row.h * 0.80);
@@ -46363,10 +46732,10 @@
           ctx.fillText(done ? '★' : '?', medX, medY + 1);
           var textX = medX + medR + 12;
           ctx.textAlign = 'left';
-          ctx.font = '700 ' + clamp(row.h * 0.30, 13, 17) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.font = '700 ' + clamp(row.h * 0.30, 9, 17) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
           ctx.fillStyle = done ? '#ffe9b8' : '#ffffff';
-          ctx.fillText(ach.name, textX, row.y + row.h * 0.32);
-          ctx.font = '500 ' + clamp(row.h * 0.24, 10.5, 13) + 'px "IBM Plex Mono", monospace';
+          ctx.fillText(ach.name, textX, row.y + row.h * 0.30);
+          ctx.font = '500 ' + clamp(row.h * 0.24, 8, 13) + 'px "IBM Plex Mono", monospace';
           ctx.fillStyle = 'rgba(248,250,252,0.85)';
           var descMax = row.x + row.w - textX - 74;
           var desc = ach.desc;
@@ -46374,7 +46743,7 @@
             desc = desc.slice(0, -1);
           }
           if (desc !== ach.desc) desc = desc.slice(0, -1) + '…';
-          ctx.fillText(desc, textX, row.y + row.h * 0.62);
+          ctx.fillText(desc, textX, row.y + row.h * 0.68);
           /* progress count + bar */
           ctx.textAlign = 'right';
           ctx.font = '700 12.5px "IBM Plex Mono", monospace';
@@ -46956,6 +47325,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ FIX PADDING AKSESORIS + TOMBOL PAKAI/LEPAS KOLEKSI (screenshot Kathleen): tulisan AKSESORIS/basic saja/dari gacha di panel bawah menu KARAKTER tidak mepet frame lagi — padding aman turunan uiScale, kolom label lebih lebar + font auto-fit, tidak nabrak slot POLOS/KOSONG, portrait + landscape; tombol strip skin juga tidak mepet frame bawah. Di KOLEKSI tiap item sekarang ada tombol jelas PAKAI/LEPAS: item yg sedang DIPAKAI (termasuk trail kayak Jejak Petir yg dulu tidak bisa di-unused, item ber-dupe/prestige, aksesoris basic-saja) benar-benar bisa dilepas, badge DIPAKAI hilang, efek in-game ikut lepas, lalu bisa dipasang lagi — berlaku trail/pet/aura/frame/varian/aksesoris/title/nyaris, state tersimpan. TRAIL SHOP juga bisa LEPAS balik BAWAAN. Scan QA semua menu portrait+landscape+ukuran hostile sekalian fix: popup toast tidak nutup judul halaman lagi, sub LIST SKIN tidak kepotong diam-diam, kartu karakter landscape pendek tidak overflow kiri-kanan, strip skin teks tidak nabrak tombol di layar sempit, pager KOLEKSI/TRAIL landscape sebaris KEMBALI tidak nabrak kartu, hint FOTO tidak kepotong kanan',
           '★ LOGO BINTANG + 4 MENU VERTIKAL DIHAPUS (Kathleen): logo bintang di header (brand pentagon emas + ikon bintang chip total) dibuang, header tinggal nama AMBALAMUSE + chip tempe + chip total + bell. 4 menu menurun di kanan panggung (Karakter / Skin / Aksesoris / Pet) juga dibuang karena anchor-nya ngarang, bukan anchor realnya. Hero sekarang persis di tengah panggung, portrait + landscape, tetap in-frame. Anchor real tetap utuh: karakter/skin/aksesoris lewat tombol GANTI ke menu KARAKTER (LIST SKIN + slot AKSESORIS di sana), pet lewat tab KOLEKSI. Isi game lain tidak ada yang hilang',
           '★ MENU 2026 BARU — TIRU FILE GEMINI KATHLEEN, DISESUAIKAN ISI GAME KITA (di-author ulang, bukan paste, bukan dark-classy Ngawi lagi): obsidian + glass + gold + cyan, elegan dan homescreen TIDAK PENUH. Portrait persis referensi: header 8% (brand pentagon gold, chip tempe wallet, chip total lifetime, bell APA YG BARU), hero frameless 42% + quick-action Karakter/Skin/Aksesoris/Pet di kanan panggung, plate 11% (nama + tier BASIC/LEGEND/EVENT/rarity, skin · world · BEST · gelar, tombol GANTI), MAIN gold gradient 8%, grid 5x3 24% (Cerita, 2P, Bot, Turnamen, Boss, Ritme, Roguelike, Ghost, Raid, Gacha, Base, Foto, Jukebox, Cara Main, Suara), dock MODE/HARIAN/KOLEKSI/PROFIL 7% garis gold aktif. Landscape: header 11%, hero kiri 55%, panel kanan 45% grid/plate/MAIN/dock. Ikon semua modern stroke 1.5 gold. Isi asli semua tetap: 13 karakter, skin basic/lore/varian/LEGEND/EMAS, slot aksesoris terpisah, pet, gacha pity/shard/fusion, mode, harian, koleksi, profil — tidak ada yang hilang, APA YG BARU di bell + tab PROFIL',
           '★ SKIN + AKSESORIS IN-FRAME (fix Kathleen): hero homescreen contain dengan reserve kolom quick-action + pet + bounds sayap/helm/kuda/aura, kartu karakter tidak di-scale keluar frame dan sprite di-clip kotak konten, thumbnail LIST SKIN contain utuh + padding di frame rounded (helm Iwak ikut contain), slot AKSESORIS thumbnail utuh tidak di-crop/ditarik lagi dengan nama + status di bawahnya, preview strip skin contain, ikon skin/aksesoris gacha + koleksi dikecilkan masuk frame. Pet homescreen juga di-clamp tidak masuk kolom quick-action',
@@ -48356,7 +48726,14 @@
         var bw = Math.min(W - 24, Math.max(titleW, subW) + 64);
         var bh = 54;
         var bx = (W - bw) / 2;
-        var by = (state === 'playing' ? clamp(playH * 0.17, 72, 118) : 14) + slide;
+        /* popup tidak nutup judul halaman (scan Kathleen
+           2026-12-13): di menu toast turun ke bawah zona
+           judul+subtitle, bukan nempel atas nutupin
+           KARAKTER & SKIN / KOLEKSI */
+        var toastLand = W > playH * 1.15;
+        var by = (state === 'playing'
+                    ? clamp(playH * 0.17, 72, 118)
+                    : ui(toastLand ? 72 : 100)) + slide;
         ngGlass(bx, by, bw, bh, UI_R.card, true);
         ngFrame(bx, by, bw, bh, UI_R.card, 1, true);
         ctx.font = '700 19px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -50355,6 +50732,10 @@
                        r.owned = !!gachaState.owned[card.id];
                        r.equipped = r.owned &&
                          isItemEquipped(gachaItem(card.id));
+                       r.equipLabel = koleksiEquipLabel(
+                         gachaItem(card.id));
+                       r.button = card.button
+                         ? toScreen(card.button) : null;
                        return r;
                      }),
                      koleksiBack: toScreen(koleksiLayout().back) },
