@@ -6397,7 +6397,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-menu-fix10-1140';
+      var BUILD_VERSION = '2026.12.14-karakter-proporsi-1141';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -10072,6 +10072,183 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillText(String(pl.score), 19, laneTop + 50);
       }
+      /* ===== DEATH PANEL HIDUP (1141, laporan Kathleen:
+         "masih ada tampilan yg ke cut atau no animasi pas
+         mati, cek karakter lain, skinnya juga") =====
+         Sebabnya: (1) frame death banyak yg isinya cuma
+         sebagian canvas (Ambatron tumbang 54% bawah,
+         wisp dissolve Raja Kuburan/Sepuh/Putri mungil di
+         tengah) tapi digambar contain canvas utuh ->
+         figur kecil + ruang kosong gede; (2) panel
+         menggambar SATU frame beku walau sheet death/
+         idle-nya ada. Fix: crop-fit bbox alpha asli
+         (cache per gambar, sampling 128px sekali) +
+         frame cycle pingpong + bob/sway/napas + partikel
+         naik. Berlaku panel solo + versus. */
+      var deathCropCache = typeof WeakMap !== 'undefined'
+        ? new WeakMap() : null;
+      function imgAlphaCrop(img) {
+        if (!img) return null;
+        var iw = img.naturalWidth || img.width;
+        var ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return null;
+        if (deathCropCache && deathCropCache.has(img))
+          return deathCropCache.get(img);
+        var crop = null;
+        try {
+          var sw = Math.min(128, iw);
+          var sh = Math.max(1, Math.round(ih * sw / iw));
+          var cv = document.createElement('canvas');
+          cv.width = sw; cv.height = sh;
+          var g = cv.getContext('2d');
+          g.drawImage(img, 0, 0, sw, sh);
+          var d = g.getImageData(0, 0, sw, sh).data;
+          var x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+          for (var y = 0; y < sh; y++) {
+            for (var x = 0; x < sw; x++) {
+              if (d[(y * sw + x) * 4 + 3] > 14) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+              }
+            }
+          }
+          if (x1 >= x0 && y1 >= y0) {
+            var padX = sw * 0.02, padY = sh * 0.02;
+            crop = {
+              x: Math.max(0, (x0 - padX) / sw),
+              y: Math.max(0, (y0 - padY) / sh),
+              w: Math.min(1, (x1 - x0 + 1 + padX * 2) / sw),
+              h: Math.min(1, (y1 - y0 + 1 + padY * 2) / sh)
+            };
+            if (crop.w > 0.97 && crop.h > 0.97) crop = null;
+          }
+        } catch (e) { crop = null; }
+        if (deathCropCache) deathCropCache.set(img, crop);
+        return crop;
+      }
+      function deathCycleIdx(t, count, step) {
+        if (count <= 1) return 0;
+        var seq = [], i;
+        for (i = 0; i < count; i++) seq.push(i);
+        for (i = count - 2; i >= 1; i--) seq.push(i);
+        return seq[Math.floor(Math.max(0, t) / step) %
+                   seq.length];
+      }
+      /* frame death HIDUP per karakter+skin pada waktu t
+         (panelT solo / uiTime versus): sheet death/idle
+         asli berputar, bukan frame beku terakhir. */
+      function deathArtImg(c, t) {
+        var img = null;
+        if (gerhanaEquipped(c)) {
+          img = gerhanaFrame(GERHANA_DEATH_IMGS,
+            deathCycleIdx(t, 4, 0.5));
+        } else if (sepuhLegendEquipped(c)) {
+          img = sepuhLegendFrame(SEPUH_LEGEND_DEATH_IMGS,
+            deathCycleIdx(t, 4, 0.5));
+        } else if (leviathanEquipped(c)) {
+          img = LEVIATHAN_FRAME_IMGS[
+            deathCycleIdx(t, 4, 0.3)] ||
+            LEVIATHAN_FRAME_IMGS[3];
+        } else if (kingEjaEquipped(c)) {
+          img = KING_EJA_FRAME_IMGS[
+            deathCycleIdx(t, 4, 0.4)] ||
+            KING_EJA_FRAME_IMGS[3];
+        } else if (ratuKliwonEquipped(c)) {
+          img = RATU_KLIWON_FRAME_IMGS[
+            deathCycleIdx(t, 4, 0.4)] ||
+            RATU_KLIWON_FRAME_IMGS[0];
+        } else if (putriBulanEquipped(c)) {
+          img = PUTRI_BULAN_FRAME_IMGS[
+            deathCycleIdx(t, 8, 0.2)] ||
+            PUTRI_BULAN_ENT_IMGS[5];
+        } else if (rajaKuburanEquipped(c)) {
+          img = rajaKuburanFrame(RAJA_KUBURAN_DEATH_IMGS,
+            deathCycleIdx(t, 3, 0.55));
+        } else if (rajaSukiEquipped(c)) {
+          img = SUKI_RAJA_IMGS[2];
+        } else if (c.id === 'ambatron' &&
+                   !accessoryActive(c)) {
+          img = tronHijauOn(c)
+            ? tronHijauFrame(TRON_HIJAU_DEATH_IMGS,
+                deathCycleIdx(t, 4, 0.5))
+            : tronFrame(TRON_ENT_IMGS,
+                [2, 3, 4, 3][deathCycleIdx(t, 4, 0.5)],
+                'ent', c);
+        } else if (c.id === 'mas-amba') {
+          img = ambaFrame(AMBA_DEATH_IMGS,
+            deathCycleIdx(t, 4, 0.5));
+        } else if (c.id === 'milos') {
+          img = milosFrameImg(deathCycleIdx(t, 8, 60 / 112));
+        } else if (c.id === 'lord-reza') {
+          img = rezaFrameImg([0, 1, 2, 1][
+            deathCycleIdx(t, 4, 0.45)]);
+        } else if (c.id === 'reza-kecap') {
+          img = kecapFrameImg(deathCycleIdx(t, 7, 0.4));
+        } else if (c.id === 'ambalamuse' &&
+                   variantFor(c)) {
+          /* LEGEND Raja Prompt: art LEGEND-nya sendiri,
+             bukan meme basic */
+          img = variantSkinImg(variantFor(c));
+        }
+        if (img && (img.naturalWidth || img.width))
+          return img;
+        return c.deathImg ||
+          ((c.id === 'iwak-tempe' || c.caption)
+            ? charSprite(c) : meme);
+      }
+      /* gambar art death crop-fit contain ke box, return
+         rect yg benar-benar tergambar (buat caption +
+         helm nempel persis di bawah figur) */
+      function deathFitSize(img, boxW, boxH) {
+        var iw = img.naturalWidth || img.width;
+        var ih = img.naturalHeight || img.height;
+        var crop = imgAlphaCrop(img);
+        var sw2 = crop ? crop.w * iw : iw;
+        var sh2 = crop ? crop.h * ih : ih;
+        var k = Math.min(boxW / sw2, boxH / sh2);
+        return { w: sw2 * k, h: sh2 * k };
+      }
+      function drawDeathArtFit(img, cx, cy, boxW, boxH) {
+        var iw = img.naturalWidth || img.width;
+        var ih = img.naturalHeight || img.height;
+        var crop = imgAlphaCrop(img);
+        var sx = crop ? crop.x * iw : 0;
+        var sy = crop ? crop.y * ih : 0;
+        var sw2 = crop ? crop.w * iw : iw;
+        var sh2 = crop ? crop.h * ih : ih;
+        var fitS = deathFitSize(img, boxW, boxH);
+        var dw = fitS.w, dh = fitS.h;
+        ctx.drawImage(img, sx, sy, sw2, sh2,
+                      cx - dw / 2, cy - dh / 2, dw, dh);
+        return { x: cx - dw / 2, y: cy - dh / 2,
+                 w: dw, h: dh };
+      }
+      /* partikel debu/asap naik deterministik di kotak
+         art death (tanpa state, ikut panelT/uiTime) */
+      function drawDeathDust(cx, cy, boxW, boxH, t, color,
+                             smoky) {
+        if (typeof polishReducedMotion !== 'undefined' &&
+            polishReducedMotion) return;
+        ctx.save();
+        for (var i = 0; i < 16; i++) {
+          var seed = hash1(i * 17.31 + 4.7);
+          var seed2 = hash1(i * 9.13 + 1.9);
+          var rise = (t * (0.05 + seed * 0.06) + seed2) % 1;
+          var px2 = cx + (seed - 0.5) * boxW * 0.92 +
+            Math.sin(t * 1.3 + i * 2.1) * 6;
+          var py2 = cy + boxH * 0.48 - rise * boxH * 0.96;
+          var r = smoky ? 5 + seed * 11 : 1.4 + seed * 2.6;
+          ctx.globalAlpha = (smoky ? 0.10 : 0.5) *
+            Math.sin(rise * Math.PI);
+          ctx.fillStyle = smoky ? '#9fb4c8' : color;
+          ctx.beginPath();
+          ctx.arc(px2, py2, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       /* death art for any character: Ambalamuse's belt meme,
          Ambacong's poster, or big sprite + pixel caption — the same
          art as the solo death panel, fitted into the given box */
@@ -10080,91 +10257,99 @@
         var kingArt = kingEjaEquipped(c);
         var ratuArt = ratuKliwonEquipped(c);
         var rajaArt = rajaSukiEquipped(c);
-        var kubArt = rajaKuburanEquipped(c);
-        var putriArt = putriBulanEquipped(c);
-        var sepuhArt = sepuhLegendEquipped(c);
         var iwak = c.id === 'iwak-tempe' && !levArt;
-        var artAspect = levArt ? LEVIATHAN_FRAME_ASPECT
-          : kingArt ? KING_EJA_FRAME_ASPECT
-          : ratuArt ? RATU_KLIWON_FRAME_ASPECT
-          : sepuhArt ? SEPUH_LEGEND_DEATH_ASPECT
-          : putriArt ? PUTRI_BULAN_ENT_ASPECT
-          : kubArt ? RAJA_KUBURAN_DEATH_ASPECT
-          : accessoryActive(c) && c.id !== 'mas-amba'
-            ? accessoryAspect(equippedAccessory(c))
-          : c.id === 'ambatron' ? tronDeathAspect(c)
-          : c.id === 'mas-amba' ? AMBA_DEATH_ASPECT
-          : c.deathAspect ||
-          ((iwak || c.caption) ? c.aspect : 537 / 900);
         var legendH = c.caption ? clamp(maxH * 0.20, 20, 40) : 0;
         var availH = Math.max(20, maxH - legendH);
-        var ah = availH, aw = ah * artAspect;
-        if (aw > maxW) { aw = maxW; ah = aw / artAspect; }
-        if (iwak && aw * HELMET_R * 2 > availH) {
-          aw = availH / (HELMET_R * 2);
-          ah = aw / artAspect;
-        }
-        var top = cy - (ah + legendH) / 2;
-        if (iwak) top += (aw * HELMET_R * 2 - ah) / 2;
-        var img = levArt ? LEVIATHAN_FRAME_IMGS[3]
-          : kingArt ? KING_EJA_FRAME_IMGS[3]
-          : ratuArt ? RATU_KLIWON_FRAME_IMGS[0]
-          : sepuhArt ? (sepuhLegendFrame(
-              SEPUH_LEGEND_DEATH_IMGS, 2) || charSprite(c))
-          : putriArt ? PUTRI_BULAN_ENT_IMGS[5]
-          : kubArt ? (rajaKuburanFrame(RAJA_KUBURAN_DEATH_IMGS, 1) || charSprite(c))
-          : rajaArt ? SUKI_RAJA_IMGS[2]
-          : (c.id === 'ambatron' && !accessoryActive(c))
-            ? (tronFrame(TRON_ENT_IMGS, 3, 'ent', c) ||
-               charSprite(c))
-          : c.id === 'mas-amba'
-            ? (ambaFrame(AMBA_DEATH_IMGS, 2) ||
-               charSprite(c))
-          : c.deathImg ||
-          ((iwak || c.caption) ? charSprite(c) : meme);
-        var ready = c.deathImg ? c.deathReady
-          : ((iwak || c.caption) ? c.ready : memeReady);
+        var boxCy = cy - legendH / 2;
+        var img = deathArtImg(c, uiTime);
+        var ready = !!(img && (img.naturalWidth || img.width));
+        var drawn = null;
         ctx.save();
-        if (ready && img) {
-          /* HambaTuhan di panel mati: profil samping, sayap
-             terkulai di atas awannya */
-          if (c.id === 'hambatuhan' && !accessoryActive(c)) {
-            drawAngelFlight(ctx, cx, top + ah / 2, aw, ah, 0.55, 1);
-          }
-          if (c.pixel && !c.deathImg) ctx.imageSmoothingEnabled = false;
+        drawDeathDust(cx, boxCy, maxW, availH, uiTime,
+                      c.accent, c.id === 'ambatron');
+        if (ready) {
+          var reduced = typeof polishReducedMotion !==
+            'undefined' && polishReducedMotion;
+          var bob = reduced ? 0 : Math.sin(uiTime * 2.2) * 3;
+          ctx.save();
+          ctx.translate(cx, boxCy + bob);
+          if (!reduced)
+            ctx.rotate(Math.sin(uiTime * 1.7) * 0.025);
+          ctx.translate(-cx, -boxCy);
+          if (c.pixel && !c.deathImg)
+            ctx.imageSmoothingEnabled = false;
           if (rajaArt) {
+            var compH = availH, compW = compH * RAJA_SUKI_ASPECT;
+            if (compW > maxW) {
+              compW = maxW; compH = compW / RAJA_SUKI_ASPECT;
+            }
             ctx.save();
-            ctx.translate(cx, top + ah / 2);
-            if (!drawSukiComposite(aw, ah, uiTime, false,
-                                   true, 0.68)) {
-              ctx.drawImage(img, -aw / 2, -ah / 2, aw, ah);
+            ctx.translate(cx, boxCy);
+            if (!drawSukiComposite(compW, compH, uiTime,
+                                   false, true, 0.68)) {
+              drawn = drawDeathArtFit(img, 0, 0, compW, compH);
+              drawn.x += cx; drawn.y += boxCy;
+            } else {
+              drawn = { x: cx - compW / 2,
+                        y: boxCy - compH / 2,
+                        w: compW, h: compH };
             }
             ctx.restore();
+          } else if (iwak) {
+            /* helm fishbowl ikut contain: diameter helm =
+               batas box, sprite di tengahnya */
+            var bowlD = Math.min(availH, maxW);
+            var sprW = bowlD / (HELMET_R * 2);
+            var sprH = sprW / c.aspect;
+            drawn = drawDeathArtFit(img, cx, boxCy,
+                                    sprW, sprH);
+            drawIwakHelmet(cx, boxCy, drawn.w * HELMET_R, 0);
+            drawn = { x: cx - bowlD / 2, y: boxCy - bowlD / 2,
+                      w: bowlD, h: bowlD };
           } else {
-            ctx.drawImage(img, cx - aw / 2, top, aw, ah);
+            var fitV = deathFitSize(img, maxW, availH);
+            if (c.id === 'hambatuhan' &&
+                !accessoryActive(c)) {
+              drawAngelFlight(ctx, cx, boxCy, fitV.w,
+                              fitV.h, 0.55, 1,
+                              { wing: 0.30, cloud: 0.68,
+                                cloudDy: -0.06,
+                                noSteam: true });
+            }
+            drawn = drawDeathArtFit(img, cx, boxCy,
+                                    maxW, availH);
             if (c.id === 'mas-amba') {
-              drawAmbaAccLayer(ctx, 'dead', cx, top + ah / 2,
-                               aw, ah, previewNow());
+              drawAmbaAccLayer(ctx, 'dead', cx, boxCy,
+                               drawn.w, drawn.h, uiTime);
+            }
+            if (c.id === 'hambatuhan' &&
+                !accessoryActive(c)) {
+              drawAngelCloudFront(ctx, cx, boxCy, fitV.w,
+                                  fitV.h, 0.55, 1,
+                                  { cloud: 0.8,
+                                    cloudDy: -0.06,
+                                    noSteam: true });
             }
           }
           ctx.imageSmoothingEnabled = true;
-          if (c.id === 'hambatuhan' && !accessoryActive(c)) {
-            drawAngelCloudFront(ctx, cx, top + ah / 2, aw, ah, 0.55, 1);
-          }
+          ctx.restore();
         } else if (c.id === 'ambalamuse') {
           ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillStyle = CREAM;
           ctx.fillText('klo ngeprompt', cx, cy - 12);
           ctx.fillText('yang bener!', cx, cy + 12);
+          drawn = { x: cx - maxW / 2, y: boxCy - availH / 2,
+                    w: maxW, h: availH };
         } else {
           ctx.fillStyle = c.accent;
           ctx.beginPath();
-          ctx.arc(cx, top + ah / 2, Math.min(aw, ah) / 2,
-                  0, Math.PI * 2);
+          ctx.arc(cx, boxCy,
+                  Math.min(maxW, availH) / 2, 0, Math.PI * 2);
           ctx.fill();
+          drawn = { x: cx - maxW / 2, y: boxCy - availH / 2,
+                    w: maxW, h: availH };
         }
-        if (iwak) drawIwakHelmet(cx, top + ah / 2, aw * HELMET_R, 0);
         if (c.caption) {
           var capLines2 = levArt
             ? ['LEVIATHAN TEMPE', 'TSUNAMI REDA...']
@@ -10180,8 +10365,7 @@
             ls = Math.max(7, ls * maxW / capW);
             ctx.font = ls + 'px "Press Start 2P", "IBM Plex Mono", monospace';
           }
-          var artBot = top + ah +
-            (iwak ? (aw * HELMET_R * 2 - ah) / 2 : 0);
+          var artBot = drawn.y + drawn.h;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.lineJoin = 'round';
           ctx.lineWidth = Math.max(3, ls * 0.22);
@@ -22317,7 +22501,7 @@
                     'gaya', 'hiburan', 'atur'],
         gaya:      ['koleksi', 'trail'],
         hiburan:   ['base', 'foto', 'jukebox'],
-        atur:      ['cara', 'suara', 'dbltap']
+        atur:      ['cara', 'suara']
       };
       /* kepala submenu: judul + tujuan satu baris + induk
          buat tombol kembali (ekonomis 1 level) */
@@ -22335,7 +22519,7 @@
         hiburan:   { title: 'HIBURAN', parent: 'profil',
                      sub: 'Base, foto, dan musik dunia' },
         atur:      { title: 'PENGATURAN', parent: 'profil',
-                     sub: 'Cara main, suara, dan kontrol' }
+                     sub: 'Cara main dan suara' }
       };
       function menuActiveTab() {
         var head = MENU_HEAD[menuTab];
@@ -22385,7 +22569,7 @@
             sub: 'Base · Foto · Jukebox' };
           case 'atur': return { label: 'PENGATURAN',
             icon: '⚙', color: '#9be15d',
-            sub: 'Cara main · Suara · Double-tap skill' };
+            sub: 'Cara main · Suara (slider volume)' };
           case 'versus': return { label: '2P — Satu HP', icon: 'VS', color: MODE_ID.versus.color,
             sub: 'Dua pemain gantian di HP yang sama · rebut tempe' };
           case 'bot': return { label: 'Vs Bot', icon: '◎', color: MODE_ID.bot.color,
@@ -23550,7 +23734,12 @@
           : selectedChar.id === 'mas-amba' ? AMBA_DEATH_ASPECT
           : selectedChar.deathAspect ||
           ((iwak || selectedChar.caption) ? selectedChar.aspect : 537 / 900);
-        var hasCaption = !!selectedChar.caption || kubG || putriG || sepuhG;
+        var gerG = gerhanaEquipped(selectedChar);
+        var ambaLegendG = selectedChar.id === 'ambalamuse' &&
+                          !!variantFor(selectedChar);
+        var hasCaption = !!selectedChar.caption || kubG ||
+                         putriG || sepuhG || gerG ||
+                         ambaLegendG;
         var memeH, memeW, memeX, memeY, colCx, buttons;
         var nameField, kernelY, scoreY, collectedY, statusY, colW;
         var legendSize = 0, legendH = 0;
@@ -23584,6 +23773,12 @@
             memeX = px + 20 + Math.max(0, (maxArtW - memeW) / 2);
             memeY = py + headH + 9 + Math.max(0, (availH - legendH - memeH) / 2);
           }
+          var artBoxL = iwakBowl
+            ? { x: memeX, y: memeY -
+                  (memeW * HELMET_R * 2 - memeH) / 2,
+                w: memeW, h: memeW * HELMET_R * 2 }
+            : { x: px + 20, y: py + headH + 9,
+                w: pw * 0.42, h: availH - legendH };
           var colX = px + 20 + (iwak ? memeW : Math.max(memeW, pw * 0.42)) + 16;
           colW = px + pw - 18 - colX;
           colCx = colX + colW / 2;
@@ -23610,6 +23805,33 @@
               centerX: colCx, centerY: btnY - btnH - 2 + (btnH - 6) / 2 }
           ];
         } else {
+          /* panel portrait ADAPTIF (1141): art lebar/pendek
+             (Fuad, Iwak, Leviathan, figur tumbang) tidak
+             lagi menyisakan ruang kosong gede di panel
+             690 — tinggi panel = blok bawah tetap (302) +
+             tinggi art yg benar-benar tergambar (crop
+             aspect), dibatasi 520..690. */
+          if (hasCaption) {
+            legendSize = iwakBowl ? clamp(pw * 0.088, 24, 32)
+                                  : clamp(pw * 0.075, 20, 30);
+            legendH = legendSize * 2.55;
+          }
+          var repImg = deathArtImg(selectedChar, 0);
+          var repCrop = repImg ? imgAlphaCrop(repImg) : null;
+          var cropAspect = repImg && repCrop
+            ? (repCrop.w * (repImg.naturalWidth ||
+                            repImg.width)) /
+              (repCrop.h * (repImg.naturalHeight ||
+                            repImg.height))
+            : artAspect;
+          var maxArtH = Math.min(690, playH - 20) - 302 -
+                        legendH;
+          var dispH = iwakBowl
+            ? Math.min(maxArtH, Math.min(pw - 40, 300))
+            : Math.min(maxArtH, (pw - 36) / cropAspect);
+          ph = clamp(302 + legendH + dispH, 520,
+                     Math.min(690, playH - 20));
+          py = (playH - ph) / 2;
           /* bottom-up: buttons, name row, status, collected, score,
              kernel line; the death art gets whatever height remains */
           var pBtnH = 48, pNameH = 44;
@@ -23638,8 +23860,6 @@
           if (iwakBowl) {
             /* fit the breathing bowl (diameter), not just the sprite */
             memeW = Math.min(pw - 40, 300);
-            legendSize = clamp(pw * 0.088, 24, 32);
-            legendH = legendSize * 2.55;
             if (memeW * HELMET_R * 2 + legendH > artH) {
               memeW = Math.max(70, (artH - legendH) / (HELMET_R * 2));
             }
@@ -23649,10 +23869,6 @@
               Math.max(0, (artH - memeW * HELMET_R * 2 - legendH) / 2) +
               (memeW * HELMET_R * 2 - memeH) / 2;
           } else {
-            if (hasCaption) {
-              legendSize = clamp(pw * 0.075, 20, 30);
-              legendH = legendSize * 2.55;
-            }
             memeH = artH - legendH;
             memeW = memeH * artAspect;
             if (memeW > pw - 36) { memeW = pw - 36; memeH = memeW / artAspect; }
@@ -23661,7 +23877,18 @@
           }
           colCx = W / 2;
         }
+        var artBox = landscape ? artBoxL
+          : iwakBowl
+            ? { x: memeX, y: memeY -
+                  (memeW * HELMET_R * 2 - memeH) / 2,
+                w: memeW, h: memeW * HELMET_R * 2 }
+            : { x: px + 18, y: py + headH + 8,
+                w: pw - 36,
+                h: (kernelY - 14) - (py + headH + 8) -
+                   legendH };
         return { landscape: landscape, pw: pw, ph: ph, px: px, py: py, headH: headH,
+                 artBox: artBox, ger: gerG,
+                 ambaLegend: ambaLegendG,
                  memeX: memeX, memeY: memeY, memeW: memeW, memeH: memeH,
                  iwak: iwakBowl, lev: lev,
                  legendSize: legendSize, legendH: legendH,
@@ -37124,18 +37351,6 @@
                       '/' + daily.defs[midx].target);
                     sfxSelect();
                   }
-                } else if (tr.id === 'switch:musik') {
-                  volBgm = volBgm > 0 ? 0 : 1;
-                  saveVolumes(); bgmUpdate(); sfxSelect();
-                  showToast('PENGATURAN', 'Musik ' +
-                    (volBgm > 0 ? 'dinyalakan' : 'dimatikan') +
-                    '.');
-                } else if (tr.id === 'switch:efek') {
-                  volSfx = volSfx > 0 ? 0 : 1;
-                  saveVolumes(); sfxSelect();
-                  showToast('PENGATURAN', 'Efek Suara ' +
-                    (volSfx > 0 ? 'dinyalakan' : 'dimatikan') +
-                    '.');
                 } else if (tr.id === 'switch:dbltap') {
                   setAbilityDblTap(!abilityDblTapOn);
                   sfxSelect();
@@ -52090,7 +52305,13 @@
               add('door:' + id, ui(64), ui(10));
             });
           add('sect-atur', ui(20), ui(10));
-          ['switch:musik', 'switch:efek', 'switch:dbltap']
+          /* Musik/Efek TIDAK pakai bubble switch di sini
+             (1141, Kathleen: double bubble sfx/music,
+             pilih salah satu) — satu-satunya kontrol
+             suara = slider Pengaturan Suara di pintu
+             PENGATURAN bawah. Bubble toggle lama juga
+             merusak nilai volume (0/100). */
+          ['switch:dbltap']
             .forEach(function (id) { add(id, ui(64), ui(10)); });
           ['gaya', 'hiburan', 'atur'].forEach(function (id) {
             add('door:' + id, ui(64), ui(10));
@@ -52345,12 +52566,6 @@
             sectLabel(r, 'A K U N');
           } else if (r.id === 'sect-atur') {
             sectLabel(r, 'P E N G A T U R A N');
-          } else if (r.id === 'switch:musik') {
-            drawSwitchRow(r, 'music', 'Musik',
-              'BGM dunia yang lagi dipakai', volBgm > 0);
-          } else if (r.id === 'switch:efek') {
-            drawSwitchRow(r, 'speaker', 'Efek Suara',
-              'Tap, tempe, dan suara karakter', volSfx > 0);
           } else if (r.id === 'switch:dbltap') {
             drawSwitchRow(r, 'vibrate', 'Double-Tap Skill',
               'Tap 2x cepat = ability, tanpa flap',
@@ -52616,6 +52831,13 @@
           return ratuKliwonFrameImg(previewNow());
         if (rajaKuburanEquipped(c))
           return rajaKuburanFrameImg(previewNow());
+        if (gerhanaEquipped(c))
+          return gerhanaIdleImg(previewNow()) ||
+                 charSprite(c);
+        if (rajaSukiEquipped(c))
+          return rajaFrameImg(SUKI_RAJA_IMGS,
+            ((Math.floor(previewNow() / 0.30) % 4) + 4) % 4) ||
+            charSprite(c);
         return charSprite(c);
       }
       /* FIX BUG 1/4 (Kathleen 2026-12-14): hero + kartu skin
@@ -52628,6 +52850,91 @@
         if (img && img.naturalWidth && img.naturalHeight)
           return img.naturalWidth / img.naturalHeight;
         return fallback || 0.8;
+      }
+      /* ===== RUMUS PROPORSI HERO + KARTU SKIN (1141) =====
+         Laporan Kathleen: hero Karakter proporsinya
+         berantakan, karakter bisa gede banget. Sebabnya
+         hero dulu memaksa SEMUA karakter setinggi box
+         (hh = hero.h) tanpa peduli drawH kanonisnya —
+         Iwak/Fuad (drawH 0,8) jadi raksasa selebar box,
+         Milos (1,5) malah sama tinggi dengan Ambalamuse
+         (1,0). Rumus sekarang SATU buat hero + kartu
+         pick skin:
+           effH  = drawH karakter x pengali skin LEGEND
+                   (persis charDrawH in-game) / aksesoris
+           unit  = tinggi panggung / 1,55
+           tampilH = unit x effH, lalu contain ke box
+                   (lebar maks + tinggi maks) tanpa
+                   mengubah rasio gambar aslinya.
+         1,55 = effH tertinggi roster (Milos 1,50, Raja
+         Kuburan 1,52, Ratu Kliwon 1,54) jadi yang paling
+         menjulang nyaris memenuhi panggung dan yang
+         mungil tetap mungil — perbandingan antar
+         karakter/skin eksak di mana pun. Pet hero ikut
+         rumus pet permanen: petH = tampilH x ratio
+         spesies (petHeightFor), bukan ukuran tetap. */
+      var HERO_EFF_MAX = 1.55;
+      function skinEffDrawH(c, entry) {
+        var mult = 1;
+        if (entry && entry.item) {
+          var LEGEND_MULT = {
+            'legend-iwak-tempe': 1.52,
+            'legend-lord-reza': 1.06,
+            'legend-ambalanak-ratu': 1.10,
+            'legend-ambacong': 1.12,
+            'legend-ambalanak-putri': 1.24,
+            'legend-sepuh-sakti': 1.14
+          };
+          mult = LEGEND_MULT[entry.item.id] || 1;
+        } else if (!entry) {
+          /* keadaan terpasang (hero tanpa preview) */
+          if (leviathanEquipped(c)) mult = 1.52;
+          else if (kingEjaEquipped(c)) mult = 1.06;
+          else if (ratuKliwonEquipped(c)) mult = 1.10;
+          else if (rajaKuburanEquipped(c)) mult = 1.12;
+          else if (putriBulanEquipped(c)) mult = 1.24;
+          else if (sepuhLegendEquipped(c)) mult = 1.14;
+          else if (accessoryActive(c))
+            mult = accessoryScale(c);
+        }
+        return c.drawH * mult;
+      }
+      function heroFitSize(c, img, effH, boxW, boxH,
+                           maxWFrac) {
+        var asp = imgAspect(img, c.aspect);
+        var hh = boxH / HERO_EFF_MAX * effH;
+        var hw = hh * asp;
+        var maxW = boxW * (maxWFrac || 0.66);
+        var k = Math.min(1, maxW / Math.max(1, hw),
+                         boxH / Math.max(1, hh));
+        return { w: hw * k, h: hh * k, asp: asp };
+      }
+      /* pet yang tampil di hero Karakter: pet yang DIPICK
+         pemain di panel PET menang (pick pet = ganti
+         tampilan hero, perintah Kathleen 1141) — dulu
+         pet eksklusif skin LEGEND (belatung/hantu/kura/
+         raven) selalu menimpa pick, jadi pick pet tidak
+         mengubah apa-apa di hero. Pet eksklusif cuma
+         tampil kalau tidak ada pet pick, dan ikut skin
+         karakter yang SEDANG DILIHAT (browse), bukan
+         karakter terpilih. Kucing Tolol tetap Milos saja,
+         Naga Iblis tidak digambar follow (sheet riding). */
+      function heroPetFor(c) {
+        var picked = equippedItem('pet');
+        /* SEMUA pet yang bisa dipick di panel PET tampil
+           di hero, termasuk Kucing Tolol di karakter
+           selain Milos (tampilan hero saja; skill TOLOL
+           + follow in-game tetap eksklusif Milos).
+           Naga Iblis bukan item panel PET (eksklusif skin
+           season, sheet riding) jadi tidak ada pick yang
+           tidak bisa ditampilkan. */
+        if (picked && picked.id !== 'pet-legend-naga')
+          return picked;
+        if (gerhanaEquipped(c)) return RAVEN_PET_ITEM;
+        if (sepuhLegendEquipped(c)) return KURA_PET_ITEM;
+        if (putriBulanEquipped(c)) return OWL_PET_ITEM;
+        if (rajaKuburanEquipped(c)) return SET_PET_ITEM;
+        return null;
       }
       /* ikon aksesoris per item (FIX BUG 2: dulu semua baris
          aksesoris ikon headset, syal/topi chef/mahkota sama
@@ -52882,54 +53189,90 @@
         ctx.rect(0, page.viewTop - ui(4), W,
                  page.viewBot - page.viewTop + ui(4));
         ctx.clip();
-        /* hero + pet animasi persis test */
+        /* hero + pet: SATU rumus proporsi (1141) —
+           karakter setinggi unit x effH-nya, pet =
+           ratio spesies x tinggi karakter yg tampil,
+           komposisi karakter+pet ditengahkan di elips
+           lantai yang sama. Preview skin terkunci
+           menggambar art skin ITU di hero (grayscale),
+           bukan art skin terpasang. */
         var hero = page.hero;
         var bob = Math.sin(uiTime * 2) * ui(5);
+        var previewEntry = null;
+        page.entries.forEach(function (e) {
+          if (e.key === charSkinPreview) previewEntry = e;
+        });
+        var heroImg = previewEntry
+          ? skinThumbImg(c, previewEntry) : charHeroImg(c);
+        var heroEff = skinEffDrawH(c, previewEntry);
+        var stageH = hero.h - ui(14);
+        var fit = heroFitSize(c, heroImg, heroEff,
+                              hero.w, stageH, 0.66);
+        var pet = heroPetFor(c);
+        var petH = pet ? petHeightFor(pet, fit.h) : 0;
+        var petW = pet
+          ? petH * (petSpecies(pet).wk || 1.3) : 0;
+        var petGap = pet ? ui(12) : 0;
+        var compW = fit.w + petGap + petW;
+        var compX = hero.centerX - compW / 2;
+        compX = clamp(compX, hero.x + ui(6),
+                      hero.x + hero.w - ui(6) - compW);
+        var charCx = compX + fit.w / 2;
+        var feetY = hero.y + hero.h - ui(6);
         var glow = ctx.createRadialGradient(
-          hero.centerX, hero.y + hero.h * 0.72, 8,
-          hero.centerX, hero.y + hero.h * 0.72,
+          charCx, hero.y + hero.h * 0.72, 8,
+          charCx, hero.y + hero.h * 0.72,
           hero.w * 0.42);
         glow.addColorStop(0, 'rgba(63,214,197,0.26)');
         glow.addColorStop(1, 'rgba(63,214,197,0)');
         ctx.fillStyle = glow;
         ctx.fillRect(hero.x, hero.y, hero.w, hero.h);
-        /* bayangan lantai */
+        /* bayangan lantai selebar komposisi karakter+pet */
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
         ctx.beginPath();
-        ctx.ellipse(hero.centerX, hero.y + hero.h - ui(6),
-                    hero.w * 0.30, ui(11), 0, 0, Math.PI * 2);
+        ctx.ellipse(compX + compW / 2, feetY,
+                    Math.min(hero.w * 0.46,
+                             compW / 2 + ui(16)),
+                    ui(11), 0, 0, Math.PI * 2);
         ctx.fill();
-        if (c.ready) {
-          var img = charHeroImg(c);
-          var asp = imgAspect(img, c.aspect);
-          var hh = hero.h - ui(8);
-          var hw = hh * asp;
-          if (hw > hero.w * 0.72) {
-            hw = hero.w * 0.72; hh = hw / asp;
-          }
+        if (c.ready && heroImg) {
           ctx.save();
           ctx.shadowColor = 'rgba(0,0,0,0.5)';
           ctx.shadowBlur = 22; ctx.shadowOffsetY = 14;
-          if (!unlocked || charSkinPreview)
+          if (!unlocked || previewEntry)
             ctx.filter = 'grayscale(0.7) brightness(0.78)';
           if (c.pixel) ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, hero.centerX - hw / 2,
-                        hero.y + hero.h - hh + bob, hw, hh);
+          ctx.drawImage(heroImg, charCx - fit.w / 2,
+                        feetY - fit.h + bob, fit.w, fit.h);
           ctx.imageSmoothingEnabled = true;
           ctx.restore();
+          /* helm fishbowl Iwak basic ikut hero (sprite
+             basic cuma kepala; tanpa helm tampilannya
+             bukan Iwak) — sama kayak thumbnail list */
+          if (c.id === 'iwak-tempe' &&
+              !leviathanEquipped(c) &&
+              !(previewEntry && previewEntry.item &&
+                previewEntry.item.id ===
+                  'legend-iwak-tempe')) {
+            ctx.save();
+            if (!unlocked || previewEntry)
+              ctx.globalAlpha = 0.75;
+            drawIwakHelmet(charCx,
+              feetY - fit.h / 2 + bob,
+              fit.w * HELMET_R, 0, true, heroImg);
+            ctx.restore();
+          }
         }
-        var pet = activePet();
         if (pet) {
-          /* pet di DALAM lingkaran lantai hero (FIX BUG 1:
-             dulu nempel tepi kanan, di luar elips bayangan),
-             ukuran di-fit biar tidak keluar frame hero */
           var petBob = Math.sin(uiTime * 2.6) * ui(3);
+          var petCx = compX + fit.w + petGap + petW / 2;
           ctx.save();
-          ctx.translate(hero.centerX + hero.w * 0.20,
-                        hero.y + hero.h - ui(30) + petBob);
+          ctx.translate(petCx,
+                        feetY - petH / 2 + petBob);
           ctx.rotate(Math.sin(uiTime * 2.6) * 0.05);
-          drawPetShape(pet.id, 0, 0, ui(52),
-                       { fit: ui(78) });
+          drawPetShape(pet.id, 0, 0,
+                       petDrawSizeFor(pet, fit.h),
+                       { fit: Math.max(petW, petH) * 1.3 });
           ctx.restore();
         }
         /* dunia + skin terpasang / preview */
@@ -52942,10 +53285,6 @@
                      page.dunia.y + ui(14));
         ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        var previewEntry = null;
-        page.entries.forEach(function (e) {
-          if (e.key === charSkinPreview) previewEntry = e;
-        });
         ctx.fillText(previewEntry
           ? 'Preview skin ' + previewEntry.name +
             ' — belum punya'
@@ -53226,21 +53565,49 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(rarity, r.centerX, r.y + ui(17));
         if (c.ready) {
-          var img = charHeroImg(c);
-          var asp = imgAspect(img, c.aspect);
-          /* FIX BUG 4: zona gambar lebih gede + rasio asli,
-             karakter proporsional memenuhi kartu */
-          var ih = ui(80), iw = ih * asp;
-          if (iw > r.w - ui(14)) { iw = r.w - ui(14); ih = iw / asp; }
+          /* FIX 1141 (laporan Kathleen): kartu menggambar
+             art skin ITU SENDIRI (skinThumbImg per entry),
+             BUKAN charHeroImg skin terpasang — dulu pick
+             skin A mengubah tampilan semua kartu jadi A
+             walau rarity beda (Basic ikut jadi LEGEND).
+             Ukuran ikut rumus hero yg sama: tinggi =
+             unit zona x effH skin ini, kaki sejajar di
+             garis bawah zona, rasio gambar asli utuh. */
+          var img = skinThumbImg(c, e);
+          var zoneH = ui(80);
+          var cfit = heroFitSize(c, img,
+                                 skinEffDrawH(c, e),
+                                 r.w - ui(14), zoneH, 1);
+          var iw = cfit.w, ih = cfit.h;
+          var imgY = r.y + ui(29) + zoneH - ih;
           ctx.save();
           if (locked)
             ctx.filter = 'grayscale(0.85) brightness(0.62)';
+          else if (e.kind === 'emas')
+            ctx.filter = 'sepia(0.55) saturate(2.2) ' +
+                         'hue-rotate(-12deg) brightness(1.12)';
           if (c.pixel) ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, r.centerX - iw / 2,
-                        r.y + ui(29) + (ui(80) - ih) / 2,
-                        iw, ih);
+          if (img) ctx.drawImage(img, r.centerX - iw / 2,
+                                 imgY, iw, ih);
           ctx.imageSmoothingEnabled = true;
           ctx.restore();
+          if (c.id === 'iwak-tempe' &&
+              !(e.item &&
+                e.item.id === 'legend-iwak-tempe')) {
+            ctx.save();
+            if (locked) ctx.globalAlpha = 0.5;
+            drawIwakHelmet(r.centerX, imgY + ih / 2,
+                           iw * HELMET_R, 0, true, img);
+            ctx.restore();
+          }
+          if (e.kind === 'emas' && !locked) {
+            drawSparkle(r.centerX + iw * 0.42,
+                        imgY + ih * 0.18, ui(6),
+                        '#ffd166', 0.95);
+            drawSparkle(r.centerX - iw * 0.42,
+                        imgY + ih * 0.42, ui(5),
+                        '#ffd166', 0.8);
+          }
         }
         ctx.font = '700 ' + uiFont(11) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.cream;
@@ -55009,6 +55376,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ FIX PROPORSI KARAKTER + PICK SKIN/PET (build 1141, laporan Kathleen): hero menu Karakter sekarang satu rumus — tinggi karakter = unit panggung x drawH karakternya (Fuad/Iwak mungil, Milos/Kecap menjulang, LEGEND ikut pengali in-game-nya), tidak ada lagi karakter raksasa memenuhi box; pet hero = rasio spesies x tinggi karakter yang tampil (rumus pet permanen) dan nempel di kaki karakter di dalam elips lantai. Kartu pick skin menggambar art skin ITU SENDIRI (Basic tetap Basic walau LEGEND terpasang, tiap rarity beda tampilan), ukuran kartu ikut rumus yang sama, tap skin terkunci = hero preview art skin itu. Pick pet di panel PET langsung mengganti pet yang tampil di hero. Death panel semua karakter+skin dihidupkan: art di-crop-fit dari bbox alpha aslinya (figur tumbang/wisp dissolve tidak lagi kecil di tengah ruang kosong), frame death/idle sheet berputar pingpong di panel (Ambatron basic+ Hijau, Raja Kuburan, Sepuh Mahaguru, Gerhana, Mas Amba, Leviathan, King Eja, Ratu Kliwon, Roh Putri Bulan, Milos, Reza, Reza Kecap), sprite statis bob+sway+napas, partikel debu/asap naik di kotak art, panel portrait menyusut mengikuti art lebar (Fuad/Iwak) tidak menyisakan ruang kosong, sayap+awan HambaTuhan ikut panel solo, Ambalamuse LEGEND panel mati pakai art LEGEND-nya. Bubble switch Musik/Efek Suara di Profil dihapus (dobel sama slider Pengaturan Suara — sekarang slider satu-satunya kontrol suara, nilai volume tidak lagi kereset 0/100), kartu Double-Tap dobel di submenu Pengaturan juga dihapus (switch-nya tetap di Profil). Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ FIX 10 BUG MENU + HISTORY GACHA (build 1140, dari screenshot audit Kathleen): (1) art karakter menu Karakter tidak gepeng lagi — rasio gambar frame LEGEND/varian yang benar, pet masuk di dalam lingkaran lantai hero; (2) ikon aksesoris per item (syal, topi chef, mahkota, pita, medali, antena, lentera, dll), tidak headset semua; (3) animasi pet di-fit ke frame tile/hero/kartu, tidak keluar kotak; (4) kartu skin karakter proporsional lebih gede; (5) font Beranda tidak keluar box kartu STORY/MULTIPLAYER/CHALLENGE; (6) font mesin Gacha di-fit ke frame + HISTORY HASIL TARIKAN TERAKHIR tampil di menu Gacha yang sama (10 reward terakhir, BARU/DUPLIKAT, tersimpan); (7) grafik Profil 7 hari tidak ditimpa angka bar tertinggi; (8) Kartu Pemain ditata ulang: ornamen frame cuma di sudut, bubble nama tengah pill, art favorit hidup beranimasi + pet tidak nabrak, stats + footer di-fit; (9) trail/partikel pocong tidak nembus lagi ke Profil/Harian/Pengaturan, avatar Profil utuh di dalam lingkaran; (10) sheet Mulai Main box tidak tabrakan, jarak + font rapi. Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ MENU V6 PERSIS TEST 10/10 (build 1139, fix audit satu-satu dari Kathleen): semua menu disamakan ke menu test yang direvisi — latar langit violet Rongawi + bintang + bulan + bukit di semua halaman menu (frame VM cuma di gameplay), font Bricolage Grotesque + Plus Jakarta Sans, ikon satu set (mask karakter, kapsul gacha, pedang multiplayer, tengkorak Boss, dadu Rogue, perisai Raid), nav bawah 5 pintu persis test dengan pill emas di ikon aktif. Cara kerja tiap anchor sama: tap MAIN/mode/chapter membuka sheet tujuan (tujuan, deskripsi, chip, karakter+skin+skill yang dipakai) lalu MULAI jalan beneran, NANTI AJA/scrim/Esc/geser turun menutup. KARAKTER persis test: hero + pet animasi, DUNIA, panah/geser buat browse 13 karakter tanpa langsung equip, tombol PAKAI/SEDANG DIPAKAI, progress karakter berikutnya, kartu SKILL TAP, segmented SKIN/PET/AKSESORIS (rarity baris sendiri di atas thumbnail, skin terkunci tap = preview + kotak klaim/shard, pet + aksesoris tap = pakai/lepas). GACHA persis test: TARIK 1x dan TARIK 10x beneran (10 pull biasa 20 tempe/pull tanpa diskon, pity/odds sama, reveal hasil terbaik), jaminan epik + pity LEGEND, ISI GACHA, odds jujur. STORY jadi daftar CHAPTER bernomor + bintang + tag SELESAI/LANJUT/TERKUNCI. HARIAN: banner misi + MISI HARI INI dengan check/progress/KLAIM beneran, season/komunitas/liga/kalender di bawahnya. PROFIL: avatar, nama, 3 stat, AKUN (nama leaderboard, leaderboard global), PENGATURAN switch Musik/Efek/Double-Tap yang berfungsi. Toast pill krem, scroll per halaman diingat, tap tab aktif balik ke atas. Tidak ada menu dobel (koleksi cuma lewat Profil), tidak ada klik kosong. Gameplay, physics, hitbox, unlock, harga, ekonomi sama persis',
           '★ MENU BARU 10/10 (build 1138, hasil test khusus menu yang disetujui Kathleen): Beranda sekarang satu tujuan jelas — hero + pet animasi, tombol MAIN pill emas, lalu 3 kartu tujuan STORY / MULTIPLAYER / CHALLENGE. Nav bawah 5 pintu: BERANDA · KARAKTER · GACHA · HARIAN · PROFIL. Semua fitur lama tetap ada tapi tepat SATU pintu: raid cuma di Challenge, gacha cuma di tab Gacha, karakter/skin/pet/aksesoris cuma lewat Karakter + Koleksi & Gaya, base/foto/jukebox di Hiburan, cara main/suara/double-tap di Pengaturan, APA YG BARU cuma lonceng. Tidak ada lagi grid 15 tile, tidak ada menu dobel, tidak ada klik kosong. Rarity skin tampil sebagai label di baris LIST SKIN tanpa nabrak thumbnail. Gameplay, physics, hitbox, unlock, harga sama persis',
@@ -55727,65 +56095,83 @@
            a pixel caption (never front-facing), Iwak Tempe /
            King Fuad the big sprite over a pixel caption */
         var memeH = geom.memeH, memeW = geom.memeW;
-        var memeX = geom.memeX, memeY = geom.memeY + dy;
         var colCx = geom.colCx;
+        var artBox = geom.artBox;
+        var artCx = artBox.x + artBox.w / 2;
+        var artCy = artBox.y + dy + artBox.h / 2;
         ctx.save();
-        ctx.translate(memeX + memeW / 2, memeY + (memeH + geom.legendH) / 2);
+        ctx.translate(artCx, artCy + geom.legendH / 2);
         ctx.scale(pop, pop);
-        var spriteY = -(memeH + geom.legendH) / 2;
-        var deathImg = gerD ? (gerhanaFrame(
-              GERHANA_DEATH_IMGS,
-              panelT < 0.55 ? 0 : panelT < 1.15 ? 1
-              : panelT < 1.9 ? 2 : 3) ||
-              charSprite(selectedChar))
-          : sepuhD ? (sepuhLegendFrame(
-              SEPUH_LEGEND_DEATH_IMGS,
-              panelT < 0.55 ? 1 : panelT < 1.15 ? 2 : 3) ||
-              charSprite(selectedChar))
-          : levD ? LEVIATHAN_FRAME_IMGS[3]
-          : kingD ? KING_EJA_FRAME_IMGS[3]
-          : ratuD ? RATU_KLIWON_FRAME_IMGS[0]
-          : putriD ? PUTRI_BULAN_ENT_IMGS[5]
-          : kubD ? (rajaKuburanFrame(RAJA_KUBURAN_DEATH_IMGS,
-              panelT < 0.55 ? 0 : panelT < 1.15 ? 1 : 2) ||
-              charSprite(selectedChar))
-          : rajaD ? SUKI_RAJA_IMGS[2]
-          : (selectedChar.id === 'ambatron' &&
-             !accessoryActive(selectedChar))
-            ? (tronHijauOn(selectedChar)
-               ? (tronHijauFrame(TRON_HIJAU_DEATH_IMGS, 3) ||
-                  charSprite(selectedChar))
-               : (tronFrame(TRON_ENT_IMGS, 3, 'ent') ||
-                  charSprite(selectedChar)))
-          : selectedChar.id === 'mas-amba'
-            ? (ambaFrame(AMBA_DEATH_IMGS,
-                 panelT < 0.55 ? 1 : panelT < 1.15 ? 2 : 3) ||
-               charSprite(selectedChar))
-          : selectedChar.deathImg ||
-          (geom.iwak || selectedChar.caption ? charSprite(selectedChar) : meme);
-        var deathReady = selectedChar.deathImg ? selectedChar.deathReady
-          : (geom.iwak || selectedChar.caption ? selectedChar.ready : memeReady);
+        ctx.translate(0, -geom.legendH / 2);
+        /* hidup: bob + sway + napas halus sesudah pop-in
+           (1141 — dulu frame beku total) */
+        var reducedD = typeof polishReducedMotion !==
+          'undefined' && polishReducedMotion;
+        if (!reducedD && panelT > 0.5) {
+          ctx.translate(0, Math.sin(panelT * 2.2) * 4);
+          ctx.rotate(Math.sin(panelT * 1.7) * 0.028);
+          var breath = 1 + Math.sin(panelT * 2.6) * 0.015;
+          ctx.scale(breath, breath);
+        }
+        drawDeathDust(0, 0, artBox.w, artBox.h, panelT,
+                      selectedChar.accent,
+                      selectedChar.id === 'ambatron');
+        var deathImg = deathArtImg(selectedChar, panelT);
+        var deathReady = !!(deathImg &&
+          (deathImg.naturalWidth || deathImg.width));
+        var drawnD = null;
         if (deathReady) {
           if (selectedChar.pixel && !selectedChar.deathImg) {
-            ctx.imageSmoothingEnabled = false; /* keep the pixels chunky */
+            ctx.imageSmoothingEnabled = false;
           }
           if (rajaD) {
-            /* panel mati Raja: komposit di atas kuda api
-               biru, bukan Suki solo doang */
-            ctx.save();
-            ctx.translate(0, spriteY + memeH / 2);
-            if (!drawSukiComposite(memeW, memeH, uiTime, false,
-                                   true, 0.68)) {
-              ctx.drawImage(deathImg, -memeW / 2, -memeH / 2,
-                            memeW, memeH);
+            var compH2 = artBox.h;
+            var compW2 = compH2 * RAJA_SUKI_ASPECT;
+            if (compW2 > artBox.w) {
+              compW2 = artBox.w;
+              compH2 = compW2 / RAJA_SUKI_ASPECT;
             }
-            ctx.restore();
+            if (!drawSukiComposite(compW2, compH2, uiTime,
+                                   false, true, 0.68)) {
+              drawnD = drawDeathArtFit(deathImg, 0, 0,
+                                       compW2, compH2);
+            } else {
+              drawnD = { x: -compW2 / 2, y: -compH2 / 2,
+                         w: compW2, h: compH2 };
+            }
+          } else if (geom.iwak) {
+            var bowlD2 = Math.min(artBox.w, artBox.h);
+            var sprW2 = bowlD2 / (HELMET_R * 2);
+            drawnD = drawDeathArtFit(deathImg, 0, 0, sprW2,
+                                     sprW2 /
+                                     selectedChar.aspect);
+            drawIwakHelmet(0, 0, drawnD.w * HELMET_R, 0);
+            drawnD = { x: -bowlD2 / 2, y: -bowlD2 / 2,
+                       w: bowlD2, h: bowlD2 };
           } else {
-            ctx.drawImage(deathImg, -memeW / 2, spriteY, memeW, memeH);
+            var fitD = deathFitSize(deathImg, artBox.w,
+                                    artBox.h);
+            if (selectedChar.id === 'hambatuhan' &&
+                !accessoryActive(selectedChar)) {
+              drawAngelFlight(ctx, 0, 0, fitD.w, fitD.h,
+                              0.55, 1,
+                              { wing: 0.30, cloud: 0.68,
+                                cloudDy: -0.06,
+                                noSteam: true });
+            }
+            drawnD = drawDeathArtFit(deathImg, 0, 0,
+                                     artBox.w, artBox.h);
             if (selectedChar.id === 'mas-amba') {
-              drawAmbaAccLayer(ctx, 'dead', 0,
-                               spriteY + memeH / 2,
-                               memeW, memeH, panelT);
+              drawAmbaAccLayer(ctx, 'dead', 0, 0,
+                               drawnD.w, drawnD.h, panelT);
+            }
+            if (selectedChar.id === 'hambatuhan' &&
+                !accessoryActive(selectedChar)) {
+              drawAngelCloudFront(ctx, 0, 0, fitD.w,
+                                  fitD.h, 0.55, 1,
+                                  { cloud: 0.8,
+                                    cloudDy: -0.06,
+                                    noSteam: true });
             }
           }
           ctx.imageSmoothingEnabled = true;
@@ -55796,16 +56182,19 @@
           ctx.fillStyle = CREAM;
           ctx.fillText('klo ngeprompt', 0, -memeSize * 0.6);
           ctx.fillText('yang bener!', 0, memeSize * 0.6);
+          drawnD = { x: -artBox.w / 2, y: -artBox.h / 2,
+                     w: artBox.w, h: artBox.h };
         } else {
           ctx.fillStyle = selectedChar.accent;
           ctx.beginPath();
-          ctx.arc(0, spriteY + memeH / 2, Math.min(memeW, memeH) / 2, 0, Math.PI * 2);
+          ctx.arc(0, 0, Math.min(artBox.w, artBox.h) / 2,
+                  0, Math.PI * 2);
           ctx.fill();
+          drawnD = { x: -artBox.w / 2, y: -artBox.h / 2,
+                     w: artBox.w, h: artBox.h };
         }
-        /* breathing bowl stays on, even in death */
-        if (geom.iwak) drawIwakHelmet(0, spriteY + memeH / 2, memeW * HELMET_R, 0);
-        if (selectedChar.caption || kubD || putriD || sepuhD || gerD) {
-          /* meme caption: pixel font, white on thick black outline */
+        if (selectedChar.caption || kubD || putriD || sepuhD ||
+            gerD || geom.ambaLegend) {
           var capLines = gerD ? ['PENUNGGANG GERHANA',
                                  'GERHANA REDA...']
                               : sepuhD ? ['SEPUH MAHAGURU',
@@ -55821,13 +56210,15 @@
                                          'TAWA MEMUDAR...']
                               : rajaD ? ['RAJA SUKI LIAR',
                                          'API BIRU REDA...']
+                              : geom.ambaLegend
+                                ? ['RAJA PROMPT RONGAWI',
+                                   'SUPERNOVA... RESPAWN LAGI']
                               : selectedChar.caption;
           var ls = geom.legendSize;
           ctx.font = ls + 'px "Press Start 2P", "IBM Plex Mono", monospace';
           var capW = Math.max(ctx.measureText(capLines[0]).width,
                               ctx.measureText(capLines[1]).width);
-          var capMax = pw - 56; /* caption panjang (Mas Amba) wajib
-             menyusut ikut lebar panel, bukan lebar art death */
+          var capMax = landscape ? artBox.w + 24 : pw - 56;
           if (capW > capMax) {
             ls = Math.max(9, ls * capMax / capW);
             ctx.font = ls + 'px "Press Start 2P", "IBM Plex Mono", monospace';
@@ -55839,9 +56230,12 @@
           ctx.fillStyle = '#ffffff';
           ctx.shadowColor = 'rgba(0,0,0,0.65)';
           ctx.shadowBlur = 0; ctx.shadowOffsetY = 3;
-          /* caption sits below the art (below the helmet for Iwak) */
-          var artBot = spriteY + memeH +
-            (geom.iwak ? (memeW * HELMET_R * 2 - memeH) / 2 : 0);
+          /* caption nempel di bawah figur yg tergambar,
+             tidak melayang jauh di bawah ruang kosong */
+          var artBot = drawnD.y + drawnD.h;
+          var maxBot = artBox.h / 2 + geom.legendH -
+                       ls * 2.6;
+          if (artBot > maxBot) artBot = maxBot;
           var line1Y = artBot + ls * 0.78;
           var line2Y = artBot + ls * 2.02;
           ctx.strokeText(capLines[0], 0, line1Y);
@@ -57484,6 +57878,75 @@
             ? panel : 'skin';
           menuScroll.characters = 0;
           return charPanel;
+        },
+        /* QA 1141: matriks hero+pick skin semua karakter
+           — tiap entry skin: art sendiri (src), effH,
+           ukuran fit kartu; hero: ukuran tampil + pet.
+           Gate: src antar entry satu karakter beda
+           (kecuali season terkunci tanpa art), tinggi
+           tampil sebanding effH, pet hero = pet pick. */
+        qaBrowseChar: function (id) {
+          for (var i = 0; i < CHARACTERS.length; i++) {
+            if (CHARACTERS[i].id === id) charBrowse = i;
+          }
+          charSkinPreview = null;
+          state = 'characters';
+          menuScroll.characters = 0;
+          return browseChar().id;
+        },
+        qaPickPet: function (id) {
+          var it = gachaItem(id);
+          if (!it) return null;
+          gachaState.owned[id] = true;
+          gachaState.equip.pet = id;
+          saveGacha();
+          var hp = heroPetFor(browseChar());
+          return hp ? hp.id : null;
+        },
+        qaCharHero: function () {
+          var page = charPageLayout();
+          var c = browseChar();
+          var img = charHeroImg(c);
+          var fit = heroFitSize(c, img,
+                                skinEffDrawH(c, null),
+                                page.hero.w,
+                                page.hero.h - ui(14), 0.66);
+          var pet = heroPetFor(c);
+          return {
+            charId: c.id, heroW: page.hero.w,
+            heroH: page.hero.h, fitW: fit.w, fitH: fit.h,
+            effH: skinEffDrawH(c, null),
+            petId: pet ? pet.id : null,
+            petH: pet ? petHeightFor(pet, fit.h) : 0,
+            petRatio: pet
+              ? petHeightFor(pet, fit.h) / fit.h : 0,
+            entries: page.entries.map(function (e) {
+              var im = skinThumbImg(c, e);
+              var cf = heroFitSize(c, im,
+                                   skinEffDrawH(c, e),
+                                   ui(120), ui(80), 1);
+              return { key: e.key, name: e.name,
+                state: e.state,
+                src: im ? (im.currentSrc || im.src || '')
+                        .split('/').pop() : null,
+                effH: skinEffDrawH(c, e),
+                cardW: cf.w, cardH: cf.h };
+            })
+          };
+        },
+        qaSelectChar: function (id) {
+          selectCharacter(id);
+          return selectedChar.id;
+        },
+        qaDeathGeom: function () {
+          var g = gameOverGeom();
+          return { pw: g.pw, ph: g.ph, memeW: g.memeW,
+                   memeH: g.memeH, memeY: g.memeY,
+                   py: g.py, headH: g.headH,
+                   legendH: g.legendH,
+                   artBottomY: g.artBottomY,
+                   kernelY: g.kernelY,
+                   landscape: g.landscape };
         },
         qaGoalSheet: function (id) {
           state = 'title'; menuTab = 'beranda';
