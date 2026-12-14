@@ -6397,7 +6397,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-karakter-proporsi-1141';
+      var BUILD_VERSION = '2026.12.14-pet-eksklusif-landing-1142';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -11597,7 +11597,7 @@
            melambat + drift celah beku) 1,6 detik. Karakter lain:
            pet sembunyi, skill off. Id baru (pet-milos lama sudah
            di-refund, jangan dipakai lagi). */
-        { id: 'pet-kucing-tolol', kind: 'pet', name: 'Kucing Tolol', rarity: 'epik', color: '#f8fafc', lore: 'pet Milos: teriak TOLOL! stun rintangan · cuma aktif pas Milos' },
+        { id: 'pet-kucing-tolol', kind: 'pet', name: 'Kucing Tolol', rarity: 'epik', color: '#f8fafc', pairCharId: 'milos', pairShort: 'Milos', pairDesc: 'teriak TOLOL! stun rintangan', lore: 'pet eksklusif Milos: teriak TOLOL! stun rintangan · cuma Milos yang bisa pakai' },
         { id: 'trail-gelembung', kind: 'trail', name: 'Gelembung', rarity: 'umum', color: '#a8d8ea' },
         { id: 'trail-konfeti', kind: 'trail', name: 'Konfeti', rarity: 'langka', color: '#ff8fb3' },
         { id: 'trail-sakura-gugur', kind: 'trail', name: 'Daun Sakura Gugur', rarity: 'langka', color: '#ffb7d5' },
@@ -12490,6 +12490,34 @@
         var id = gachaState.equip[kind];
         return id && gachaState.owned[id] ? gachaItem(id) : null;
       }
+      /* PET EKSKLUSIF KARAKTER (Kathleen 2026-12-14):
+         pet ber-pairCharId cuma bisa diklik/dipakai
+         karakter pair-nya (Kucing Tolol = Milos).
+         Karakter lain: baris/kartu disabled + explain
+         di box-nya, equip ditolak di semua pintu
+         (panel PET, KOLEKSI, fusion, auto-equip gacha).
+         Lepas tetap boleh dari KOLEKSI biar tidak
+         terkunci selamanya di save lama. Pet eksklusif
+         berikutnya tinggal pasang pairCharId+pairDesc. */
+      function petPairChar(item) {
+        return item && item.kind === 'pet' && item.pairCharId
+          ? charById(item.pairCharId) : null;
+      }
+      function petLockedFor(item, c) {
+        var pair = petPairChar(item);
+        return pair && c && pair.id !== c.id ? pair : null;
+      }
+      function petPairName(item) {
+        var pair = petPairChar(item);
+        return pair ? (item.pairShort || pair.name) : '';
+      }
+      /* explain pendek: toast menu satu baris, tidak
+         boleh kepotong di tengah kata */
+      function petExclusiveExplain(item) {
+        return petPairChar(item)
+          ? item.name + ' cuma buat ' + petPairName(item)
+          : '';
+      }
       /* ---- GERBANG SKIN ----
          Skin cuma bisa dipakai kalau karakternya sudah
          unlock. Skin shard var2 + lore sudah dihapus
@@ -12579,8 +12607,16 @@
         }
         return item;
       }
-      function equipGachaItem(item, silent) {
+      function equipGachaItem(item, silent, forChar) {
         if (!item || !gachaState.owned[item.id]) return false;
+        /* pet eksklusif: pasang cuma buat karakter
+           pair-nya (panel PET = karakter yg dilihat,
+           pintu lain = karakter yg terbang); lepas
+           item yg sedang terpasang selalu boleh */
+        if (petLockedFor(item, forChar || selectedChar) &&
+            gachaState.equip[item.kind] !== item.id) {
+          return false;
+        }
         if (item.kind === 'character') return false; /* karakter dipilih di KARAKTER */
         if (item.kind === 'trail') {
           /* toggle beneran (fix Kathleen 2026-12-13: Jejak
@@ -12660,6 +12696,9 @@
       function koleksiEquipLabel(item) {
         if (!item || !gachaState.owned[item.id])
           return 'BELUM PUNYA';
+        var pairLock = petLockedFor(item, selectedChar);
+        if (pairLock && !isItemEquipped(item))
+          return 'EKSKLUSIF ' + petPairName(item).toUpperCase();
         if (item.kind === 'variant' && variantLockReason(item) &&
             !isItemEquipped(item))
           return 'TERKUNCI';
@@ -14005,6 +14044,15 @@
           if (owned && item.kind === 'accessory' && equipped &&
               !accessoryActive(charById(item.charId))) {
             footTxt = 'DIPAKAI · BASIC SAJA';
+          }
+          var cardPair = petPairChar(item);
+          if (cardPair) {
+            footTxt = petLockedFor(item, selectedChar)
+              ? 'EKSKLUSIF ' + petPairName(item).toUpperCase() +
+                (equipped ? ' · NONAKTIF' : '')
+              : 'PET EKSKLUSIF ' +
+                petPairName(item).toUpperCase() +
+                (equipped ? ' ✓' : '');
           }
           if (owned && item.kind === 'variant' &&
               variantLockReason(item)) {
@@ -16460,7 +16508,10 @@
         if (owlPetActive()) return OWL_PET_ITEM;
         if (setPetActive()) return SET_PET_ITEM;
         if (legendPetEquipped()) return { id: 'pet-legend-naga' };
-        return equippedItem('pet');
+        var eqPet = equippedItem('pet');
+        /* pet eksklusif karakter lain = tidak aktif:
+           tidak tampil, tidak dihitung rarity/skill */
+        return petLockedFor(eqPet, selectedChar) ? null : eqPet;
       }
       function setPetStartRun() {
         setPet.t = SET_PET_FIRST;
@@ -16957,8 +17008,9 @@
         } else if (pet.id === 'pet-siput-tempe') {
           /* merayap lambat: tertinggal jauh, mengejar pelan,
              posisi lebih rendah seperti merayap di udara */
-          ty += 16 + Math.sin(uiTime * 1.4) * 3;
-          tx -= 30;
+          ty += (state === 'title' ? 6 : 16) +
+                Math.sin(uiTime * 1.4) * 3;
+          tx -= state === 'title' ? 6 : 30;
           k = 7.5; d = 5.2;
         } else if (pet.id === 'pet-kunang') {
           /* kunang melayang acak: dart kecil tak beraturan */
@@ -17243,8 +17295,11 @@
              keluar frame showcase */
           var scM = menuLayout().showcase;
           var halfWM = petRenderW(pet) / 2;
+          /* reserve ui(112) menu vertikal lama DIHAPUS:
+             itu yang mendorong pet ke tengah bawah hero
+             (screenshot drone di bawah kuda Suki) */
           tx = clamp(tx, scM.x + halfWM + 6,
-                     scM.x + scM.w - ui(112) - halfWM);
+                     scM.x + scM.w - ui(6) - halfWM);
           ty = clamp(ty, scM.y + petRenderH(pet) / 2 + 4,
                      scM.y + scM.h - petRenderH(pet) / 2 - 6);
         }
@@ -18253,8 +18308,12 @@
         drawMenuButton(page.buttons[2],
           'TUKAR SEMUA x' + dupes, false);
         ctx.globalAlpha = 1;
+        var fusionPairLock = petLockedFor(item, selectedChar);
         drawMenuButton(page.buttons[3],
-          isItemEquipped(item) ? 'LEPAS ITEM' : 'PAKAI ITEM', false);
+          isItemEquipped(item) ? 'LEPAS ITEM'
+            : fusionPairLock
+              ? 'EKSKLUSIF ' + petPairName(item).toUpperCase()
+              : 'PAKAI ITEM', false);
         drawMenuButton(page.back, '← KOLEKSI', false);
       }
 
@@ -22070,6 +22129,7 @@
             if (favK && favK.id === 'sepuh-sakti' &&
                 sepuhLegendEquipped(favK)) pet = KURA_PET_ITEM;
           } catch (e) {}
+          if (pet && petLockedFor(pet, fav)) pet = null;
           if (pet) {
             var keepCtx3 = ctx; ctx = c;
             /* pet di kiri-bawah art, kotak di-fit biar tidak
@@ -22713,10 +22773,13 @@
          (LIST SKIN + slot AKSESORIS), pet lewat KOLEKSI. */
       function menuLayout() {
         var eventOn = !!(calendarToday() || jumatKliwonActive());
+        var heroPetNow = typeof activePet === 'function'
+          ? activePet() : null;
         var heroKey = selectedChar.id + '|' +
           currentSkinKey(selectedChar) + '|' +
           (accessoryActive(selectedChar) ? 'acc' : '') +
-          (charGoldOn(selectedChar) ? 'emas' : '');
+          (charGoldOn(selectedChar) ? 'emas' : '') + '|' +
+          (heroPetNow ? heroPetNow.id : '');
         if (cachedTitleGeom && cachedTitleGeom.W === W &&
             cachedTitleGeom.playH === playH &&
             cachedTitleGeom.tab === menuTab &&
@@ -22791,16 +22854,47 @@
           var dh0 = charDrawH(), dw0 = charDrawW();
           var scale = Math.min(slotH / (dh0 * hf),
                                freeW / (dw0 * wf));
+          /* KOMPOSISI LANDING KARAKTER+PET SATU RUMUS
+             (Kathleen 2026-12-14, screenshot Suki+drone
+             kegedean nempel di bawah kuda): pet di sisi
+             kanan-bawah hero, kaki pet sejajar kaki hero,
+             lebar pet (rasio spesies x wk x tinggi hero)
+             ikut dihitung di skala — komposisi utuh
+             ditengahkan di showcase, pet tidak lagi
+             menimpa badan/kaki karakter dan tidak keluar
+             frame. Naga riding + Hantu Putih orbit
+             dikecualikan (geraknya memang mengelilingi/
+             menggendong hero). Tanpa pet: hero tengah. */
+          var compPet = heroPetNow &&
+            heroPetNow.id !== 'pet-legend-naga' &&
+            heroPetNow.id !== 'pet-hantu-putih'
+            ? heroPetNow : null;
+          var petGap = ui(18);
+          var petRatioW = 0;
+          if (compPet) {
+            var compSp = petSpecies(compPet);
+            petRatioW = compSp.ratio * (compSp.wk || 1.3);
+            scale = Math.min(scale,
+              (freeW - petGap) / (dw0 * wf + petRatioW * dh0));
+          }
           g.previewScale = scale;
           g.heroH = dh0 * scale;
           g.heroW = dw0 * scale;
-          g.heroTop = sc.y + ui(12);
-          g.heroBottom = sc.y + sc.h - ui(12);
-          /* tengah panggung persis (reserve simetris) */
-          g.previewX = freeX + freeW / 2;
+          var compPetW = compPet ? petRatioW * g.heroH : 0;
+          var compPetH = compPet
+            ? petSpecies(compPet).ratio * g.heroH : 0;
+          var compW = g.heroW +
+            (compPet ? petGap + compPetW : 0);
+          var compX = freeX + (freeW - compW) / 2;
+          g.previewX = compX + g.heroW / 2;
           g.previewY = sc.y + sc.h / 2 + bob * 0.3;
-          g.petAnchor = { x: sc.x + sc.w - ui(52),
-                          y: sc.y + sc.h - ui(34) };
+          g.heroTop = g.previewY - g.heroH / 2;
+          g.heroBottom = g.previewY + g.heroH / 2;
+          g.petAnchor = compPet
+            ? { x: compX + g.heroW + petGap + compPetW / 2,
+                y: g.heroBottom - compPetH / 2 }
+            : { x: sc.x + sc.w - ui(52),
+                y: sc.y + sc.h - ui(34) };
         }
         function gridTiles(ids, x, y, w, h, cols) {
           var gap = ui(6);
@@ -22868,20 +22962,22 @@
           if (menuTab === 'beranda') {
             g.subHead = null;
             var gapB = ui(5);
+            var gapMainB = gapB + ui(6); /* bayangan pill MAIN */
             var plateH = clamp(availH * 0.26, ui(52), ui(84));
             var ctaH = clamp(availH * 0.20, ui(42), ui(64));
             var chalH = clamp(availH * 0.21, ui(42), ui(64));
             var rowH = Math.max(ui(44),
-              availH - plateH - ctaH - chalH - gapB * 4);
+              availH - plateH - ctaH - chalH - gapB * 3 -
+              gapMainB);
             var slackL = Math.max(0, availH - plateH - ctaH -
-              chalH - rowH - gapB * 4);
+              chalH - rowH - gapB * 3 - gapMainB);
             var yy = headerH + gapB + slackL / 2;
             plateGeom(px, yy, pw2, plateH);
             yy += plateH + gapB;
             var mainWL = Math.min(pw2 * 0.86, ui(340));
             g.buttons = [mk('main', px + (pw2 - mainWL) / 2,
                             yy, mainWL, ctaH)];
-            yy += ctaH + gapB;
+            yy += ctaH + gapMainB;
             g.buttons = g.buttons.concat(
               purposeGeom(px, yy, pw2, rowH, chalH, gapB));
             g.zones.plate = plateH / playH;
@@ -22933,12 +23029,19 @@
           g.titleX = ui(14); g.titleY = headerH / 2;
           g.statsX = W / 2;
           var gapP0 = ui(11);
+          /* gap MAIN -> STORY/MULTIPLAYER lebih lega:
+             bayangan 3D pill MAIN makan ~ui(6), jadi
+             gap mentahnya ditambah biar napas visualnya
+             sama kayak gap antar box lain (Kathleen
+             2026-12-14) */
+          var gapMainP = gapP0 + ui(6);
           var plateHP = Math.max(ui(84), playH * 0.118);
           var mainHP = Math.max(ui(64), playH * 0.092);
           var rowHP = Math.max(ui(118), playH * 0.158);
           var chalHP = Math.max(ui(72), playH * 0.102);
           var heroH = playH - tabH - headerH - plateHP -
-                      mainHP - rowHP - chalHP - gapP0 * 5;
+                      mainHP - rowHP - chalHP - gapP0 * 4 -
+                      gapMainP;
           heroH = Math.max(ui(120), heroH);
           g.showcase = { x: px0, y: headerH, w: pw, h: heroH };
           g.quoteY = headerH + ui(16);
@@ -22949,7 +23052,7 @@
           var mainWP = Math.min(pw * 0.82, ui(340));
           g.buttons = [mk('main', (W - mainWP) / 2, yP,
                           mainWP, mainHP)];
-          yP += mainHP + gapP0;
+          yP += mainHP + gapMainP;
           g.buttons = g.buttons.concat(
             purposeGeom(px0, yP, pw, rowHP, chalHP, gapP0));
           g.tabBar = { x: 0, y: playH - tabH, w: W, h: tabH };
@@ -37558,11 +37661,22 @@
                   skinListOpen = true;
                   sfxSelect();
                 } else if (r.id.indexOf('pet:') === 0) {
-                  if (gachaState.owned[r.item.id]) {
-                    equipGachaItem(r.item);
+                  if (petLockedFor(r.item, bc)) {
+                    /* pet eksklusif bukan pair: tidak bisa
+                       diklik buat pakai, cuma explain */
+                    tone(170, 115, 0.10, 'triangle', 0.08);
+                    showToast('PET EKSKLUSIF',
+                      petExclusiveExplain(r.item));
+                  } else if (gachaState.owned[r.item.id]) {
+                    equipGachaItem(r.item, false, bc);
                   } else {
-                    showToast('PET', r.item.name +
-                      ' belum punya — jatuh dari Gacha.');
+                    showToast(petPairChar(r.item)
+                        ? 'PET EKSKLUSIF' : 'PET',
+                      petPairChar(r.item)
+                        ? petExclusiveExplain(r.item) +
+                          ' · dari Gacha'
+                        : r.item.name +
+                          ' belum punya — jatuh dari Gacha.');
                     sfxSelect();
                   }
                 } else if (r.id.indexOf('acc:') === 0) {
@@ -37965,6 +38079,10 @@
                               isItemEquipped(kitem) && kitem.lore
                                 ? kitem.lore : kitem.name);
                   }
+                } else if (eLab.indexOf('EKSKLUSIF') === 0) {
+                  tone(170, 115, 0.10, 'triangle', 0.08);
+                  showToast('PET EKSKLUSIF',
+                    petExclusiveExplain(kitem));
                 } else if (eLab === 'TERKUNCI') {
                   tone(170, 115, 0.10, 'triangle', 0.08);
                   showToast('SKIN TERKUNCI',
@@ -38025,6 +38143,12 @@
                 showToast('SKIN TERKUNCI',
                           kitem.name + ' · ' +
                           variantLockReason(kitem));
+              } else if (gachaState.owned[kitem.id] &&
+                         petLockedFor(kitem, selectedChar) &&
+                         !isItemEquipped(kitem)) {
+                tone(170, 115, 0.10, 'triangle', 0.08);
+                showToast('PET EKSKLUSIF',
+                  petExclusiveExplain(kitem));
               } else if (gachaState.owned[kitem.id] &&
                          kitem.kind === 'character') {
                 /* karakter LEGEND: tap = langsung pakai dia */
@@ -38103,7 +38227,11 @@
                   if (fitem) {
                     var fLock = fitem.kind === 'variant'
                       ? variantLockReason(fitem) : null;
-                    if (fLock && !isItemEquipped(fitem)) {
+                    if (petLockedFor(fitem, selectedChar) &&
+                        !isItemEquipped(fitem)) {
+                      fusionMsg = petExclusiveExplain(fitem);
+                      tone(170, 115, 0.10, 'triangle', 0.08);
+                    } else if (fLock && !isItemEquipped(fitem)) {
                       fusionMsg = 'terkunci: ' + fLock;
                       tone(170, 115, 0.10, 'triangle', 0.08);
                     } else {
@@ -52921,14 +53049,16 @@
          Naga Iblis tidak digambar follow (sheet riding). */
       function heroPetFor(c) {
         var picked = equippedItem('pet');
-        /* SEMUA pet yang bisa dipick di panel PET tampil
-           di hero, termasuk Kucing Tolol di karakter
-           selain Milos (tampilan hero saja; skill TOLOL
-           + follow in-game tetap eksklusif Milos).
+        /* Pet pick tampil di hero, KECUALI pet eksklusif
+           karakter: Kucing Tolol cuma tampil di samping
+           Milos (Kathleen 2026-12-14, membalikkan
+           tampilan hero 1141) — karakter lain kembali
+           ke pet set skin-nya / tanpa pet.
            Naga Iblis bukan item panel PET (eksklusif skin
            season, sheet riding) jadi tidak ada pick yang
            tidak bisa ditampilkan. */
-        if (picked && picked.id !== 'pet-legend-naga')
+        if (picked && picked.id !== 'pet-legend-naga' &&
+            !petLockedFor(picked, c))
           return picked;
         if (gerhanaEquipped(c)) return RAVEN_PET_ITEM;
         if (sepuhLegendEquipped(c)) return KURA_PET_ITEM;
@@ -53465,19 +53595,36 @@
             var it = r.item;
             var owned = !!gachaState.owned[it.id];
             var on = isItemEquipped(it);
+            var pair = petPairChar(it);
+            var pairLock = petLockedFor(it, c);
+            /* pet eksklusif: explain selalu di box-nya;
+               bukan pair = disabled (redup + tag
+               EKSKLUSIF), tidak bisa diklik buat pakai */
             drawListRowV6(r, { petId: it.id, title: it.name,
-              sub: owned
-                ? 'Pet kosmetik · nemenin terbang'
-                : 'Belum punya · jatuh dari Gacha',
-              tag: on ? 'TERPASANG'
+              sub: pairLock
+                ? 'Pet eksklusif ' + petPairName(it) + ' · ' +
+                  (owned
+                    ? 'cuma ' + petPairName(it) + ' yang bisa pakai'
+                    : 'belum punya · jatuh dari Gacha')
+                : pair
+                  ? 'Pet eksklusif ' + petPairName(it) + ' · ' +
+                    (owned
+                      ? (it.pairDesc || 'nemenin terbang')
+                      : 'belum punya · jatuh dari Gacha')
+                  : owned
+                    ? 'Pet kosmetik · nemenin terbang'
+                    : 'Belum punya · jatuh dari Gacha',
+              tag: pairLock ? 'EKSKLUSIF'
+                : on ? 'TERPASANG'
                 : owned ? 'PAKAI'
                 : RARITY[it.rarity].label.toUpperCase(),
-              tagGold: !owned, dim: !owned });
+              tagGold: !!pairLock || !owned,
+              dim: !!pairLock || !owned });
           } else if (r.id === 'pet-note') {
             ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
             ctx.fillStyle = '#a8a1cc';
             ctx.textAlign = 'center';
-            wrapText('Pet biasa kosmetik doang, dapatnya dari Gacha. Skill cuma pet eksklusif LEGEND ke atas.',
+            wrapText('Pet biasa kosmetik doang, dapatnya dari Gacha. Pet eksklusif cuma bisa diklik & dipakai karakter pair-nya.',
               r.w - ui(40), 2).forEach(function (ln, i) {
               ctx.fillText(ln, r.centerX,
                            r.y + ui(14) + i * ui(16));
@@ -55376,6 +55523,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ PET EKSKLUSIF KARAKTER + KOMPOSISI LANDING (build 1142, perintah Kathleen): Kucing Tolol sekarang beneran pet eksklusif Milos — di panel PET karakter lain box-nya redup ber-tag EKSKLUSIF dengan penjelasan "Pet eksklusif Milos · cuma Milos yang bisa pakai" dan tidak bisa diklik buat pakai (klik cuma memunculkan penjelasan); di karakter Milos box-nya menjelaskan skill teriak TOLOL stun dan bisa dipasang/dilepas seperti biasa. Gerbang yang sama berlaku di KOLEKSI (tombol EKSKLUSIF MILOS + keterangan di kartu), fusion, dan auto-equip gacha; hero menu Karakter, kartu pemain, Beranda, dan in-game cuma menampilkan Kucing Tolol di samping Milos. Landing page juga diatur ulang satu rumus komposisi karakter+pet: lebar pet ikut dihitung di skala hero, pet duduk di sisi kanan-bawah hero dengan kaki sejajar dan jarak aman, komposisi utuh ditengahkan — drone tidak lagi kegedean menimpa kaki kuda Suki di tengah. Pet eksklusif berikutnya tinggal ditandai pair karakternya dan otomatis ikut aturan ini. Gap tombol MAIN ke dua box STORY/MULTIPLAYER di bawahnya juga dilegakan biar napas visualnya sama kayak gap antar box lain (bayangan pill MAIN tidak lagi makan jarak), portrait dan landscape',
           '★ FIX PROPORSI KARAKTER + PICK SKIN/PET (build 1141, laporan Kathleen): hero menu Karakter sekarang satu rumus — tinggi karakter = unit panggung x drawH karakternya (Fuad/Iwak mungil, Milos/Kecap menjulang, LEGEND ikut pengali in-game-nya), tidak ada lagi karakter raksasa memenuhi box; pet hero = rasio spesies x tinggi karakter yang tampil (rumus pet permanen) dan nempel di kaki karakter di dalam elips lantai. Kartu pick skin menggambar art skin ITU SENDIRI (Basic tetap Basic walau LEGEND terpasang, tiap rarity beda tampilan), ukuran kartu ikut rumus yang sama, tap skin terkunci = hero preview art skin itu. Pick pet di panel PET langsung mengganti pet yang tampil di hero. Death panel semua karakter+skin dihidupkan: art di-crop-fit dari bbox alpha aslinya (figur tumbang/wisp dissolve tidak lagi kecil di tengah ruang kosong), frame death/idle sheet berputar pingpong di panel (Ambatron basic+ Hijau, Raja Kuburan, Sepuh Mahaguru, Gerhana, Mas Amba, Leviathan, King Eja, Ratu Kliwon, Roh Putri Bulan, Milos, Reza, Reza Kecap), sprite statis bob+sway+napas, partikel debu/asap naik di kotak art, panel portrait menyusut mengikuti art lebar (Fuad/Iwak) tidak menyisakan ruang kosong, sayap+awan HambaTuhan ikut panel solo, Ambalamuse LEGEND panel mati pakai art LEGEND-nya. Bubble switch Musik/Efek Suara di Profil dihapus (dobel sama slider Pengaturan Suara — sekarang slider satu-satunya kontrol suara, nilai volume tidak lagi kereset 0/100), kartu Double-Tap dobel di submenu Pengaturan juga dihapus (switch-nya tetap di Profil). Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ FIX 10 BUG MENU + HISTORY GACHA (build 1140, dari screenshot audit Kathleen): (1) art karakter menu Karakter tidak gepeng lagi — rasio gambar frame LEGEND/varian yang benar, pet masuk di dalam lingkaran lantai hero; (2) ikon aksesoris per item (syal, topi chef, mahkota, pita, medali, antena, lentera, dll), tidak headset semua; (3) animasi pet di-fit ke frame tile/hero/kartu, tidak keluar kotak; (4) kartu skin karakter proporsional lebih gede; (5) font Beranda tidak keluar box kartu STORY/MULTIPLAYER/CHALLENGE; (6) font mesin Gacha di-fit ke frame + HISTORY HASIL TARIKAN TERAKHIR tampil di menu Gacha yang sama (10 reward terakhir, BARU/DUPLIKAT, tersimpan); (7) grafik Profil 7 hari tidak ditimpa angka bar tertinggi; (8) Kartu Pemain ditata ulang: ornamen frame cuma di sudut, bubble nama tengah pill, art favorit hidup beranimasi + pet tidak nabrak, stats + footer di-fit; (9) trail/partikel pocong tidak nembus lagi ke Profil/Harian/Pengaturan, avatar Profil utuh di dalam lingkaran; (10) sheet Mulai Main box tidak tabrakan, jarak + font rapi. Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ MENU V6 PERSIS TEST 10/10 (build 1139, fix audit satu-satu dari Kathleen): semua menu disamakan ke menu test yang direvisi — latar langit violet Rongawi + bintang + bulan + bukit di semua halaman menu (frame VM cuma di gameplay), font Bricolage Grotesque + Plus Jakarta Sans, ikon satu set (mask karakter, kapsul gacha, pedang multiplayer, tengkorak Boss, dadu Rogue, perisai Raid), nav bawah 5 pintu persis test dengan pill emas di ikon aktif. Cara kerja tiap anchor sama: tap MAIN/mode/chapter membuka sheet tujuan (tujuan, deskripsi, chip, karakter+skin+skill yang dipakai) lalu MULAI jalan beneran, NANTI AJA/scrim/Esc/geser turun menutup. KARAKTER persis test: hero + pet animasi, DUNIA, panah/geser buat browse 13 karakter tanpa langsung equip, tombol PAKAI/SEDANG DIPAKAI, progress karakter berikutnya, kartu SKILL TAP, segmented SKIN/PET/AKSESORIS (rarity baris sendiri di atas thumbnail, skin terkunci tap = preview + kotak klaim/shard, pet + aksesoris tap = pakai/lepas). GACHA persis test: TARIK 1x dan TARIK 10x beneran (10 pull biasa 20 tempe/pull tanpa diskon, pity/odds sama, reveal hasil terbaik), jaminan epik + pity LEGEND, ISI GACHA, odds jujur. STORY jadi daftar CHAPTER bernomor + bintang + tag SELESAI/LANJUT/TERKUNCI. HARIAN: banner misi + MISI HARI INI dengan check/progress/KLAIM beneran, season/komunitas/liga/kalender di bawahnya. PROFIL: avatar, nama, 3 stat, AKUN (nama leaderboard, leaderboard global), PENGATURAN switch Musik/Efek/Double-Tap yang berfungsi. Toast pill krem, scroll per halaman diingat, tap tab aktif balik ke atas. Tidak ada menu dobel (koleksi cuma lewat Profil), tidak ada klik kosong. Gameplay, physics, hitbox, unlock, harga, ekonomi sama persis',
@@ -57934,6 +58082,28 @@
             })
           };
         },
+        /* QA 1142: baris panel PET + status eksklusif
+           buat karakter yg sedang dilihat */
+        qaPetPanel: function () {
+          var page = charPageLayout();
+          var c = browseChar();
+          return {
+            charId: c.id, selectedId: selectedChar.id,
+            rows: page.panelItems.filter(function (r) {
+              return r.id.indexOf('pet:') === 0;
+            }).map(function (r) {
+              var pair = petPairChar(r.item);
+              var scr = toScreen(r);
+              return { id: r.item.id, x: scr.x, y: scr.y,
+                w: scr.w, h: scr.h, centerX: scr.centerX,
+                centerY: scr.centerY,
+                owned: !!gachaState.owned[r.item.id],
+                equipped: isItemEquipped(r.item),
+                pairId: pair ? pair.id : null,
+                locked: !!petLockedFor(r.item, c) };
+            })
+          };
+        },
         qaSelectChar: function (id) {
           selectCharacter(id);
           return selectedChar.id;
@@ -59106,7 +59276,11 @@
                         y: menuLayout().previewY,
                         w: menuLayout().heroW,
                         h: menuLayout().heroH,
-                        scale: menuLayout().previewScale },
+                        scale: menuLayout().previewScale,
+                        petAnchor: menuLayout().petAnchor,
+                        petX: petPos.x, petY: petPos.y,
+                        activePetId: activePet()
+                          ? activePet().id : null },
             hujan: { t: hujan.t, caught: hujan.caught,
                      items: hujan.items.length, fired: hujan.fired },
             trails: { owned: Object.keys(ownedTrails),
