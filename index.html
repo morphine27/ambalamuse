@@ -6426,7 +6426,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-suki-gerhana-fullpack-limited';
+      var BUILD_VERSION = '2026.12.14-gerhana-balok-blueprint';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -29119,50 +29119,433 @@
         }
         ctx.globalAlpha = 1;
       }
-      /* rintangan gerbang tulang/nisan bermata merah,
-         digambar di dalam rect solid rintangan */
+      /* RINTANGAN BALOK TULANG GERHANA — blueprint Kathleen
+         OBST_BP_001 v1.0 (disetujui "lumayan" 2026-12-14,
+         gantiin rect gelap jelek + pilar rusuk percobaan
+         pertama). Tiap rintangan = BALOK pilar tulang
+         persegi sesuai blueprint: rangka balok batang
+         tulang horizontal bertumpuk selebar pilar dengan
+         ujung berbenjol, tulang silang di sudut tepi
+         celah, tengkorak putih besar bermata merah
+         menyala tertanam di badan balok (mata ngikutin
+         pemain, berkedip, rahang bergetar pas dekat)
+         diapit api gerhana merah di kedua sisi kepala,
+         rantai baja vertikal 8+ segmen di kedua sisi
+         balok berayun halus, tengkorak kecil tergantung
+         di rantai, femur silang diagonal, urat bara di
+         backing hitam-merah darah. Modul balok berulang
+         sepanjang pilar. Siluet profil 'gerhana' persegi
+         = hitbox; api + ujung rantai di luar siluet
+         pemaaf. Palette blueprint: hitam legam, merah
+         darah, putih tulang. */
       function drawGerhanaObstacle(ob, isTop) {
         var x = ob.x, w = ob.w;
         var edgeY = obstacleEdgeY(ob, isTop);
+        var dir = isTop ? -1 : 1;
         var h = obstacleH(ob, isTop);
-        var top = isTop ? edgeY - h : edgeY;
+        var seed = obstacleSeedOf(ob, isTop);
+        var variant = obstacleVariantOf(ob, isTop);
+        var prof = obstacleProfile('gerhana', variant, isTop,
+                                   seed);
+        var prox = obstacleProx(ob);
+        var cx = x + w / 2;
+        var u = w / 100; /* satuan desain: lebar 100 */
+        function rnd(k) {
+          return hash1(seed * 0.137 + k * 17.31);
+        }
+        function halfAt(d) {
+          return profileAt(prof, d).half * w / 2;
+        }
+        var BONE_HI = '#fbf4e2', BONE = '#ece0c4',
+            BONE_LO = '#c4ab7f', BONE_DK = '#8a7350',
+            INK = '#1d0a12';
+        var eyePulse = 0.72 + 0.28 *
+          Math.sin(time * (2.6 + prox * 4.5) + seed);
+        var blinkPh = (time * 0.21 + rnd(77)) % 1;
+        var eyeOpen = blinkPh > 0.972 ? 0.12 : 1;
+        var lookX = obFocus.x < -1000 ? 0
+          : clamp((obFocus.x - cx) / 240, -1, 1);
+        var lookY = obFocus.x < -1000 ? 0
+          : clamp((obFocus.y - (edgeY + dir * 168 * u)) / 240,
+                  -1, 1);
+        var flames = []; /* {x,d,s} lokal, digambar dunia */
+
+        /* aura merah di belakang balok, menguat pas dekat */
         ctx.save();
-        var g = ctx.createLinearGradient(x, 0, x + w, 0);
-        g.addColorStop(0, '#160409');
-        g.addColorStop(0.5, '#33101c');
-        g.addColorStop(1, '#12030a');
-        ctx.fillStyle = g;
-        ctx.fillRect(x, top, w, h);
-        /* rusuk tulang horizontal */
-        ctx.strokeStyle = 'rgba(232,220,195,0.55)';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        for (var ry = top + 26; ry < top + h - 8; ry += 44) {
+        ctx.globalAlpha = 0.07 + prox * 0.13;
+        ctx.fillStyle = '#ff2e2e';
+        silhouettePath(ob, isTop, prof, 6 + prox * 7);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(5, 7);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.fill();
+        ctx.restore();
+
+        /* backing balok hitam-merah darah + urat bara */
+        ctx.save();
+        silhouettePath(ob, isTop, prof, 0);
+        ctx.clip();
+        var bg = ctx.createLinearGradient(x, 0, x + w, 0);
+        bg.addColorStop(0, '#12030a');
+        bg.addColorStop(0.30, '#330b18');
+        bg.addColorStop(0.55, '#471222');
+        bg.addColorStop(0.80, '#2a0813');
+        bg.addColorStop(1, '#0d0207');
+        ctx.fillStyle = bg;
+        ctx.fillRect(x - 14, Math.min(edgeY, edgeY + dir * h),
+                     w + 28, h);
+        for (var ci = 0; ci < 6; ci++) {
+          var crx = x + w * (0.14 + rnd(ci + 3) * 0.72);
+          var crd = 40 + rnd(ci + 9) * Math.max(60, h - 120);
+          ctx.strokeStyle = 'rgba(255,64,40,' +
+            ((0.20 + prox * 0.38) * eyePulse) + ')';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(x + 5, ry);
-          ctx.quadraticCurveTo(x + w / 2, ry + 12,
-                               x + w - 5, ry);
+          ctx.moveTo(crx, edgeY + dir * crd);
+          ctx.lineTo(crx + (rnd(ci + 13) - 0.5) * 28,
+                     edgeY + dir * (crd + 48));
+          ctx.lineTo(crx + (rnd(ci + 17) - 0.5) * 38,
+                     edgeY + dir * (crd + 98));
           ctx.stroke();
         }
-        /* tulang vertikal tengah + mata merah di tepi celah */
-        ctx.strokeStyle = 'rgba(232,220,195,0.75)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(x + w / 2, top + 4);
-        ctx.lineTo(x + w / 2, top + h - 4);
-        ctx.stroke();
-        var eyeY = isTop ? edgeY - 20 : edgeY + 20;
-        ctx.fillStyle = '#ff2e2e';
-        ctx.shadowColor = 'rgba(255,46,46,0.95)';
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        ctx.arc(x + w / 2, eyeY, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        /* tepi celah merah menyala */
-        ctx.fillStyle = 'rgba(255,46,46,0.85)';
-        ctx.fillRect(x, isTop ? edgeY - 4 : edgeY, w, 4);
+        for (var mi = 0; mi < 6; mi++) {
+          ctx.fillStyle = mi % 2
+            ? 'rgba(0,0,0,0.36)' : 'rgba(120,20,32,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(x + rnd(mi + 21) * w,
+                      edgeY + dir * (36 + rnd(mi + 27) *
+                        Math.max(50, h - 72)),
+                      11 + rnd(mi + 31) * 17,
+                      6 + rnd(mi + 37) * 9,
+                      rnd(mi) * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
+
+        /* ---- ruang lokal balok: origin tepi celah,
+           +y masuk ke badan rintangan ---- */
+        ctx.save();
+        ctx.translate(cx, edgeY);
+        ctx.scale(1, dir);
+
+        function bonePath(build, thick) {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = thick + 3.4 * u;
+          ctx.beginPath(); build(); ctx.stroke();
+          ctx.strokeStyle = BONE;
+          ctx.lineWidth = thick;
+          ctx.beginPath(); build(); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,250,235,0.4)';
+          ctx.lineWidth = Math.max(1.2, thick * 0.34);
+          ctx.beginPath(); build(); ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        function knob(kx, ky, r) {
+          var kg = ctx.createRadialGradient(
+            kx - r * 0.35, ky - r * 0.35, r * 0.2,
+            kx, ky, r * 1.15);
+          kg.addColorStop(0, BONE_HI);
+          kg.addColorStop(0.65, BONE);
+          kg.addColorStop(1, BONE_LO);
+          ctx.fillStyle = kg;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.8 * u;
+          ctx.beginPath();
+          ctx.arc(kx, ky, r, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        }
+        function femur(x1, y1, x2, y2, thick) {
+          bonePath(function () {
+            ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+          }, thick);
+          var dx = x2 - x1, dy = y2 - y1;
+          var len = Math.max(1, Math.hypot(dx, dy));
+          var px = -dy / len, py = dx / len;
+          var kr = thick * 0.80;
+          knob(x1 + px * kr * 0.72, y1 + py * kr * 0.72, kr);
+          knob(x1 - px * kr * 0.72, y1 - py * kr * 0.72, kr);
+          knob(x2 + px * kr * 0.72, y2 + py * kr * 0.72, kr);
+          knob(x2 - px * kr * 0.72, y2 - py * kr * 0.72, kr);
+        }
+        function skull(sx, sy, s, mini) {
+          var i;
+          var sg = ctx.createLinearGradient(
+            sx - s, sy - s, sx + s * 0.7, sy + s * 1.2);
+          sg.addColorStop(0, BONE_HI);
+          sg.addColorStop(0.55, '#f3e9d2');
+          sg.addColorStop(0.85, BONE);
+          sg.addColorStop(1, BONE_LO);
+          ctx.fillStyle = sg;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.6 * u;
+          ctx.beginPath();
+          ctx.moveTo(sx - s * 0.54, sy + s * 0.98);
+          ctx.quadraticCurveTo(sx - s * 0.90, sy + s * 0.55,
+                               sx - s * 0.94, sy - s * 0.05);
+          ctx.quadraticCurveTo(sx - s * 0.94, sy - s * 0.92,
+                               sx, sy - s * 1.04);
+          ctx.quadraticCurveTo(sx + s * 0.94, sy - s * 0.92,
+                               sx + s * 0.94, sy - s * 0.05);
+          ctx.quadraticCurveTo(sx + s * 0.90, sy + s * 0.55,
+                               sx + s * 0.54, sy + s * 0.98);
+          ctx.quadraticCurveTo(sx, sy + s * 1.22,
+                               sx - s * 0.54, sy + s * 0.98);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          [-1, 1].forEach(function (sd) {
+            ctx.fillStyle = 'rgba(160,135,95,0.26)';
+            ctx.beginPath();
+            ctx.ellipse(sx + sd * s * 0.72, sy - s * 0.28,
+                        s * 0.20, s * 0.42, sd * 0.3,
+                        0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.strokeStyle = 'rgba(60,42,28,0.85)';
+          ctx.lineWidth = 1.5 * u;
+          ctx.beginPath();
+          ctx.moveTo(sx - s * 0.30, sy - s * 0.98);
+          ctx.lineTo(sx - s * 0.16, sy - s * 0.62);
+          ctx.lineTo(sx - s * 0.34, sy - s * 0.38);
+          ctx.moveTo(sx - s * 0.16, sy - s * 0.62);
+          ctx.lineTo(sx + s * 0.04, sy - s * 0.50);
+          ctx.stroke();
+          [-1, 1].forEach(function (sd) {
+            var ex = sx + sd * s * 0.38, ey = sy + s * 0.10;
+            ctx.fillStyle = '#12040a';
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, s * 0.21, s * 0.27,
+                        sd * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+            var eg = ctx.createRadialGradient(
+              ex, ey, 1, ex, ey, s * 0.44);
+            eg.addColorStop(0, 'rgba(255,46,46,' +
+              (0.55 * eyePulse * eyeOpen) + ')');
+            eg.addColorStop(1, 'rgba(255,46,46,0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.arc(ex, ey, s * 0.44, 0, Math.PI * 2);
+            ctx.fill();
+            var pr = s * (mini ? 0.13 : 0.15) *
+                     (0.8 + prox * 0.45);
+            ctx.fillStyle = '#ff2e2e';
+            ctx.beginPath();
+            ctx.ellipse(ex + lookX * s * 0.09,
+                        ey + dir * lookY * s * 0.08,
+                        pr, pr * eyeOpen, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,214,196,' +
+              (0.85 * eyeOpen) + ')';
+            ctx.beginPath();
+            ctx.arc(ex + lookX * s * 0.09 - pr * 0.3,
+                    ey + dir * lookY * s * 0.08 - pr * 0.35,
+                    pr * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(52,34,24,0.9)';
+            ctx.lineWidth = Math.max(2.6, s * 0.11);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(ex - sd * s * 0.26, ey - s * 0.30);
+            ctx.lineTo(ex + sd * s * 0.24, ey - s * 0.42);
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+          });
+          ctx.fillStyle = '#16060d';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + s * 0.34);
+          ctx.lineTo(sx + s * 0.16, sy + s * 0.66);
+          ctx.lineTo(sx - s * 0.16, sy + s * 0.66);
+          ctx.closePath(); ctx.fill();
+          [-1, 1].forEach(function (sd) {
+            bonePath(function () {
+              ctx.moveTo(sx + sd * s * 0.88, sy + s * 0.34);
+              ctx.quadraticCurveTo(
+                sx + sd * s * 0.62, sy + s * 0.62,
+                sx + sd * s * 0.40, sy + s * 0.72);
+            }, Math.max(2.6, s * 0.11));
+          });
+          var jaw = prox > 0.55
+            ? Math.sin(time * 34 + seed) * prox * 1.6 * u
+            : 0;
+          ctx.fillStyle = BONE_LO;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2 * u;
+          rr(sx - s * 0.46, sy + s * 0.74 + jaw,
+             s * 0.92, s * 0.40, s * 0.14);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = BONE_HI;
+          rr(sx - s * 0.40, sy + s * 0.78 + jaw,
+             s * 0.80, s * 0.30, s * 0.10);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(70,50,32,0.85)';
+          ctx.lineWidth = 1.5 * u;
+          for (i = -3; i <= 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(sx + i * s * 0.115,
+                       sy + s * 0.78 + jaw);
+            ctx.lineTo(sx + i * s * 0.115,
+                       sy + s * 1.08 + jaw);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.moveTo(sx - s * 0.40, sy + s * 0.93 + jaw);
+          ctx.lineTo(sx + s * 0.40, sy + s * 0.93 + jaw);
+          ctx.stroke();
+          [-1, 1].forEach(function (sd) {
+            ctx.fillStyle = BONE_HI;
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 1.4 * u;
+            ctx.beginPath();
+            ctx.moveTo(sx + sd * s * 0.34,
+                       sy + s * 0.76 + jaw);
+            ctx.lineTo(sx + sd * s * 0.42,
+                       sy + s * 0.76 + jaw);
+            ctx.lineTo(sx + sd * s * 0.38,
+                       sy + s * 0.98 + jaw);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          });
+        }
+        function beam(d, lenK, thick) {
+          var half = halfAt(d / u) * lenK;
+          femur(-half, d, half, d, thick);
+        }
+        function cornerCross(sd, d) {
+          var kx = sd * halfAt(d / u) * 0.84;
+          femur(kx - 13 * u, d - 11 * u,
+                kx + 13 * u, d + 11 * u, 6 * u);
+          femur(kx + 13 * u, d - 11 * u,
+                kx - 13 * u, d + 11 * u, 6 * u);
+        }
+
+        /* modul balok berulang tiap 330u: balok tulang
+           horizontal di tepi celah -> tengkorak berapi ->
+           tengkorak kecil di rantai -> femur silang */
+        for (var seg = 0; seg * 330 * u < h + 330 * u;
+             seg++) {
+          var y0 = seg * 330 * u;
+          if (y0 > h + 40 * u) break;
+          beam(y0 + 20 * u, 0.88, 14 * u);
+          cornerCross(-1, y0 + 20 * u);
+          cornerCross(1, y0 + 20 * u);
+          beam(y0 + 52 * u, 0.80, 12.5 * u);
+          beam(y0 + 82 * u, 0.84, 12.5 * u);
+          beam(y0 + 112 * u, 0.78, 12.5 * u);
+          /* tengkorak besar tertanam, api di sisi kepala,
+             glow merah darah di belakangnya */
+          var skGlow = ctx.createRadialGradient(
+            0, y0 + 178 * u, 4, 0, y0 + 178 * u, 62 * u);
+          skGlow.addColorStop(0, 'rgba(255,46,46,' +
+            (0.30 * eyePulse) + ')');
+          skGlow.addColorStop(1, 'rgba(255,46,46,0)');
+          ctx.fillStyle = skGlow;
+          ctx.beginPath();
+          ctx.arc(0, y0 + 178 * u, 62 * u, 0, Math.PI * 2);
+          ctx.fill();
+          skull(0, y0 + 178 * u, 38 * u, false);
+          flames.push({ x: -halfAt(160) * 0.94,
+                        d: (y0 / u) + 168, s: 1.15 });
+          flames.push({ x: halfAt(160) * 0.94,
+                        d: (y0 / u) + 168, s: 1.15 });
+          flames.push({ x: -halfAt(210) * 0.96,
+                        d: (y0 / u) + 222, s: 0.8 });
+          flames.push({ x: halfAt(210) * 0.96,
+                        d: (y0 / u) + 222, s: 0.8 });
+          /* tengkorak kecil tergantung di kedua rantai */
+          [-1, 1].forEach(function (sd) {
+            var mx2 = sd * halfAt(252) * 0.80;
+            skull(mx2, y0 + 258 * u, 15 * u, true);
+          });
+          /* femur silang diagonal penutup modul */
+          femur(-w * 0.34, y0 + 282 * u,
+                w * 0.30, y0 + 326 * u, 8.5 * u);
+          femur(w * 0.34, y0 + 282 * u,
+                -w * 0.30, y0 + 326 * u, 8.5 * u);
+        }
+
+        /* rantai baja vertikal di kedua sisi balok,
+           segmen berselang, berayun halus */
+        [-1, 1].forEach(function (sd) {
+          var swayBase = Math.sin(time * 1.6 + seed + sd) *
+                         (1 + prox * 2.4) * u;
+          for (var ld = 30; ld * u < h + 10 * u; ld += 17) {
+            var lx = sd * (halfAt(ld) - 5 * u) +
+                     swayBase * Math.sin(ld * 0.02);
+            ctx.fillStyle = (ld / 17) % 2
+              ? '#8b95a1' : '#5d666f';
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 1.6 * u;
+            ctx.beginPath();
+            ctx.ellipse(lx, ld * u, 4.6 * u, 7 * u,
+                        ((ld / 17) % 2 ? 0.35 : -0.35),
+                        0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(10,6,10,0.65)';
+            ctx.beginPath();
+            ctx.ellipse(lx, ld * u, 2 * u, 4 * u,
+                        ((ld / 17) % 2 ? 0.35 : -0.35),
+                        0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        ctx.restore();
+
+        /* api gerhana merah berkedip (selalu naik) */
+        flames.forEach(function (fl, fi2) {
+          var fwx = cx + fl.x;
+          var fwy = edgeY + dir * fl.d * u;
+          if (fwy < -60 || fwy > playH + 60) return;
+          var flick = (0.86 + 0.14 *
+            Math.sin(time * 13 + seed * 0.7 + fi2 * 2.3) +
+            prox * 0.18) * fl.s;
+          var fglow = ctx.createRadialGradient(
+            fwx, fwy - 14 * u, 2, fwx, fwy - 14 * u,
+            34 * u * fl.s);
+          fglow.addColorStop(0, 'rgba(255,64,32,' +
+            (0.26 * flick) + ')');
+          fglow.addColorStop(1, 'rgba(255,64,32,0)');
+          ctx.fillStyle = fglow;
+          ctx.beginPath();
+          ctx.arc(fwx, fwy - 14 * u, 34 * u * fl.s,
+                  0, Math.PI * 2);
+          ctx.fill();
+          [[30, '#c81e1e', 0.92], [21, '#ff5a2e', 0.95],
+           [12.5, '#ffb347', 1]].forEach(function (layer,
+                                                  li2) {
+            var fh2 = layer[0] * u * flick;
+            var lean = Math.sin(time * 9 + seed + fi2 +
+                                li2 * 1.7) * 3.4 * u -
+                       prox * 5 * u;
+            ctx.globalAlpha = layer[2];
+            ctx.fillStyle = layer[1];
+            ctx.beginPath();
+            ctx.moveTo(fwx - fh2 * 0.34, fwy);
+            ctx.quadraticCurveTo(fwx - fh2 * 0.30,
+                                 fwy - fh2 * 0.62,
+                                 fwx + lean, fwy - fh2);
+            ctx.quadraticCurveTo(fwx + fh2 * 0.30,
+                                 fwy - fh2 * 0.58,
+                                 fwx + fh2 * 0.34, fwy);
+            ctx.quadraticCurveTo(fwx, fwy + fh2 * 0.14,
+                                 fwx - fh2 * 0.34, fwy);
+            ctx.closePath(); ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+        });
+
+        /* rim merah persis di tepi celah, selebar balok */
+        var rimHalf = halfAt(2);
+        ctx.fillStyle = 'rgba(255,46,46,' +
+          (0.55 + prox * 0.45) + ')';
+        ctx.fillRect(cx - rimHalf, isTop ? edgeY - 2.6 : edgeY,
+                     rimHalf * 2, 2.6);
+        ctx.fillStyle = 'rgba(255,214,196,0.8)';
+        ctx.fillRect(cx - rimHalf, isTop ? edgeY - 1.1 : edgeY,
+                     rimHalf * 2, 1.1);
       }
       var RAJA_KUBURAN_COLS = ['#2dd4bf', '#5eead4', '#ffd166',
                                '#f8fafc', '#134e4a'];
@@ -40424,6 +40807,10 @@
            graveyard— frangipani trunk / old graveyard gate pillar
            cyber    — server tower rack / firewall brick wall */
       function obstacleHint() {
+        if (typeof gerhanaEquipped === 'function' &&
+            gerhanaEquipped(selectedChar)) {
+          return 'tap buat terbang · lewati celah antar gerbang tulang bermata merah';
+        }
         var t = selectedChar.theme;
         if (t === 'lake') return 'tap buat ngepak · lewati celah antar tiang dermaga';
         if (t === 'disco') return 'tap buat dance · lewati celah antar speaker disco';
@@ -40552,6 +40939,17 @@
                       [110, 0.92, j(3, 0.04)], [200, 1.0, 0], [900, 1.0, 0]])
             : step(64, [[0.96, 0], [0.84, 0.03], [0.94, -0.02], [0.86, 0]]);
         }
+        if (theme === 'gerhana') {
+          /* balok pilar tulang blueprint OBST_BP_001: persegi
+             lurus selebar balok, tengkorak + balok tulang
+             horizontal + rantai sisi di dalam siluet */
+          return variant === 0
+            ? smooth([[0, 0.97, 0], [36, 0.99, 0],
+                      [140, 0.97, j(1, 0.01)], [320, 0.98, 0],
+                      [900, 0.98, 0]])
+            : smooth([[0, 0.95, 0], [44, 0.98, 0],
+                      [180, 0.96, j(1, 0.01)], [900, 0.97, 0]]);
+        }
         if (theme === 'legend' || theme === 'putribulan' ||
             theme === 'kuburan') {
           return smooth([[0, 0.30, 0], [36, 0.70, 0], [92, 0.90, j(1, 0.04)],
@@ -40619,7 +41017,8 @@
       }
 
       function obstacleThemeNow() {
-        return putriBulanEquipped(selectedChar) ? 'putribulan'
+        return gerhanaEquipped(selectedChar) ? 'gerhana'
+          : putriBulanEquipped(selectedChar) ? 'putribulan'
           : rajaKuburanEquipped(selectedChar) ? 'kuburan'
           : leviathanEquipped(selectedChar) ? 'leviathan'
           : legendWorldOn() ? 'legend' : selectedChar.theme;
@@ -40769,7 +41168,10 @@
                     tone: 587 },
         putribulan:{ cols: ['#a5f3fc', '#38e1ff', '#7ac74f'],
                     shape: 'leaf', grav: 20, sway: 30,
-                    tone: 660 }
+                    tone: 660 },
+        gerhana:  { cols: ['#ff2e2e', '#ff7a4a', '#e8dcc3'],
+                    shape: 'glow', grav: -26, sway: 16,
+                    tone: 466 }
       };
       function themeFx(theme) { return THEME_FX[theme] || THEME_FX.vm; }
 
@@ -52220,6 +52622,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BALOK TULANG GERHANA blueprint OBST_BP_001 (fix Kathleen: world obstacle Gerhana jelek banget — dulu cuma kotak gelap bergaris): rintangan Hutan Gerhana sekarang balok pilar tulang persis blueprint yang disetujui — rangka balok batang tulang horizontal bertumpuk selebar pilar berujung benjol, tulang silang di sudut tepi celah, tengkorak putih besar bermata merah menyala tertanam di badan balok diapit api gerhana merah di kedua sisi kepala (mata ngikutin pemain, berkedip, rahang bergetar pas dekat), rantai baja vertikal di kedua sisi balok berayun, tengkorak kecil tergantung di rantai, femur silang diagonal, urat bara di backing hitam-merah darah, modul berulang sepanjang pilar. Siluet balok persegi = hitbox beneran, partikel bara + cincin lolos celah merah-tulang. Physics, gap, cooldown sama persis',
           '★ SUKI PENUNGGANG GERHANA FULL PACK + FRAME LIMITED (semua sheet reprompt Kathleen dipakai, tidak ada ketinggalan): idle/terbang 8 frame sayap mengepak-gallop-glide jubah ngikutin fisika (naik = kepak kuat, jatuh kencang = glide menukik, sisanya gallop penuh), entrance portal gerhana 6 frame turun-mendarat cincin api, tap tebas sabit 8, skill TEBAS GERHANA AoE 8 slash bawaan Gemini keluar jauh lebih gede, death dissolve portal 4 frame merunduk-jatuh-larut-asap, pet eksklusif RAVEN GERHANA 8 frame mengepak di belakang-atas kuda + jerit berkala + menukik sembur api pas skill + mengelilingi pas mati, world GERHANA MERAH art utuh bulan gerhana petir + gapura tulang bermata merah parallax. Api burning tertinggal beneran: ghost afterimage frame gerak memudar di dunia + lidah api lepas dari kuku bergantian gallop, ujung sayap pas kebuka, surai dan ekor api, trail bara lebih tebal. Homescreen flourish tebas + skill AoE bergantian. FRAME BORDER LIMITED sistem umum: skin LIMITED (flag khusus, tier di atas LEGEND biasa) di LIST SKIN + KOLEKSI dapat border ganda merah darah gradien emas, ornamen sudut tulang-permata, medali gerhana, pita LIMITED, kilau emas menyapu + bara melayang — beda total dari frame LEGEND pink, siap buat semua skin LIMITED berikutnya. Physics, hitbox, cooldown, unlock sama persis',
           '★ SLASH GERHANA BAWAAN GEMINI + AoE SKILL (perintah Kathleen): sabit merah prosedural buatan Muse DIHAPUS total. Di tap, slash merah-hitam bawaan sheet Gemini tetap nempel di frame tap apa adanya. Pas tap skill TEBAS GERHANA, slash bawaan yg sama keluar lagi jauh lebih gede (sekitar 2,7x slash tap) di depan sebagai AoE area luas: rintangan yg pilarnya masuk area sabit hancur, after-effect slash yg sama tertinggal memudar di dunia + bara busur, charge 3 detik + shield tetap. Physics, hitbox, cooldown, unlock sama persis',
           '★ FIX ANIMASI SUKI PENUNGGANG GERHANA (catatan Kathleen: entrance/idle/homescreen/death gada, efek merah cuma cahaya ngikutin): akar masalahnya frame sheet entrance/idle punya ruang kosong raksasa jadi figur tampil kecil, entrance homescreen cuma main sekali seumur sesi, death tidak punya animasi, dan Gerhana kena portal+aura+ring ungu generik. Sekarang crop alpha per frame figur gede konsisten, entrance portal gerhana 6 frame replay tiap balik homescreen/baru equip + tiap run, idle gallop bounce 6 frame, homescreen flourish tebas berkala, death portal reverse kesedot gerhana + bara drip. Tebas merah sekarang SABIT TEBAL beneran dari ujung pedang: geometri dibekukan di world space pas pelepasan (tidak ngikutin badan), ghost sabit tertinggal memudar + bara sepanjang busur jatuh gravitasi, pre bara tertarik ke ujung pedang, tanpa ring/aura cahaya ngikutin. Physics, hitbox, skill, unlock sama persis',
@@ -55061,6 +55464,7 @@
             limited: isLimitedItem(
               gachaItem('legend-suki-gerhana')),
             bgmTheme: bgmThemeId(),
+            obstacleTheme: obstacleThemeNow(),
             world: legendWorldOn(),
             state: state
           };
