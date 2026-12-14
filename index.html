@@ -4258,6 +4258,152 @@
         }
         return im;
       }
+      /* API BAWAAN FRAME DIBERSIHKAN RUNTIME (fix video
+         Kathleen 2026-12-14: api nempel frame idle =
+         kristal hijau kaku tegak, streak putih vertikal).
+         Flood-fill dari wilayah api bawah frame mengikuti
+         piksel api (neon/inti putih/halo hijau) sampai
+         outline hitam sepatu — sepatu utuh, api bawaan
+         hilang, diganti api prosedural hidup yg anchor
+         ke sol. Cuma frame idle + entrance 5-6 (yg bawa
+         api kaki); kartu/preview tetap frame asli.
+         Cache per frame, fallback frame asli kalau
+         canvas tainted. */
+      var tronHijauCleanCache = {};
+      function tronHijauClean(kind, list, idx) {
+        var im = tronHijauFrame(list, idx);
+        if (!im || !im.naturalWidth) return im;
+        var ck = kind + idx;
+        if (tronHijauCleanCache[ck]) {
+          return tronHijauCleanCache[ck];
+        }
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = im.naturalWidth;
+          cv.height = im.naturalHeight;
+          var g = cv.getContext('2d');
+          g.drawImage(im, 0, 0);
+          var data = g.getImageData(0, 0, cv.width,
+                                    cv.height);
+          var d = data.data, Wd = cv.width, Hd = cv.height;
+          function isFlame(px) {
+            var r = d[px], gg = d[px + 1], b = d[px + 2],
+                a = d[px + 3];
+            if (a < 20) return false;
+            return (gg > 90 && gg > r + 45 && gg > b + 35) ||
+              (gg > 205 && r > 145 && b > 135 &&
+               gg >= r - 12) ||
+              (a < 235 && gg > r + 18 && gg > b + 10 &&
+               gg > 55);
+          }
+          var seen = new Uint8Array(Wd * Hd), stack = [];
+          var seedY = Math.floor(Hd * 0.87);
+          var topY = Math.floor(Hd * 0.58);
+          for (var sy2 = seedY; sy2 < Hd; sy2++) {
+            for (var sx2 = 0; sx2 < Wd; sx2++) {
+              var sp = sy2 * Wd + sx2;
+              if (isFlame(sp * 4)) {
+                seen[sp] = 1; stack.push(sp);
+              }
+            }
+          }
+          while (stack.length) {
+            var cur = stack.pop();
+            var cx = cur % Wd, cy = (cur / Wd) | 0;
+            d[cur * 4 + 3] = 0;
+            for (var dy = -1; dy <= 1; dy++) {
+              for (var dx = -1; dx <= 1; dx++) {
+                var nx = cx + dx, ny = cy + dy;
+                if (nx < 0 || ny < topY || nx >= Wd ||
+                    ny >= Hd) continue;
+                var np = ny * Wd + nx;
+                if (!seen[np] && isFlame(np * 4)) {
+                  seen[np] = 1; stack.push(np);
+                }
+              }
+            }
+          }
+          g.putImageData(data, 0, 0);
+          tronHijauCleanCache[ck] = cv;
+          return cv;
+        } catch (e) { return im; }
+      }
+      /* SOCKET KARAKTER AMBATRON HIJAU (koreksi Kathleen:
+         efek FOLLOW karakter, bukan ditempel statis).
+         Posisi sol sepatu kiri/kanan, tangan blast, inti
+         dada, sisi datar tameng, pusat portal — diukur
+         dari frame sheet asli, satuan x tinggi hero (H),
+         origin tengah badan. Idle per frame: badan
+         naik-turun antar frame hover (sol geser sampai
+         0,09H), socket ikut frame yg sedang tampil.
+         Tap/skill: kaki jauh di bawah + badan geser kiri
+         di kanvas lebar, socket beda total dari idle. */
+      function tronHijauSockets(tron) {
+        var idx = tron && typeof tron.idx === 'number'
+                  ? tron.idx : 0;
+        var kind = tron ? tron.kind : 'idle';
+        if (kind === 'tap') {
+          /* tangan blast per frame: di dada frame 1,
+             menjulur ke depan frame 2-6, turun frame
+             7-8 pas cooling — blast ikut tangan */
+          var th = [[-0.090, -0.223], [0.098, -0.231],
+                    [0.098, -0.239], [0.106, -0.231],
+                    [0.098, -0.223], [0.115, -0.223],
+                    [0.074, -0.010], [0.082, 0.007]];
+          return {
+            footL: [-0.188, 0.497], footR: [-0.008, 0.416],
+            hand: th[((idx % 8) + 8) % 8],
+            core: [-0.090, -0.223],
+            shield: [0.043, -0.15],
+            portal: [-0.07, -0.02] };
+        }
+        if (kind === 'skill') {
+          /* sisi datar + pusat tameng per frame: kecil
+             di tangan frame 1-2, mekar penuh frame 3-6,
+             bubar frame 7-8 — kubah ikut frame */
+          var ss = [[0.029, -0.229], [0.108, -0.222],
+                    [0.050, -0.171], [0.043, -0.150],
+                    [0.043, -0.150], [0.043, -0.150],
+                    [0.050, -0.157], [0.043, -0.150]];
+          return {
+            footL: [-0.166, 0.512], footR: [-0.036, 0.397],
+            hand: [0.02, -0.24], core: [-0.065, -0.229],
+            shield: ss[((idx % 8) + 8) % 8],
+            portal: [-0.07, -0.02] };
+        }
+        if (kind === 'entrance') {
+          if (idx >= 5) return {
+            footL: [-0.072, 0.342], footR: [0.026, 0.311],
+            hand: [0.10, -0.05], core: [0.0, -0.16],
+            shield: [0.043, -0.15],
+            portal: [-0.072, -0.02] };
+          if (idx === 4) return {
+            footL: [-0.160, 0.342], footR: [-0.045, 0.258],
+            hand: [0.08, -0.08], core: [-0.02, -0.14],
+            shield: [0.043, -0.15],
+            portal: [-0.072, -0.02] };
+          /* frame 1-4 badan masih di dalam portal: kaki
+             belum keluar, thruster tidak digambar lepas
+             di bawah portal */
+          return { footL: null, footR: null,
+            hand: [0.05, -0.05], core: [0.0, -0.12],
+            shield: [0.043, -0.15],
+            portal: [-0.072, -0.02] };
+        }
+        if (kind === 'dead') return {
+          footL: [-0.044, 0.32], footR: [0.053, 0.29],
+          hand: [0.08, -0.05], core: [0.01, -0.18],
+          shield: [0.043, -0.15], portal: [-0.07, -0.02] };
+        var ly = [0.328, 0.324, 0.368, 0.319,
+                  0.293, 0.275, 0.315, 0.328];
+        var ry = [0.293, 0.293, 0.333, 0.284,
+                  0.257, 0.244, 0.280, 0.297];
+        var ii = ((idx % 8) + 8) % 8;
+        return { footL: [-0.044, ly[ii]],
+          footR: [0.053, ry[ii]],
+          hand: [0.09, -0.10], core: [0.024, -0.237],
+          shield: [0.043, -0.15], portal: [-0.07, -0.02] };
+      }
       /* entrance portal homescreen sekali jalan pas
          dibuka/dipilih (pola Mas Amba), lalu idle */
       var tronHijauHomeEntStart = null;
@@ -4350,12 +4496,16 @@
             charShow.t >= 0 && charShow.id === 'ambatron' &&
             charShow.t < 1.80) {
           if (hijau) {
-            img = tronHijauFrame(TRON_HIJAU_ENT_IMGS,
-              Math.min(5, Math.floor(charShow.t / 0.30)));
+            var entIdxA = Math.min(5,
+              Math.floor(charShow.t / 0.30));
+            img = entIdxA >= 4
+              ? tronHijauClean('ent', TRON_HIJAU_ENT_IMGS,
+                               entIdxA)
+              : tronHijauFrame(TRON_HIJAU_ENT_IMGS, entIdxA);
             if (img) return { img: img,
               aspect: TRON_HIJAU_ENT_ASPECT, hK: 1.04,
               kind: 'entrance', hijau: true,
-              fxT: charShow.t };
+              fxT: charShow.t, idx: entIdxA };
           }
           img = tronFrame(TRON_ENT_IMGS,
             Math.min(5, Math.floor(charShow.t / 0.30)), 'ent');
@@ -4374,12 +4524,17 @@
           if (homeEntT >= 0 && homeEntT < 1.80 &&
               !(typeof polishReducedMotion !== 'undefined' &&
                 polishReducedMotion)) {
-            img = tronHijauFrame(TRON_HIJAU_ENT_IMGS,
-              Math.min(5, Math.floor(homeEntT / 0.30)));
+            var homeEntIdx = Math.min(5,
+              Math.floor(homeEntT / 0.30));
+            img = homeEntIdx >= 4
+              ? tronHijauClean('ent', TRON_HIJAU_ENT_IMGS,
+                               homeEntIdx)
+              : tronHijauFrame(TRON_HIJAU_ENT_IMGS,
+                               homeEntIdx);
             if (img) return { img: img,
               aspect: TRON_HIJAU_ENT_ASPECT, hK: 1.04,
               kind: 'entrance', hijau: true,
-              fxT: homeEntT };
+              fxT: homeEntT, idx: homeEntIdx };
           }
         }
         if (typeof ability !== 'undefined' && ability &&
@@ -4393,7 +4548,7 @@
                                  skIdx);
             if (img) return { img: img,
               aspect: TRON_HIJAU_SKILL_ASPECT, hK: 1.12,
-              kind: 'skill', hijau: true,
+              kind: 'skill', hijau: true, idx: skIdx,
               fxT: 0.96 - ability.tronSkillT };
           }
           img = tronFrame(TRON_SKILL_IMGS, skIdx, 'skill');
@@ -4413,7 +4568,8 @@
                                  dIdx);
             if (img) return { img: img,
               aspect: TRON_HIJAU_DEATH_ASPECT, hK: 1.02,
-              kind: 'dead', hijau: true, fxT: dT };
+              kind: 'dead', hijau: true, fxT: dT,
+              idx: dIdx };
           }
           img = tronFrame(TRON_ENT_IMGS, 3, 'ent');
           if (img) return { img: img, aspect: TRON_ENT_ASPECT,
@@ -4428,18 +4584,27 @@
                                  tapIdx);
             if (img) return { img: img,
               aspect: TRON_HIJAU_TAP_ASPECT, hK: 1.10,
-              kind: 'tap', hijau: true, fxT: hopT };
+              kind: 'tap', hijau: true, fxT: hopT,
+              idx: tapIdx };
           }
           img = tronFrame(TRON_TAP_IMGS, tapIdx, 'tap');
           if (img) return { img: img, aspect: TRON_TAP_ASPECT,
                             hK: 1.16, kind: 'tap' };
         }
-        img = tronIdleImg(selectedChar,
-          state === 'playing' ? time : previewNow());
+        var idleT = state === 'playing' ? time
+                                        : previewNow();
+        var idleIdx = ((Math.floor(idleT / 0.14) % 8) +
+                       8) % 8;
+        /* hijau: frame idle bersih dari api bawaan,
+           api prosedural yg hidup di sol sepatu */
+        img = hijau
+          ? tronHijauClean('idle', TRON_HIJAU_IDLE_IMGS,
+                           idleIdx)
+          : tronIdleImg(selectedChar, idleT);
         if (img) return { img: img,
           aspect: tronIdleAspect(selectedChar),
           hK: hijau ? 1.06 : 1.24, kind: 'idle',
-          hijau: hijau };
+          hijau: hijau, idx: idleIdx };
         return null;
       }
 
@@ -4458,37 +4623,53 @@
          reduced-motion meredam flicker. Visual saja. */
       function tronHijauFlame(x, y, len, wid, phase,
                               intensity, dirX) {
-        /* API ASLI prosedural (detail Kathleen
-           2026-12-14, prompt-ambatron-hijau-detail.md):
-           3 lidah api per sumber, pangkal sempit di
-           sol/tangan, melebar tengah, ujung runcing
-           melengkung ke belakang, TIDAK sinkron antar
-           lidah/kaki. Teknik: turbulent centerline
-           berlangkah (sama kayak drawJetFlame King Fuad
-           yg approved "api beneran") — garis tengah
-           bergoyang noise yang membesar ke ujung,
-           lebar profil sin, flicker panjang 0.8-1.3x
-           ~12fps per lidah. Layer luar jenuh
-           source-over nutup blob api pucat bawaan
-           sheet (itu yg kebaca kristal/kotak), layer
-           dalam 'lighter': inti putih-hijau pangkal,
-           tengah neon #39FF6A, tepi hijau tua fade.
-           dirX 0 = ke bawah (thruster), 1 = ke kanan
-           (blast tangan). */
+        /* API HIDUP beneran (fix video Kathleen
+           2026-12-14: versi lama kebaca KRISTAL HIJAU
+           KAKU TEGAK — akar masalahnya: api kepanjangan
+           jadi ujung runcingnya ketutup plate/kucing,
+           yg kelihatan cuma kolom lurusnya; goyangan
+           tengah cuma 0,016H; layer opaque source-over
+           6 streak putih vertikal sejajar).
+           Sekarang: panjang pas sampai ujung kelihatan,
+           garis tengah BERGELOMBANG MENYAMPING besar
+           (gelombang jalan dari pangkal ke ujung +
+           noise nilai per lidah), ujung MELENGKUNG
+           berganti arah, panjang flicker 0,68-1,32x
+           tidak sinkron antar lidah/kaki, lebar
+           berdenyut jalan (peristaltik), layer
+           TRANSPARAN additive berlapis (tepi hijau tua
+           tembus -> neon -> inti putih-hijau pendek di
+           pangkal), lidah kecil lepas di ujung
+           (flamelet after-effect). Bentuk berubah tiap
+           frame. dirX 0 = ke bawah (thruster dari sol),
+           1 = ke kanan (blast dari tangan). Koordinat
+           lokal badan: caller sudah translate/rotate
+           mengikuti karakter. */
         var rm = (typeof polishReducedMotion !==
                   'undefined' && polishReducedMotion)
                  ? 0.35 : 1;
-        var t = time;
-        /* heat glow di pangkal api */
+        var tt0 = time;
+        function vnoise(u, seed) {
+          var i = Math.floor(u), f = u - i;
+          f = f * f * (3 - 2 * f);
+          var h1 = Math.sin(i * 127.1 + seed * 311.7) *
+                   43758.5453;
+          h1 -= Math.floor(h1);
+          var h2 = Math.sin((i + 1) * 127.1 +
+                            seed * 311.7) * 43758.5453;
+          h2 -= Math.floor(h2);
+          return (h1 + (h2 - h1) * f) * 2 - 1;
+        }
+        /* heat glow di pangkal (socket) */
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        var hgR = wid * 2.3;
+        var hgR = wid * 2.1;
         var hg = ctx.createRadialGradient(x, y, 1,
                                           x, y, hgR);
         hg.addColorStop(0, 'rgba(220,252,231,' +
-                        (0.50 * intensity) + ')');
+                        (0.24 * intensity) + ')');
         hg.addColorStop(0.45, 'rgba(57,255,106,' +
-                        (0.30 * intensity) + ')');
+                        (0.14 * intensity) + ')');
         hg.addColorStop(1, 'rgba(22,163,74,0)');
         ctx.fillStyle = hg;
         ctx.beginPath();
@@ -4496,67 +4677,78 @@
         ctx.fill();
         ctx.restore();
         var layers = [
-          { k: 1.00, w: 1.00, a: 0.62, light: false,
+          { k: 1.00, w: 1.18, a: 0.22,
             col: 'rgba(21,128,61,' },
-          { k: 0.86, w: 0.74, a: 0.78, light: false,
-            col: 'rgba(22,197,94,' },
-          { k: 0.66, w: 0.50, a: 0.85, light: true,
+          { k: 0.88, w: 0.92, a: 0.34,
+            col: 'rgba(34,197,94,' },
+          { k: 0.70, w: 0.64, a: 0.45,
             col: 'rgba(57,255,106,' },
-          { k: 0.44, w: 0.30, a: 0.90, light: true,
+          { k: 0.48, w: 0.40, a: 0.52,
             col: 'rgba(167,243,208,' },
-          { k: 0.26, w: 0.16, a: 0.95, light: true,
+          { k: 0.30, w: 0.22, a: 0.62,
             col: 'rgba(240,253,244,' }
         ];
         var tongues = [
           { off: 0,     lk: 1.00, wk: 1.00, ph: 0 },
-          { off: -0.72, lk: 0.64, wk: 0.58, ph: 2.1 },
-          { off: 0.72,  lk: 0.72, wk: 0.60, ph: 4.4 }
+          { off: -0.85, lk: 0.58, wk: 0.52, ph: 2.1 },
+          { off: 0.85,  lk: 0.66, wk: 0.55, ph: 4.4 }
         ];
         for (var ti2 = 0; ti2 < tongues.length; ti2++) {
           var tg2 = tongues[ti2];
-          var bx = dirX ? x : x + tg2.off * wid;
-          var by = dirX ? y + tg2.off * wid : y;
-          /* flicker 12fps: kuantisasi waktu per lidah
-             biar denyutnya patah-patah kayak api asli,
-             fase beda tiap lidah = tidak sinkron */
-          var tq = Math.floor((t + tg2.ph * 0.13) * 12) / 12;
-          var flick = 1 + rm * (0.22 *
-            Math.sin(tq * 37 + phase + tg2.ph) + 0.14 *
-            Math.sin(tq * 61 + phase * 2.7 + tg2.ph * 1.7) +
-            0.09 * Math.sin(t * 23 + phase * 0.6 + tg2.ph));
-          flick = clamp(flick, 0.8, 1.3);
+          var bx = dirX ? x : x + tg2.off * wid * 0.8;
+          var by = dirX ? y + tg2.off * wid * 0.8 : y;
+          /* flicker panjang per lidah: noise cepat,
+             tidak sinkron, bentuk beda tiap frame */
+          var flick = 1 + rm * 0.30 *
+            vnoise(tt0 * 10 + tg2.ph * 3.1,
+                   phase + tg2.ph);
+          flick = clamp(flick, 0.68, 1.32);
+          /* lengkung ujung: arah berganti pelan per
+             lidah (api menjilat ke kiri/kanan) */
+          var curl = rm * vnoise(tt0 * 4.6 + tg2.ph * 1.7,
+                                 phase * 2 + tg2.ph);
           for (var li = 0; li < layers.length; li++) {
             var L = layers[li];
             var ll = len * tg2.lk * L.k * flick;
-            var ww = wid * tg2.wk * L.w *
-                     (1 + rm * 0.10 *
-                      Math.sin(t * 43 + phase + tg2.ph + li));
-            var steps = 9, pts = [];
+            var ww = wid * tg2.wk * L.w;
+            var steps = 12, pts = [];
             for (var si = 0; si <= steps; si++) {
               var tt = si / steps;
-              /* centerline turbulen: goyangan membesar
-                 ke ujung + lengkung ke belakang
-                 (thruster: ujung mundur ke kiri;
-                 blast: ujung turun dikit) */
-              var wob = rm * wid * (0.20 *
-                Math.sin(t * 31 + phase + tg2.ph +
-                         tt * 5.5 + li * 1.3) +
-                0.08 * Math.sin(t * 53 + tt * 9 +
-                                tg2.ph)) * tt;
-              var bend = (dirX ? 1 : -1) * ll * 0.16 *
+              /* gelombang menyamping: amplitudo membesar
+                 ke ujung, fase JALAN pangkal->ujung,
+                 plus noise per lidah */
+              /* garis tengah SAMA buat semua layer satu
+                 lidah (layer bersarang, bukan strand
+                 misah-misah kayak spaghetti) */
+              var perp = rm * wid * (
+                0.62 * vnoise(tt0 * 6.5 + tg2.ph +
+                              tt * 2.4,
+                              phase + tg2.ph) *
+                  Math.pow(tt, 1.35) +
+                0.34 * Math.sin(tt * 7.5 - tt0 * 26 +
+                                phase + tg2.ph) * tt) +
+                curl * wid * 0.85 * tt * tt;
+              /* condong ke belakang (thruster) / jatuh
+                 dikit (blast) + lidah samping menyebar */
+              var lean = tg2.off * wid * 0.55 * tt;
+              var bend = (dirX ? 0.10 : -0.10) * ll *
                          tt * tt;
-              var prof = tt < 0.22
-                ? 0.35 + 0.65 * (tt / 0.22)
-                : Math.pow(1 - (tt - 0.22) / 0.78, 0.62);
-              var halfW = ww * prof;
-              if (si === steps) halfW = 0.4;
+              /* profil: pangkal sempit, membesar 40%,
+                 menipis runcing; lebar berdenyut jalan */
+              var prof = Math.pow(
+                Math.sin(Math.PI * (0.12 + 0.88 * tt)),
+                0.72);
+              prof *= 1 + rm * 0.26 *
+                Math.sin(tt * 10 - tt0 * 30 + phase +
+                         tg2.ph) * tt;
+              var halfW = ww * prof * 0.55;
+              if (si === steps) halfW = 0.3;
               if (dirX) {
                 pts.push({ x: bx + ll * tt,
-                           y: by + wob + bend,
+                           y: by + perp + lean + bend,
                            hw: halfW });
               } else {
-                pts.push({ x: bx + wob + bend +
-                             tg2.off * wid * 0.35 * tt,
+                pts.push({ x: bx + perp + lean + bend,
                            y: by + ll * tt,
                            hw: halfW });
               }
@@ -4567,18 +4759,14 @@
             var baseA = L.a * intensity;
             grad.addColorStop(0, L.col +
                               Math.min(1, baseA) + ')');
-            grad.addColorStop(0.5, L.col +
-                              (baseA * 0.78) + ')');
-            grad.addColorStop(0.85, L.col +
-                              (baseA * 0.34) + ')');
+            grad.addColorStop(0.45, L.col +
+                              (baseA * 0.82) + ')');
+            grad.addColorStop(0.8, L.col +
+                              (baseA * 0.38) + ')');
             grad.addColorStop(1, L.col + '0)');
             ctx.save();
-            ctx.globalCompositeOperation = L.light
-              ? 'lighter' : 'source-over';
+            ctx.globalCompositeOperation = 'lighter';
             ctx.fillStyle = grad;
-            /* path KURVA smooth lewat titik tengah
-               (polyline lurus = zigzag kristal, itu
-               yg dikomplain Kathleen) */
             var sideA = [], sideB = [];
             for (var pp = 0; pp <= steps; pp++) {
               if (dirX) {
@@ -4616,6 +4804,38 @@
             ctx.restore();
           }
         }
+        /* flamelet lepas: lidah kecil pisah dari ujung,
+           hanyut + menyusut + memudar (after-effect) */
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var fi2 = 0; fi2 < 2; fi2++) {
+          var cyc = ((tt0 * 1.7 + fi2 * 0.37 +
+                      phase * 0.13) % 1);
+          var along = len * (0.78 + 0.55 * cyc);
+          var perp2 = wid * 1.7 *
+            vnoise(tt0 * 5 + fi2 * 2.3, phase + fi2) *
+            (0.4 + cyc);
+          var fx2 = dirX ? x + along : x + perp2 -
+                    len * 0.08 * cyc;
+          var fy2 = dirX ? y + perp2 + len * 0.08 * cyc
+                         : y + along;
+          var fr = wid * (0.26 * (1 - cyc) + 0.07);
+          var fa = (1 - cyc) * 0.28 * intensity;
+          if (fa <= 0.02) continue;
+          ctx.save();
+          ctx.translate(fx2, fy2);
+          ctx.rotate((dirX ? -Math.PI / 2 : 0) +
+                     perp2 / Math.max(1, wid) * 0.35);
+          ctx.globalAlpha = fa;
+          ctx.fillStyle = fi2 % 2 ? '#4ade80' : '#86efac';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, fr * 0.62, fr * 1.35, 0, 0,
+                      Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
       }
       function tronHijauSmoke(x, y, spread, rise, n,
                               intensity, seed, dirX) {
@@ -4638,7 +4858,7 @@
                      cyc * rise * 0.25
                    : cyc * rise);
           var r = spread * (0.35 + cyc * 0.85);
-          var a = (1 - cyc) * cyc * 4 * 0.16 * intensity;
+          var a = (1 - cyc) * cyc * 4 * 0.10 * intensity;
           if (a <= 0.01) continue;
           var g = ctx.createRadialGradient(sx, sy, 1,
                                            sx, sy, r);
@@ -4676,7 +4896,7 @@
                  Math.sin(time * 17 + i * 3.1) * 2;
             ey = y + cyc * fall;
           }
-          var a = (1 - cyc) * 0.95 * intensity *
+          var a = (1 - cyc) * 0.60 * intensity *
                   (0.55 + 0.45 *
                    Math.sin(time * 41 + i * 5.7));
           if (a <= 0.03) continue;
@@ -4726,7 +4946,77 @@
         ctx.restore();
         ctx.globalAlpha = 1;
       }
-      function drawTronHijauFx(x, y, dw, dh, tron) {
+      /* PARTIKEL API LIFETIME-DRIVEN (after-effect
+         cooling): spawn di emitter socket dunia (sol/
+         tangan/depan tameng), umur sendiri-sendiri,
+         warna mendingin inti putih-hijau -> neon ->
+         hijau tua transparan, additive. Partikel
+         tinggal di dunia pas karakter bergerak =
+         trail tertinggal, bukan nempel statis.
+         Pool kecil cap 170. */
+      var tronFxParts = [];
+      var tronFxLastT = 0;
+      var tronFxAcc = { foot: 0, blast: 0, shield: 0 };
+      function tronFxSpawn(wx, wy, dirx, diry, H,
+                           speedK, life, sizeK, inten) {
+        if (tronFxParts.length > 170) return;
+        var sp = H * speedK * (0.75 + Math.random() * 0.55);
+        var px = -diry, py = dirx;
+        var side = (Math.random() - 0.5) * H * 0.55;
+        tronFxParts.push({
+          x: wx + px * (Math.random() - 0.5) * H * 0.03,
+          y: wy + py * (Math.random() - 0.5) * H * 0.03,
+          vx: dirx * sp + px * side,
+          vy: diry * sp + py * side,
+          age: 0, life: life * (0.7 + Math.random() * 0.6),
+          r: H * sizeK * (0.7 + Math.random() * 0.7),
+          seed: Math.random() * 40, inten: inten, H: H });
+      }
+      function tronFxDrawParts(dt) {
+        if (!tronFxParts.length) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var i = tronFxParts.length - 1; i >= 0; i--) {
+          var q = tronFxParts[i];
+          q.age += dt;
+          if (q.age >= q.life) {
+            tronFxParts.splice(i, 1); continue;
+          }
+          var f = q.age / q.life;
+          /* melambat + berputar kecil + naik pas dingin */
+          q.vx *= (1 - 2.6 * dt);
+          q.vy *= (1 - 2.6 * dt);
+          q.vx += Math.sin(q.age * 23 + q.seed) *
+                  q.H * 0.85 * dt;
+          q.vy -= q.H * 0.30 * dt * f;
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          var a = (1 - f) * 0.38 * q.inten;
+          if (a <= 0.015) continue;
+          ctx.globalAlpha = Math.min(1, a);
+          ctx.fillStyle = f < 0.22 ? '#f0fdf4'
+                        : f < 0.52 ? '#39ff6a'
+                        : f < 0.8 ? '#22c55e' : '#15803d';
+          ctx.beginPath();
+          ctx.arc(q.x, q.y,
+                  Math.max(0.6, q.r * (1 - f * 0.72)),
+                  0, Math.PI * 2);
+          ctx.fill();
+          if (f < 0.16) {
+            ctx.globalAlpha = Math.min(1, a * 1.1);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(q.x, q.y,
+                    Math.max(0.4, q.r * 0.4 * (1 - f)),
+                    0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+      function drawTronHijauFx(x, y, dw, dh, tron,
+                              rot, sx, sy) {
         if (!tron || !tron.hijau) return;
         var bs = birdScale;
         var H = dh * bs; /* tinggi hero tampil */
@@ -4736,6 +5026,32 @@
         var rm = (typeof polishReducedMotion !==
                   'undefined' && polishReducedMotion)
                  ? 0.35 : 1;
+        /* FOLLOW KARAKTER: socket per frame animasi +
+           posisi dunia socket (buat emitter partikel)
+           dihitung dari transform badan yg sama persis
+           dengan sprite (posisi + rotasi + squash).
+           Gambar efeknya sendiri di koordinat lokal
+           badan di bawah, jadi pusat efek selalu nempel
+           sol/tangan/depan badan tiap frame. */
+        var sock = tronHijauSockets(tron);
+        var fxDt = clamp(time - tronFxLastT, 0, 0.05);
+        tronFxLastT = time;
+        var rotC = Math.cos(rot || 0);
+        var rotS = Math.sin(rot || 0);
+        function wSock(s) {
+          if (!s) return null;
+          var lx = s[0] * H * (sx || 1);
+          var ly = s[1] * H * (sy || 1);
+          return [x + lx * rotC - ly * rotS,
+                  y + lx * rotS + ly * rotC];
+        }
+        var wFootL = wSock(sock.footL);
+        var wFootR = wSock(sock.footR);
+        var wHand = wSock(sock.hand);
+        var wShieldFront = wSock(
+          [sock.shield[0] + 0.23, sock.shield[1]]);
+        var exhaustDir = [-rotS, rotC];
+        var fwdDir = [rotC, rotS];
         /* intensitas denyut global: napas + flicker halus */
         var pulse = 0.86 + rm * 0.14 *
                     Math.sin(time * 9.5) +
@@ -4759,6 +5075,14 @@
           thrust *= 0.55;
         }
         ctx.save();
+        /* ke koordinat lokal badan: origin tengah
+           karakter, rotasi + squash sama kayak sprite,
+           jadi semua anchor socket di bawah FOLLOW
+           gerakan karakter tiap frame */
+        ctx.translate(x, y);
+        ctx.rotate(rot || 0);
+        ctx.scale(sx || 1, sy || 1);
+        x = 0; y = 0;
         /* light hijau menyebar: halo besar berdenyut di
            belakang badan + pantulan di bawah kaki */
         var glowR = H * (kind === 'entrance' ? 0.95
@@ -4800,7 +5124,7 @@
             for (var seg = 0; seg < 3; seg++) {
               var a0 = rot + seg * Math.PI * 2 / 3;
               ctx.beginPath();
-              ctx.ellipse(x - H * 0.06, y, prx * rr2,
+              ctx.ellipse(x + sock.portal[0] * H, y, prx * rr2,
                           pry * rr2, 0, a0,
                           a0 + Math.PI * 0.52);
               ctx.stroke();
@@ -4812,7 +5136,7 @@
             var sang = sp * 2.4 + time * 3.4 -
                        scyc * 5.2;
             var srad = 1 - scyc * 0.82;
-            var spx = x - H * 0.06 +
+            var spx = x + sock.portal[0] * H +
                       Math.cos(sang) * prx * 1.25 * srad;
             var spy = y + Math.sin(sang) * pry * 1.12 *
                       srad;
@@ -4830,7 +5154,7 @@
           ctx.globalAlpha = 1;
           /* distorsi cahaya: inti portal berdenyut */
           var pCore = ctx.createRadialGradient(
-            x - H * 0.06, y, 1, x - H * 0.06, y,
+            x + sock.portal[0] * H, y, 1, x + sock.portal[0] * H, y,
             pry * 0.85);
           pCore.addColorStop(0, 'rgba(220,252,231,' +
             (0.28 * fade * pulse) + ')');
@@ -4839,20 +5163,20 @@
           pCore.addColorStop(1, 'rgba(22,163,74,0)');
           ctx.fillStyle = pCore;
           ctx.beginPath();
-          ctx.ellipse(x - H * 0.06, y, prx * 1.05,
+          ctx.ellipse(x + sock.portal[0] * H, y, prx * 1.05,
                       pry * 0.92, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
-          tronHijauSparks(x - H * 0.06, y + H * 0.42,
+          tronHijauSparks(x + sock.portal[0] * H, y + H * 0.42,
                           H * 0.26, H * 0.95, 12,
                           fade, 0.37);
           /* after-effect: partikel jatuh dari ring
              yang menyusut di akhir entrance */
           if (fxT > 1.25) {
-            tronHijauEmbers(x - H * 0.06, y + H * 0.30,
+            tronHijauEmbers(x + sock.portal[0] * H, y + H * 0.30,
                             H * 0.20, H * 0.55, 10,
                             fade, 0.53, 0);
-            tronHijauSmoke(x - H * 0.06, y + H * 0.34,
+            tronHijauSmoke(x + sock.portal[0] * H, y + H * 0.34,
                            H * 0.16, H * 0.30, 5,
                            fade, 0.61, 0);
           }
@@ -4874,10 +5198,13 @@
           var sA = sIn * sOut;
           var grow = 0.82 + 0.18 * sIn +
                      rm * 0.035 * Math.sin(time * 13);
-          var shX = x + H * 0.20;
-          var shY = y - H * 0.04;
+          /* sisi datar kubah nempel socket depan badan
+             frame skill, tonjolan ke depan — bukan
+             melayang jauh di depan karakter */
+          var shX = x + sock.shield[0] * H;
+          var shY = y + sock.shield[1] * H;
           var shRx = H * 0.235 * grow;
-          var shRy = H * 0.52 * grow;
+          var shRy = H * 0.46 * grow;
           /* light hijau menyebar ke depan tameng */
           ctx.globalCompositeOperation = 'lighter';
           var shGlow = ctx.createRadialGradient(
@@ -5035,15 +5362,54 @@
           ctx.globalCompositeOperation = 'source-over';
           tronHijauSparks(shX, shY + H * 0.34,
                           H * 0.16, H * 0.70, 9, sA, 0.71);
+          /* anticipation: cincin telegraph mengembang
+             dari socket depan badan sebelum kubah penuh;
+             sustained: partikel cooling lepas dari muka
+             tameng ke depan */
+          if (fxT < 0.16) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = 'rgba(187,247,208,' +
+              (0.75 * (1 - fxT / 0.16)) + ')';
+            ctx.lineWidth = Math.max(1.6, H * 0.014);
+            ctx.beginPath();
+            ctx.ellipse(shX + shRx * 0.5, shY,
+                        shRx * (0.3 + fxT * 4.4),
+                        shRy * (0.3 + fxT * 4.4), 0, 0,
+                        Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          tronFxAcc.shield += fxDt * 34 * sA * rm;
+          while (tronFxAcc.shield >= 1) {
+            tronFxAcc.shield -= 1;
+            if (wShieldFront) tronFxSpawn(
+              wShieldFront[0],
+              wShieldFront[1] +
+                (Math.random() - 0.5) * H * 0.5,
+              fwdDir[0], fwdDir[1], H, 0.55, 0.5,
+              0.014, sA);
+          }
         }
         if (kind === 'tap') {
-          /* blast menyambung: lidah api hijau ke depan
-             dari tangan, puncak di tengah urutan tap,
-             larut di akhir — tidak berhenti di tepi frame */
-          var bEnv = Math.sin(Math.min(1,
-            Math.max(0, fxT / 0.72)) * Math.PI);
-          var handX = x + H * 0.16;
-          var handY = y - H * 0.20;
+          /* BLAST 5 BEAT dari socket tangan frame tap:
+             anticipation 0-0,08 (energi ngumpul di
+             tangan) -> telegraph 0,08-0,18 (beam tipis
+             nunjuk arah) -> impact 0,18-0,34 (climax +
+             shockwave) -> sustained 0,34-0,58 ->
+             cooling 0,58-0,72 (larut + bara/asap) */
+          var bEnv;
+          if (fxT < 0.08) bEnv = 0.12 + 0.30 * (fxT / 0.08);
+          else if (fxT < 0.18) bEnv = 0.42 + 0.33 *
+            ((fxT - 0.08) / 0.10);
+          else if (fxT < 0.34) bEnv = 1.08 - 0.13 *
+            ((fxT - 0.18) / 0.16);
+          else if (fxT < 0.58) bEnv = 0.88 + rm * 0.07 *
+            Math.sin(time * 41);
+          else bEnv = Math.max(0, 0.88 *
+            (1 - (fxT - 0.58) / 0.14));
+          var handX = x + sock.hand[0] * H;
+          var handY = y + sock.hand[1] * H;
           tronHijauFlame(handX, handY,
                          H * (0.46 + 0.62 * bEnv),
                          H * 0.105, 1.7,
@@ -5069,14 +5435,30 @@
           ctx.arc(tipX2, handY, Math.max(2, tipR), 0,
                   Math.PI * 2);
           ctx.fill();
-          if (fxT < 0.30) {
+          if (fxT < 0.08) {
+            /* anticipation: cincin menyusut masuk ke
+               socket tangan */
+            var antK = 1 - fxT / 0.08;
             ctx.strokeStyle = 'rgba(187,247,208,' +
-              (0.8 * (1 - fxT / 0.30)) + ')';
+              (0.85 * (1 - antK * 0.4)) + ')';
             ctx.lineWidth = Math.max(1.6, H * 0.016);
             ctx.beginPath();
+            ctx.ellipse(handX, handY,
+                        H * (0.05 + antK * 0.13),
+                        H * (0.08 + antK * 0.20), 0, 0,
+                        Math.PI * 2);
+            ctx.stroke();
+          } else if (fxT >= 0.18 && fxT < 0.44) {
+            /* impact: shockwave mengembang dari tangan */
+            var impK = (fxT - 0.18) / 0.26;
+            ctx.strokeStyle = 'rgba(187,247,208,' +
+              (0.8 * (1 - impK)) + ')';
+            ctx.lineWidth = Math.max(1.6,
+              H * 0.018 * (1 - impK * 0.6));
+            ctx.beginPath();
             ctx.ellipse(handX + H * 0.05, handY,
-                        H * (0.06 + fxT * 0.55),
-                        H * (0.10 + fxT * 0.85), 0, 0,
+                        H * (0.06 + impK * 0.30),
+                        H * (0.10 + impK * 0.46), 0, 0,
                         Math.PI * 2);
             ctx.stroke();
           }
@@ -5133,80 +5515,109 @@
           }
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
+          /* partikel blast lifetime-driven dari socket
+             tangan dunia, cooling sesudah impact */
+          if (bEnv > 0.35 && wHand) {
+            tronFxAcc.blast += fxDt * 120 * bEnv * rm;
+            while (tronFxAcc.blast >= 1) {
+              tronFxAcc.blast -= 1;
+              tronFxSpawn(wHand[0], wHand[1],
+                fwdDir[0], fwdDir[1], H, 2.1, 0.42,
+                0.010, Math.min(1, bEnv));
+            }
+          }
         }
-        if (kind !== 'dead' || thrust > 0.03) {
-          /* thruster api ijo kaki: dua lidah flicker
-             ngikutin dorongan (tap = surge, jatuh =
-             redup), nyambung api sheet di bawah sepatu */
-          var footY = y + H * (kind === 'idle' ? 0.31
-                               : kind === 'entrance'
-                               ? 0.34 : 0.27);
-          var footSpread = H * (kind === 'idle'
-                                ? 0.058 : 0.078);
-          var flameLen = H * 0.46 * thrust;
+        if ((kind !== 'dead' || thrust > 0.03) &&
+            sock.footL) {
+          /* thruster api ijo dari SOL SEPATU socket per
+             frame (follow hover idle + pose tap/skill/
+             entrance), panjang pas: ujung runcing
+             kelihatan, tidak ketutup plate di menu,
+             surge pas tap, redup pas jatuh */
+          var footLX = x + sock.footL[0] * H;
+          var footLY = y + (sock.footL[1] - 0.012) * H;
+          var footRX = x + sock.footR[0] * H;
+          var footRY = y + (sock.footR[1] - 0.012) * H;
+          var midX = (footLX + footRX) / 2;
+          var midY = (footLY + footRY) / 2;
+          var flameBase = state === 'title' ? 0.24
+            : kind === 'idle' ? 0.32
+            : kind === 'entrance' ? 0.25 : 0.27;
+          var flameLen = H * flameBase * thrust;
           var tI = Math.min(1, thrust);
           /* glow light hijau memantul ke permukaan
              di bawah kaki, intensitas ikut flicker */
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          var gY = footY + flameLen * 0.92;
+          var gY = midY + flameLen * 0.95;
           var gR = H * 0.27 * (0.7 + 0.3 * thrust) *
                    (1 + rm * 0.10 *
                     Math.sin(time * 37) *
                     Math.sin(time * 23 + 1.7));
           var gG = ctx.createRadialGradient(
-            x, gY, 1, x, gY, gR);
+            midX, gY, 1, midX, gY, gR);
           gG.addColorStop(0, 'rgba(57,255,106,' +
-                          (0.20 * tI * pulse) + ')');
+                          (0.11 * tI * pulse) + ')');
           gG.addColorStop(0.55, 'rgba(34,197,94,' +
-                          (0.16 * tI) + ')');
+                          (0.09 * tI) + ')');
           gG.addColorStop(1, 'rgba(22,163,74,0)');
           ctx.fillStyle = gG;
           ctx.beginPath();
-          ctx.ellipse(x, gY, gR, gR * 0.34, 0, 0,
+          ctx.ellipse(midX, gY, gR, gR * 0.34, 0, 0,
                       Math.PI * 2);
           ctx.fill();
           ctx.restore();
           /* 3 lidah api per kaki, fase kaki kiri/kanan
              beda jauh = flicker tidak sinkron */
-          tronHijauFlame(x - footSpread, footY,
-                         flameLen, H * 0.056, 0.4,
+          tronHijauFlame(footLX, footLY,
+                         flameLen, H * 0.054, 0.4,
                          tI, 0);
-          tronHijauFlame(x + footSpread, footY,
-                         flameLen * 0.94, H * 0.056, 2.9,
+          tronHijauFlame(footRX, footRY,
+                         flameLen * 0.92, H * 0.054, 2.9,
                          tI, 0);
           /* light memantul ke armor kaki bawah */
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           var legG = ctx.createRadialGradient(
-            x, footY, 1, x, footY, H * 0.30);
+            midX, midY, 1, midX, midY, H * 0.30);
           legG.addColorStop(0, 'rgba(134,239,172,' +
-                            (0.26 * tI * pulse) + ')');
+                            (0.14 * tI * pulse) + ')');
           legG.addColorStop(1, 'rgba(57,255,106,0)');
           ctx.fillStyle = legG;
           ctx.beginPath();
-          ctx.ellipse(x, footY - H * 0.08, H * 0.17,
+          ctx.ellipse(midX, midY - H * 0.08, H * 0.17,
                       H * 0.30, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
           /* after-effect: asap tipis + percik bara
              beterbangan ke bawah-belakang + trail
              partikel tertinggal memudar */
-          tronHijauSmoke(x, footY + flameLen * 0.55,
-                         H * 0.11, H * 0.34, 6,
+          tronHijauSmoke(midX, midY + flameLen * 0.55,
+                         H * 0.11, H * 0.34, 4,
                          tI, 0.17, 0);
-          tronHijauEmbers(x, footY + flameLen * 0.45,
-                          H * 0.12, H * 0.42, 11,
+          tronHijauEmbers(midX, midY + flameLen * 0.45,
+                          H * 0.12, H * 0.42, 6,
                           tI, 0.13, 0);
-          tronHijauSparks(x, footY + flameLen * 0.55,
-                          H * 0.13, H * 0.30, 9,
+          tronHijauSparks(midX, midY + flameLen * 0.55,
+                          H * 0.13, H * 0.30, 5,
                           tI, 0.13);
+          /* partikel api lifetime-driven dari emitter
+             sol dunia: trail tertinggal + cooling */
+          tronFxAcc.foot += fxDt *
+            (state === 'title' ? 46 : 40) * tI * rm;
+          while (tronFxAcc.foot >= 1) {
+            tronFxAcc.foot -= 1;
+            if (wFootL) tronFxSpawn(wFootL[0], wFootL[1],
+              exhaustDir[0], exhaustDir[1], H, 1.15,
+              0.5, 0.0095, tI);
+            if (wFootR) tronFxSpawn(wFootR[0], wFootR[1],
+              exhaustDir[0], exhaustDir[1], H, 1.15,
+              0.5, 0.0095, tI);
+          }
         }
         /* core dada berdenyut: light inti menyebar */
-        var coreX = x + H * 0.025;
-        var coreY = y - H * (kind === 'tap' ||
-                             kind === 'skill'
-                             ? 0.17 : 0.21);
+        var coreX = x + sock.core[0] * H;
+        var coreY = y + sock.core[1] * H;
         var coreR = H * 0.13 * pulse *
                     (kind === 'dead'
                      ? Math.max(0.15, 1 - fxT * 0.6) : 1);
@@ -5225,6 +5636,8 @@
         ctx.globalCompositeOperation = 'source-over';
         ctx.restore();
         ctx.globalAlpha = 1;
+        /* partikel cooling di koordinat dunia (trail) */
+        tronFxDrawParts(fxDt);
       }
       /* ===== MAS AMBA PENDAKI: SHEET RESOLUSI BESAR
          Kathleen (4 sheet terpisah, reprompt 2026-12-14)
@@ -7011,7 +7424,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-ambatron-hijau-api-tameng-tebal-fix';
+      var BUILD_VERSION = '2026.12.14-ambatron-hijau-api-hidup-follow-socket';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -26764,11 +27177,10 @@
           }
         } else if (theme === 'cyber') {
           if (tronHijauOn(selectedChar)) {
-            /* trail api ijo dari dua kaki thruster */
-            spawnFx(bird.x - dw * 0.16, bird.y + dh * 0.42,
-                    'thruster-hijau', false);
-            spawnFx(bird.x + dw * 0.16, bird.y + dh * 0.42,
-                    'thruster-hijau', false);
+            /* trail api ijo: partikel socket sol di
+               drawTronHijauFx (follow kaki), trail lama
+               anchor statis dihapus biar tidak dobel
+               jadi bubble putih */
           } else {
             var fside = Math.random() < 0.5 ? -1 : 1;
             spawnFx(bird.x + fside * dw * 0.17, bird.y + dh * 0.48, 'thruster', false);
@@ -26852,9 +27264,9 @@
         } else if (theme === 'cyber') {
           /* tap = thruster surge from both feet + data burst;
              LANGKA Hijau surge-nya api ijo */
-          var burstKind = tronHijauOn(selectedChar)
-                          ? 'thruster-hijau' : 'thruster';
-          for (i = 0; i < 12; i++) {
+          var burstKind = 'thruster';
+          for (i = 0; tronHijauOn(selectedChar) ? false
+                      : i < 12; i++) {
             var tside = i % 2 ? -1 : 1;
             spawnFx(bird.x + tside * dw * 0.17 + (Math.random() - 0.5) * 6,
                     bird.y + dh * 0.48, burstKind, true);
@@ -44181,6 +44593,10 @@
           ctx.stroke();
           ctx.restore();
         }
+        /* rotasi badan Ambatron: efek hijau pakai
+           rotasi yg sama persis biar socket follow */
+        var tronRot = bird.angle + showPose.rot +
+                      followRot;
         ctx.save();
         if (rezaFly) {
           var rsw = rezaSway(uiTime - rezaRideHoldT, rezaIdx);
@@ -44200,7 +44616,7 @@
           ctx.translate(0, -dh * 0.44);
         } else {
           ctx.translate(drawX, drawY);
-          ctx.rotate(bird.angle + showPose.rot + followRot +
+          ctx.rotate(tronRot +
             (putriMot ? putriMot.rot : 0) + (legendOn &&
             state === 'playing'
             ? (clamp(bird.vy / Math.max(1, maxFall), -0.65, 1) *
@@ -44866,7 +45282,8 @@
                kaku, bukan cuma api nempel frame sheet */
             ctx.save();
             ctx.globalAlpha = nagaSheet ? 1 - rideE : 1;
-            drawTronHijauFx(drawX, drawY, dw, dh, tron);
+            drawTronHijauFx(drawX, drawY, dw, dh, tron,
+                            tronRot, sx, sy);
             ctx.restore();
           } else {
           ctx.save();
@@ -51503,6 +51920,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ API AMBATRON HIJAU HIDUP + EFEK FOLLOW KARAKTER (fix video Kathleen: api thruster masih kristal hijau kaku tegak): akar masalahnya api kepanjangan jadi ujungnya ketutup plate, yg kelihatan cuma kolom lurus + streak putih api bawaan frame. Sekarang api bawaan frame idle/entrance dibersihkan runtime (sepatu utuh), api prosedural panjang pas ujung runcing kelihatan, lidah api BERGELOMBANG MENYAMPING gelombang jalan pangkal-ke-ujung, ujung melengkung berganti arah, flicker panjang tidak sinkron antar lidah/kaki, layer transparan additive berlapis inti putih-hijau ke tepi hijau tua, lidah kecil lepas di ujung. EFEK FOLLOW SOCKET KARAKTER tiap frame: thruster nempel sol sepatu per frame hover idle (badan naik-turun api ikut), blast dari tangan frame tap, tameng sisi datarnya nempel depan badan frame skill, portal + inti dada di posisi frame-nya, semua ikut rotasi + squash badan homescreen + in-game. Blast timing 5 beat anticipation-telegraph-impact-sustained-cooling, partikel api lifetime-driven spawn di socket dunia mendingin inti terang ke tepi gelap jadi trail tertinggal, asap/bara/shockwave after-effect tetap. Animasi idle hover frame berganti jalan terus. Physics, hitbox, skill, unlock sama persis',
           '★ API + TAMENG AMBATRON HIJAU TEBAL LAGI (fix screenshot Kathleen: api thruster hilang jadi kotak hijau di kaki homescreen + in-game, tameng hex skill tipis banget padahal di file sheet jelas): api thruster sekarang lidah api hijau jenuh berbentuk api beneran — 3 lidah per kaki flicker surge pas tap, jauh lebih panjang + lebar, tidak lagi kotak putih-hijau blowout yang nutupin api sheet. Tameng skill digambar kubah PENUH alpha kuat sejajar tameng sheet: isi hijau tebal + jaring hex tebal jelas + rim 3 lapis berdenyut + kilat sapuan + light menyebar, detail hex kebaca di ukuran in-game. Blast tap lebih tebal + panjang plus beam inti energi. Alpha efek hijau di semua frame sheet (api/tameng/blast/portal) dinaikkan penuh dan haze abu sisa cutting ditekan habis. Physics, hitbox, skill, unlock sama persis',
           '★ AMBATRON LANGKA HIJAU HD + API IJO HIDUP (5 sheet terpisah Kathleen): skin Ambatron Hijau sekarang frame ASLI armor hijau dari sheet HD — idle hover api hijau 8 frame, tap blast 8, skill shield hex 8, entrance portal hijau 6 (main sekali di homescreen pas dibuka/dipilih + tiap run), death 4 kesetrum-core meledak-berlutut berasap-tumbang + panel death frame tumbang asli. Cutting bersih tanpa halo, efek yang nyebrang frame sebelah larut natural tidak garis potong lurus. Efeknya TIDAK kaku nempel frame: lidah api thruster hijau flicker berlapis surge pas tap dan redup pas jatuh, blast tap menyambung ke depan + percik terbang, shield pulse + hex sparkle muter di rim, portal ring berputar + percik spiral, core dada berdenyut, light hijau menyebar, trail + burst partikel api ijo dari dua kaki — homescreen dan in-game portrait/landscape tajam, basic + Karbon tidak berubah',
           '★ SKILL GELOMBANG KABUT AMBACONG RAJA KUBURAN TEBAL LAGI (fix Kathleen: blast tebal sheet hilang jadi sinar redup): frame blast gelombang kabut teal-emas sekarang ditahan lama dan digambar jauh lebih besar alpha penuh pas cast AWAN SET, badan kabut prosedural tebal berisi menyambung ke depan, plus efek cahaya teal-emas menyebar berdenyut dan lampion emas menyala melayang di sepanjang gelombang — hidup tanpa silau berlebihan.',
