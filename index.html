@@ -6042,7 +6042,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-ambacong-raja-hd';
+      var BUILD_VERSION = '2026.12.14-ambacong-raja-skill-tebal';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -15505,7 +15505,7 @@
       function setPetCast() {
         clearSimSlowJuice(); /* pemain lepas dari slow apa pun */
         setPet.cloudT = SET_PET_CLOUD;
-        setPet.castT = 0.9;
+        setPet.castT = 1.15; /* blast ditahan lebih lama */
         setPet.casts += 1;
         obstacles.forEach(function (ob) {
           if (ob.destroyedT > 0) return;
@@ -27716,17 +27716,25 @@
             setPet.castT > 0 &&
             (state === 'playing' || state === 'versus' ||
              state === 'paused')) {
-          /* gelombang kabut: charge -> lilit -> blast ->
-             recoil -> reda selama cast awan set 0,9 detik */
-          var ce = 0.9 - setPet.castT;
-          var cIdx = ce < 0.14 ? 0 : ce < 0.28 ? 1
-                   : ce < 0.42 ? 2 : ce < 0.62 ? 3
-                   : ce < 0.74 ? 4 : ce < 0.84 ? 5 : 6;
+          /* gelombang kabut TEBAL (fix Kathleen: blast
+             sheet hilang jadi sinar redup — dulu frame
+             blast cuma 0,2 detik di hK 0,98): cast 1,15
+             detik, frame gelombang mulai + BLAST ditahan
+             lama dan digambar JAUH lebih besar (hK naik
+             per frame, puncak 1,68 pas blast) alpha penuh
+             tanpa redam, biar gelombang kabut teal-emas
+             sheet tampil penuh ukuran besar ke depan. */
+          var ce = 1.15 - setPet.castT;
+          var cIdx = ce < 0.12 ? 0 : ce < 0.26 ? 1
+                   : ce < 0.44 ? 2 : ce < 0.92 ? 3
+                   : ce < 1.02 ? 4 : ce < 1.10 ? 5 : 6;
+          var cHK = [1.34, 1.40, 1.54, 1.68,
+                     1.48, 1.38, 1.34][cIdx];
           img = rajaKuburanFrame(RAJA_KUBURAN_SKILL_IMGS, cIdx);
           if (img) return { img: img,
                             aspect: RAJA_KUBURAN_SKILL_ASPECT,
                             ax: RAJA_KUBURAN_SKILL_AX,
-                            hK: 0.98, kind: 'skill' };
+                            hK: cHK, kind: 'skill' };
         }
         if (state === 'dead' &&
             !(typeof inVersusDraw !== 'undefined' &&
@@ -27770,70 +27778,175 @@
          tidak ada garis potong lurus (standar Sepuh 1120).
          Jalan pas skill cast + selama awan set aktif. */
       function drawKuburanMistWave(x, y, dw, dh) {
-        var inten = 0;
+        /* KABUT TEBAL + CAHAYA TEAL-EMAS (fix Kathleen:
+           skill tebal sheet jadi sinar redup + minta efek
+           light sesuai warna skill, lampion menyala,
+           tanpa glare berlebihan): badan kabut berisi
+           (puff radial bertumpuk alpha kuat, composite
+           normal biar tidak wash-out di langit terang)
+           menyambung ujung blast sheet ke depan, untaian
+           swirl tebal krem-teal, glow cahaya teal
+           menyebar + inti emas hangat berdenyut pas
+           blast, 3 lampion emas menyala melayang di
+           sepanjang gelombang. Alpha glow dijaga sedang
+           (puncak ~0,32) biar hidup tanpa silau. */
+        var inten = 0, blastK = 0;
         if (typeof setPet !== 'undefined' && setPet) {
           if (setPet.castT > 0) {
-            var ce2 = 0.9 - setPet.castT;
-            inten = ce2 < 0.30 ? ce2 / 0.30 * 0.55
-                  : ce2 < 0.62 ? 0.55 + (ce2 - 0.30) / 0.32 * 0.45
-                  : Math.max(0.35, 1 - (ce2 - 0.62) / 0.28 * 0.65);
+            var ce2 = 1.15 - setPet.castT;
+            inten = ce2 < 0.26 ? 0.45 + ce2 / 0.26 * 0.35
+                  : ce2 < 0.44 ? 0.80 + (ce2 - 0.26) / 0.18 * 0.20
+                  : ce2 < 0.92 ? 1
+                  : Math.max(0.45, 1 - (ce2 - 0.92) / 0.23 * 0.55);
+            blastK = ce2 < 0.44 ? ce2 / 0.44 * 0.5
+                   : ce2 < 0.92 ? 0.5 + (ce2 - 0.44) / 0.48 * 0.5
+                   : Math.max(0, 1 - (ce2 - 0.92) / 0.23);
           } else if (setPet.cloudT > 0) {
-            inten = 0.34 * clamp(setPet.cloudT / 0.6, 0, 1) *
+            inten = 0.55 * clamp(setPet.cloudT / 0.6, 0, 1) *
                     clamp((3 - setPet.cloudT) / 0.4 + 0.4, 0, 1);
+            blastK = inten * 0.35;
           }
         }
         if (inten <= 0.02 || state !== 'playing') return;
-        var base = Math.max(dw, dh) * birdScale;
-        var hx = x + dw * birdScale * 0.42;
-        var hy = y - dh * birdScale * 0.02;
+        var base = dh * birdScale;
+        var hx = x + base * 0.16;
+        var hy = y - base * 0.04;
+        var pulse = 0.88 + 0.12 * Math.sin(time * 9.0);
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        /* --- cahaya menyebar: halo teal lebar + inti
+               emas hangat, berdenyut pas blast --- */
+        var glowR = base * (1.55 + blastK * 0.85) * pulse;
+        var gg = ctx.createRadialGradient(
+          hx + base * 0.55, hy, 1,
+          hx + base * 0.55, hy, glowR);
+        gg.addColorStop(0, 'rgba(94,234,212,' +
+                        (inten * (0.20 + blastK * 0.12)) + ')');
+        gg.addColorStop(0.45, 'rgba(45,212,191,' +
+                        (inten * 0.13) + ')');
+        gg.addColorStop(1, 'rgba(45,212,191,0)');
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(hx + base * 0.55, hy, glowR, 0, Math.PI * 2);
+        ctx.fill();
+        var goldR = base * (0.62 + blastK * 0.38) * pulse;
+        var og = ctx.createRadialGradient(hx, hy, 1, hx, hy, goldR);
+        og.addColorStop(0, 'rgba(255,209,102,' +
+                        (inten * (0.16 + blastK * 0.10)) + ')');
+        og.addColorStop(0.55, 'rgba(255,183,71,' +
+                        (inten * 0.08) + ')');
+        og.addColorStop(1, 'rgba(255,183,71,0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(hx, hy, goldR, 0, Math.PI * 2);
+        ctx.fill();
+        /* --- badan kabut TEBAL berisi: puff bertumpuk
+               dari dada menyembur ke depan, radius
+               membesar lalu fade di ujung --- */
+        var waveLen = base * (1.55 + blastK * 0.75);
+        for (var pi = 0; pi < 11; pi++) {
+          var pf = pi / 10;
+          var px = hx + pf * waveLen;
+          var py = hy + Math.sin(pf * 5.2 - time * 7.0) *
+                   base * 0.10 * (0.4 + pf) +
+                   (pf - 0.45) * base * 0.10;
+          var pr = base * (0.30 + pf * 0.42) *
+                   (1 - Math.max(0, pf - 0.78) * 1.5) * pulse;
+          var pa = inten * (0.42 - pf * 0.20);
+          var pg = ctx.createRadialGradient(px, py, 1, px, py, pr);
+          pg.addColorStop(0, 'rgba(204,251,241,' + pa + ')');
+          pg.addColorStop(0.42, 'rgba(94,234,212,' +
+                          (pa * 0.82) + ')');
+          pg.addColorStop(0.78, 'rgba(45,212,191,' +
+                          (pa * 0.38) + ')');
+          pg.addColorStop(1, 'rgba(45,212,191,0)');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        /* --- untaian swirl tebal krem + teal di atas
+               badan kabut, garis berisi bukan sinar --- */
         ctx.lineCap = 'round';
-        /* untaian kabut bergelombang menyembur ke depan */
         for (var wi = 0; wi < 7; wi++) {
           var wf = wi / 6 - 0.5;
-          var wlen = base * (1.05 + 0.55 *
+          var wlen = waveLen * (0.86 + 0.22 *
                      Math.cos(wf * Math.PI)) *
-                     (0.92 + 0.16 *
+                     (0.94 + 0.12 *
                       Math.sin(time * 8.5 + wi * 2.4));
-          var wy0 = hy + wf * base * 0.46;
-          var wy1 = hy + wf * base * 0.95 +
-                    Math.sin(time * 6.2 + wi * 1.9) * base * 0.06;
-          var wgrad = ctx.createLinearGradient(hx, wy0,
-                                               hx + wlen, wy1);
-          var wcol = wi % 3 === 2 ? '255,209,102' : '94,234,212';
-          wgrad.addColorStop(0, 'rgba(' + wcol + ',' +
-                             (inten * 0.55) + ')');
-          wgrad.addColorStop(0.5, 'rgba(' + wcol + ',' +
-                             (inten * 0.28) + ')');
-          wgrad.addColorStop(1, 'rgba(' + wcol + ',0)');
-          ctx.strokeStyle = wgrad;
-          ctx.lineWidth = Math.max(1.4,
-                            base * (0.075 - Math.abs(wf) * 0.09));
-          ctx.beginPath();
-          ctx.moveTo(hx - base * 0.08, wy0);
-          ctx.quadraticCurveTo(
-            hx + wlen * 0.45,
-            wy0 + (wy1 - wy0) * 0.3 +
-              Math.sin(time * 7.4 + wi * 2.1) * base * 0.10,
-            hx + wlen, wy1);
-          ctx.stroke();
-          drawSparkle(hx + wlen, wy1, base * 0.030,
+          var wy0 = hy + wf * base * 0.52;
+          var wy1 = hy + wf * base * 1.02 +
+                    Math.sin(time * 6.2 + wi * 1.9) * base * 0.07;
+          var wcol = wi % 3 === 2 ? '255,236,190' : '153,246,228';
+          /* untaian BERGELOMBANG taper + fade per segmen
+             (bukan garis lurus kayak sinar): gelombang
+             sinus menyusuri badan kabut, menipis dan
+             memudar ke ujung */
+          var wSeg = 14;
+          for (var sg = 0; sg < wSeg; sg++) {
+            var sf0 = sg / wSeg, sf1 = (sg + 1) / wSeg;
+            var sx0 = hx - base * 0.06 + sf0 * wlen;
+            var sx1 = hx - base * 0.06 + sf1 * wlen;
+            var sy0 = wy0 + (wy1 - wy0) * sf0 +
+              Math.sin(sf0 * 7.5 - time * 8.0 + wi * 2.1) *
+              base * 0.085 * (0.35 + sf0);
+            var sy1 = wy0 + (wy1 - wy0) * sf1 +
+              Math.sin(sf1 * 7.5 - time * 8.0 + wi * 2.1) *
+              base * 0.085 * (0.35 + sf1);
+            ctx.strokeStyle = 'rgba(' + wcol + ',' +
+              (inten * 0.55 * (1 - sf0 * 0.92)) + ')';
+            ctx.lineWidth = Math.max(1.6,
+              base * (0.105 - Math.abs(wf) * 0.085) *
+              (1 - sf0 * 0.62));
+            ctx.beginPath();
+            ctx.moveTo(sx0, sy0);
+            ctx.lineTo(sx1, sy1);
+            ctx.stroke();
+          }
+          drawSparkle(hx + wlen, wy1, base * 0.038,
                       wi % 3 === 2 ? '#ffd166' : '#5eead4',
-                      inten * 0.8);
+                      inten * 0.9);
         }
-        /* inti kabut di dada bundelan */
-        var cg = ctx.createRadialGradient(hx, hy, 1,
-                                          hx, hy, base * 0.46);
-        cg.addColorStop(0, 'rgba(204,251,241,' +
-                        (inten * 0.30) + ')');
-        cg.addColorStop(0.55, 'rgba(45,212,191,' +
-                        (inten * 0.13) + ')');
-        cg.addColorStop(1, 'rgba(45,212,191,0)');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(hx, hy, base * 0.46, 0, Math.PI * 2);
-        ctx.fill();
+        /* --- lampion emas menyala melayang di sepanjang
+               gelombang: halo hangat + badan lampion
+               kecil berdenyut, tidak silau --- */
+        for (var li = 0; li < 3; li++) {
+          var lf = 0.22 + li * 0.30;
+          var lx = hx + lf * waveLen +
+                   Math.sin(time * 2.6 + li * 2.1) * base * 0.05;
+          var ly = hy + (li - 1) * base * 0.52 +
+                   Math.sin(time * 3.4 + li * 1.7) * base * 0.06;
+          var lr = base * 0.085;
+          var flick = 0.82 + 0.18 *
+                      Math.sin(time * 11 + li * 2.7);
+          var lg = ctx.createRadialGradient(lx, ly, 1,
+                                            lx, ly, lr * 3.4);
+          lg.addColorStop(0, 'rgba(255,209,102,' +
+                          (inten * 0.34 * flick) + ')');
+          lg.addColorStop(0.5, 'rgba(255,183,71,' +
+                          (inten * 0.14 * flick) + ')');
+          lg.addColorStop(1, 'rgba(255,183,71,0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(lx, ly, lr * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = Math.min(1, inten * 1.15);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, lr * 0.72, lr, 0, 0,
+                      Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, lr * 0.40, lr * 0.62, 0, 0,
+                      Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(lx - lr * 0.55, ly - lr * 1.22,
+                       lr * 1.1, lr * 0.30);
+          ctx.fillRect(lx - lr * 0.55, ly + lr * 0.92,
+                       lr * 1.1, lr * 0.30);
+          ctx.globalAlpha = 1;
+        }
         ctx.restore();
         ctx.globalAlpha = 1;
       }
@@ -43353,9 +43466,13 @@
                                rideE, ghostPose, ghostOx, ghostOy);
             } else {
               ctx.save();
-              ctx.shadowColor = 'rgba(45,212,191,0.45)';
+              if (kuburanAnimObj.kind === 'skill') {
+                /* blast tampil alpha PENUH, tidak diredam */
+                ctx.globalAlpha = 1;
+              }
+              ctx.shadowColor = 'rgba(45,212,191,0.55)';
               ctx.shadowBlur = dh *
-                (kuburanAnimObj.kind === 'skill' ? 0.05 : 0.025);
+                (kuburanAnimObj.kind === 'skill' ? 0.09 : 0.025);
               ctx.drawImage(kuburanAnimObj.img,
                             ghostOx - kubAx * kubW,
                             ghostOy - kubH / 2, kubW, kubH);
@@ -50373,6 +50490,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ SKILL GELOMBANG KABUT AMBACONG RAJA KUBURAN TEBAL LAGI (fix Kathleen: blast tebal sheet hilang jadi sinar redup): frame blast gelombang kabut teal-emas sekarang ditahan lama dan digambar jauh lebih besar alpha penuh pas cast AWAN SET, badan kabut prosedural tebal berisi menyambung ke depan, plus efek cahaya teal-emas menyebar berdenyut dan lampion emas menyala melayang di sepanjang gelombang — hidup tanpa silau berlebihan.',
           '★ SHEET HD AMBACONG RAJA KUBURAN LEGEND (pack Gemini Kathleen 8MB): semua art diganti sheet HD baru — idle hop 6 panel tegak-jongkok kabut-melar naik-turun-mendarat-tegak mata teal, tap hop 8 frame cincin emas + kabut melilit, skill GELOMBANG KABUT 7 frame charge-lilit-BLAST kabut teal-emas ke depan-recoil-reda pas cast awan set, entrance bangkit dari kubur 5 frame tanah retak nisan (main juga sekali di homescreen tiap dibuka/dipilih lalu hop idle), death dissolve 3 frame larut jadi kolom kabut + panel RAJA KUBURAN TUMBANG, pet Set Belatung Bermahkota 8 frame belatung hitam-emas inchworm mata teal, world Kuburan Bambu Royal bulan purnama gede gapura batu royal patung penjaga. Cutting per komponen dari alpha asli resolusi native tanpa upscale, border panel dibuang, muka kain hitam mata teal konsisten, canvas diperlebar + halo kabut fade + gelombang kabut prosedural diteruskan melewati ujung blast biar efek tidak kepotong lurus. Figur digedein biar tajam di homescreen + ingame portrait/landscape. Physics, hitbox, unlock 1500, skill awan set sama persis',
           '★ JANGKAUAN EFEK KI SEPUH MAHAGURU DIPERLEBAR PENUH (catatan Kathleen: efek kepotong di tepi frame sheet, blast tap frame 6-7 kepotong vertikal, baru 98%): canvas semua frame hero/idle/entrance/tap/skill diperlebar, efek ki di-extend menyambung melewati tepi potongan lama — halo emas, lidah api aura menjulang, gelombang blast tap/skill diteruskan ke depan lalu fade natural, garis potong lurusnya dilarutkan, tidak ada lagi tepi efek yang berhenti rata. Ditambah lidah api ki prosedural berdenyut + mote mengorbit lebih lebar di homescreen dan in-game, cincin gelombang + streak ki ke depan pas tap/skill, dan partikel ki menyembur menyambung blast-nya. Ukuran figur, physics, hitbox, skill, unlock sama persis',
           '★ SHEET HD SEPUH MAHAGURU LEGEND (reprompt Kathleen standar Ambalanak): semua art diganti sheet HD baru 1,8-2,5MB — hero/idle meditasi aura ki emas 6 frame, tap ki push 8 frame, skill gelombang ki 8 frame, entrance turun meditasi 6 frame, death dissolve ki 4 frame, pet kura lentera 8 frame, world kediaman sungai malam bulan purnama. Cutting dari alpha asli resolusi native tanpa upscale, tanpa halo/putih, efek ki tebal utuh, skala badan dinaikkan biar tetap gede di homescreen + ingame portrait/landscape. Physics, hitbox, unlock, skill PERISAI KI sama persis',
