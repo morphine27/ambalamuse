@@ -6397,7 +6397,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.14-menu-v6-1139';
+      var BUILD_VERSION = '2026.12.14-menu-fix10-1140';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -10847,7 +10847,9 @@
         ctx.font = '600 11px "IBM Plex Mono", monospace';
         ctx.fillStyle = 'rgba(160,190,235,0.85)';
         ctx.fillText('SKOR TERBAIK 7 HARI TERAKHIR', W / 2, gTop);
-        var barAreaH = Math.max(24, gBot - gTop - 26);
+        /* FIX BUG 7: reserve judul + label nilai di atas bar
+           tertinggi (dulu nilai 230 nimpah judul grafik) */
+        var barAreaH = Math.max(24, gBot - gTop - 52);
         var barW = Math.min(44, pw / 7 - 14);
         for (var b = 0; b < 7; b++) {
           var bx = px + pw / 7 * (b + 0.5) - barW / 2;
@@ -12667,6 +12669,17 @@
                                               { bankOnly: true });
           }
         }
+        /* HISTORY HASIL GACHA (saran Kathleen 2026-12-14):
+           tiap tarikan (1x maupun tiap pull 10x) dicatat,
+           tampil sebagai list reward di menu Gacha yang sama */
+        gachaState.history = gachaState.history || [];
+        gachaState.history.unshift({
+          id: item.id, rarity: rarity, dupe: !!dupe,
+          note: charReward && charReward.label
+            ? charReward.label : ''
+        });
+        if (gachaState.history.length > 30)
+          gachaState.history.length = 30;
         saveGacha();
         if (typeof seasonAddXP === 'function') seasonAddXP(5);
         gachaLast = { item: item, dupe: dupe, tempeBack: tempeBack,
@@ -12801,14 +12814,25 @@
           return row('isi:' + id, ui(62), ui(8));
         });
         var note = row('note', ui(64), ui(16));
+        var histSect = row('hist-sect', ui(20), ui(10));
+        var hist = (gachaState.history || []).slice(0, 10);
+        var histRows = hist.length
+          ? hist.map(function (hh, hi) {
+              var r = row('hist:' + hi, ui(50), ui(7));
+              r.hist = hh;
+              return r;
+            })
+          : [row('hist-empty', ui(44), ui(7))];
+        var histFoot = row('hist-foot', ui(10), ui(16));
         var contentH = y;
         var viewTop = ui(68), viewBot = nav.tabBar.y;
         var maxScroll = Math.max(0,
           contentH - (viewBot - viewTop));
         menuScrollMax.gacha = maxScroll;
         var scroll = menuScrollGet('gacha');
-        [stage, tempe, pulls, pull, pull10, pity, sect, note]
-          .concat(isi).forEach(function (r) {
+        [stage, tempe, pulls, pull, pull10, pity, sect, note,
+         histSect, histFoot].concat(isi, histRows)
+          .forEach(function (r) {
             if (!r) return;
             r.y += viewTop - scroll;
             r.centerY += viewTop - scroll;
@@ -12822,6 +12846,7 @@
                  px: px, stage: stage, tempe: tempe,
                  pull: pull, pull10: pull10, pity: pity,
                  sect: sect, isi: isi, note: note,
+                 histSect: histSect, histRows: histRows,
                  machine: machine, viewTop: viewTop,
                  viewBot: viewBot, scroll: scroll,
                  titleY: ui(26), titleSize: uiFont(21) };
@@ -13028,7 +13053,8 @@
              (dihapus Kathleen 2026-12-14, semua pet) */
           drawPetShape(item.id, 0, 0,
                        petDrawSizeFor(item.id, s * 1.35),
-                       { gold: isGold(item.id) });
+                       { gold: isGold(item.id),
+                         fit: wide ? wide * 0.94 : s * 2.1 });
         } else { /* nyaris */
           var nPres = isGold(item.id);
           if (nPres && item.id === 'nyaris-bintang') {
@@ -13060,13 +13086,16 @@
         var page = gachaLayout();
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var gHeadCx = page.landscape ? page.px + page.pw / 2
+                                     : W / 2;
         ctx.font = '800 ' + uiFont(21) + 'px ' + FONT_DISPLAY;
         ctx.fillStyle = NG.cream;
-        ctx.fillText('G A C H A', W / 2, ui(26));
-        ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
+        ctx.fillText('G A C H A', gHeadCx, ui(26));
+        var gSub = 'Tujuan: tukar tempe jadi skin, pet, aksesoris';
+        fitTextSize(gSub, '600', FONT_UI, uiFont(12),
+                    page.pw, uiFont(9.5));
         ctx.fillStyle = NG.muted;
-        ctx.fillText('Tujuan: tukar tempe jadi skin, pet, aksesoris',
-                     W / 2, ui(50));
+        ctx.fillText(gSub, gHeadCx, ui(50));
         ctx.restore();
         ctx.save();
         ctx.beginPath();
@@ -13240,6 +13269,9 @@
             : gStyle && gStyle.tier >= 2 && gProgress > 0.55
             ? 'CAHAYA ' + gStyle.label + '...'
             : 'NGOCOK...';
+          fitTextSize(chargeTxt, '700',
+                      '"Plus Jakarta Sans", system-ui, sans-serif',
+                      17, m.r * 2 - 24, 11);
           ctx.fillText(chargeTxt, m.x, m.y + m.r * 0.78);
         } else if (gachaLast) {
           if (gStyle) {
@@ -13247,14 +13279,16 @@
                            1.05, true);
           }
           var rdef = RARITY[gachaLast.rarity];
-          ctx.font = '700 11px "IBM Plex Mono", monospace';
+          var rarLine = rdef.label +
+            (gachaLast.dupe ? ' · DUPLIKAT' : ' · BARU!') +
+            (gachaLast.item.kind === 'trail'
+              ? ' · shop ' + trailDef(gachaLast.item.id).price +
+                ' tempe' : '');
+          fitTextSize(rarLine, '700',
+                      '"IBM Plex Mono", monospace', 11,
+                      m.r * 2 - 20, 8);
           ctx.fillStyle = rdef.color;
-          ctx.fillText(rdef.label +
-                       (gachaLast.dupe ? ' · DUPLIKAT' : ' · BARU!') +
-                       (gachaLast.item.kind === 'trail'
-                         ? ' · shop ' + trailDef(gachaLast.item.id).price +
-                           ' tempe' : ''),
-                       m.x, m.y + m.r * 0.66);
+          ctx.fillText(rarLine, m.x, m.y + m.r * 0.66);
           ctx.font = '700 16.5px "Plus Jakarta Sans", system-ui, sans-serif';
           ctx.fillStyle = '#ffffff';
           var nm = itemDisplayName(gachaLast.item) +
@@ -13280,19 +13314,24 @@
             ctx.fillText(shardLine, m.x, lineY);
             lineY += Math.max(12, m.r * 0.11);
             if (gachaLast.dupe) {
-              ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+              var dupeLine2 = 'duplikat fusion x' +
+                dupeCount(gachaLast.item.id) +
+                ' juga tersimpan di Koleksi';
+              fitTextSize(dupeLine2, '600',
+                          '"IBM Plex Mono", monospace', 10.5,
+                          m.r * 2 - 16, 8);
               ctx.fillStyle = 'rgba(248,250,252,0.88)';
-              ctx.fillText('duplikat fusion x' +
-                           dupeCount(gachaLast.item.id) +
-                           ' juga tersimpan di Koleksi',
-                           m.x, lineY);
+              ctx.fillText(dupeLine2, m.x, lineY);
             }
           } else if (gachaLast.dupe) {
-            ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+            var dupeLine = 'duplikat x' +
+              dupeCount(gachaLast.item.id) +
+              ' tersimpan · FUSION di Koleksi';
+            fitTextSize(dupeLine, '700',
+                        '"IBM Plex Mono", monospace', 12.5,
+                        m.r * 2 - 16, 8.5);
             ctx.fillStyle = '#ffd166';
-            ctx.fillText('duplikat x' + dupeCount(gachaLast.item.id) +
-                         ' tersimpan · FUSION di Koleksi',
-                         m.x, m.y + m.r * 1.04);
+            ctx.fillText(dupeLine, m.x, m.y + m.r * 1.04);
           } else if (gachaLast.item.lore) {
             ctx.font = '600 11px "IBM Plex Mono", monospace';
             ctx.fillStyle = 'rgba(248,250,252,0.92)';
@@ -13322,15 +13361,25 @@
                   SHARD_NEED + ' · terkunci, basic tetap dipakai'
                 : 'masuk LIST SKIN ' + vch.name +
                   ' · basic tidak diganti';
+              fitTextSize(vNote, '600',
+                          '"IBM Plex Mono", monospace', 11,
+                          m.r * 2 - 16, 8);
               ctx.fillText(vNote, m.x, lineY);
             }
           }
         } else {
-          ctx.font = '600 13px "IBM Plex Mono", monospace';
+          /* FIX BUG 6: font mono tetap dulu lebih lebar dari
+             kotak mesin, keluar frame. Sekarang di-fit ke
+             lebar kotak. */
           ctx.fillStyle = 'rgba(248,250,252,0.9)';
-          ctx.fillText(GACHA_ITEMS.length + ' item kolektibel', m.x, m.y + m.r * 0.78);
-          ctx.fillText('skin · pet · aura · aksesoris',
-                       m.x, m.y + m.r * 0.97);
+          var idle1 = GACHA_ITEMS.length + ' item kolektibel';
+          fitTextSize(idle1, '600', '"IBM Plex Mono", monospace',
+                      13, m.r * 2 - 24, 9);
+          ctx.fillText(idle1, m.x, m.y + m.r * 0.78);
+          var idle2 = 'skin · pet · aura · aksesoris';
+          fitTextSize(idle2, '600', '"IBM Plex Mono", monospace',
+                      13, m.r * 2 - 24, 8.5);
+          ctx.fillText(idle2, m.x, m.y + m.r * 0.97);
         }
         /* kontrol v6: pill tempe, TARIK 1x/10x, pity,
            ISI GACHA, catatan odds + duplikat jujur */
@@ -13437,7 +13486,7 @@
           title: 'Pet',
           sub: 'Pet kosmetik nemenin terbang',
           tag: kindCount(['pet']), tagGold: true });
-        drawListRowV6(page.isi[2], { icon: 'headset',
+        drawListRowV6(page.isi[2], { icon: 'aksesoris',
           title: 'Aksesoris & Trail',
           sub: 'Aksesoris slot karakter + jejak kosmetik',
           tag: kindCount(['accessory', 'trail', 'aura']),
@@ -13449,6 +13498,73 @@
           page.note.w - ui(24), 3).forEach(function (ln, i) {
           ctx.fillText(ln, page.note.centerX,
                        page.note.y + ui(12) + i * ui(16));
+        });
+        /* HISTORY REWARD GACHA di menu yang sama */
+        ctx.textAlign = 'left';
+        ctx.font = '800 ' + uiFont(11) + 'px ' + FONT_UI;
+        ctx.fillStyle = '#a8a1cc';
+        ctx.fillText('H A S I L   T A R I K A N   T E R A K H I R',
+                     page.histSect.x + ui(2),
+                     page.histSect.centerY);
+        page.histRows.forEach(function (r) {
+          if (r.id === 'hist-empty') {
+            ngGlass(r.x, r.y, r.w, r.h, 16, false);
+            ngFrame(r.x, r.y, r.w, r.h, 16, 0.7);
+            ctx.textAlign = 'center';
+            ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
+            ctx.fillStyle = NG.muted;
+            ctx.fillText('Belum ada tarikan — hasil gacha ' +
+                         'muncul di sini', r.centerX, r.centerY);
+            return;
+          }
+          var hit = null;
+          GACHA_ITEMS.forEach(function (it) {
+            if (it.id === r.hist.id) hit = it;
+          });
+          if (!hit) return;
+          var hrar = RARITY[r.hist.rarity] || RARITY.umum;
+          ngGlass(r.x, r.y, r.w, r.h, 16, false);
+          ngFrame(r.x, r.y, r.w, r.h, 16, 0.85);
+          var hts = ui(38), htx = r.x + ui(10);
+          ctx.fillStyle = 'rgba(255,255,255,0.07)';
+          rr(htx, r.centerY - hts / 2, hts, hts, ui(11));
+          ctx.fill();
+          ctx.save();
+          rr(htx + 1, r.centerY - hts / 2 + 1, hts - 2,
+             hts - 2, ui(10));
+          ctx.clip();
+          drawGachaIcon(hit, htx + hts / 2, r.centerY,
+                        ui(21), hts);
+          ctx.restore();
+          var tagTxt = r.hist.dupe ? 'DUPLIKAT' : 'BARU';
+          ctx.font = '800 ' + uiFont(9.5) + 'px ' + FONT_UI;
+          var tagW2 = ctx.measureText(tagTxt).width + ui(16);
+          var hTextX = htx + hts + ui(12);
+          var hMaxW = r.x + r.w - ui(12) - tagW2 - hTextX;
+          ctx.textAlign = 'left';
+          var hName = itemDisplayName(hit);
+          fitTextSize(hName, '800', FONT_UI, uiFont(13),
+                      hMaxW, uiFont(10));
+          ctx.fillStyle = NG.cream;
+          ctx.fillText(hName, hTextX, r.y + ui(17));
+          var hSub = hrar.label +
+            (r.hist.note ? ' · ' + r.hist.note : '');
+          fitTextSize(hSub, '700', FONT_UI, uiFont(10),
+                      hMaxW, uiFont(8.5));
+          ctx.fillStyle = hrar.color;
+          ctx.fillText(hSub, hTextX, r.y + ui(35));
+          ctx.fillStyle = r.hist.dupe
+            ? 'rgba(255,255,255,0.08)'
+            : 'rgba(63,214,197,0.16)';
+          rr(r.x + r.w - ui(12) - tagW2,
+             r.centerY - ui(11), tagW2, ui(22), ui(11));
+          ctx.fill();
+          ctx.font = '800 ' + uiFont(9.5) + 'px ' + FONT_UI;
+          ctx.fillStyle = r.hist.dupe ? '#a8a1cc' : NG.teal;
+          ctx.textAlign = 'center';
+          ctx.fillText(tagTxt,
+                       r.x + r.w - ui(12) - tagW2 / 2,
+                       r.centerY + 0.5);
         });
         ctx.restore();
         drawMenuTabBar(page.nav);
@@ -13671,11 +13787,20 @@
                         ? itemDisplayName(item) : '???';
           var nameSize = clamp(card.w * 0.115, 8.5, 11);
           ctx.font = '600 ' + nameSize + 'px "Plus Jakarta Sans", system-ui, sans-serif';
-          while (nameSize > 6 &&
+          while (nameSize > 7 &&
                  ctx.measureText(nameTxt).width > card.w - 8) {
             nameSize -= 0.5;
             ctx.font = '600 ' + nameSize +
                        'px "Plus Jakarta Sans", system-ui, sans-serif';
+          }
+          /* nama LEGEND panjang: ellipsis, tidak nabrak
+             kartu sebelah (QA landscape/portrait) */
+          if (ctx.measureText(nameTxt).width > card.w - 8) {
+            while (nameTxt.length > 4 &&
+                   ctx.measureText(nameTxt + '…').width >
+                     card.w - 8)
+              nameTxt = nameTxt.slice(0, -1);
+            nameTxt += '…';
           }
           ctx.fillStyle = owned ? '#ffffff' : 'rgba(170,190,225,0.62)';
           ctx.fillText(nameTxt, card.centerX, nameY);
@@ -13822,6 +13947,25 @@
         ctx.save();
         ctx.translate(cx, cy);
         if (opts.tilt) ctx.rotate(opts.tilt);
+        /* FIX BUG 3 (Kathleen 2026-12-14): kotak gambar pet
+           sheet jauh lebih lebar dari s (kucing 2,17s, kodok
+           1,96s, drone 1,74s) jadi animasi pet keluar frame
+           tile/hero/kartu. opts.fit = ukuran kotak maksimum
+           (px): s diskala turun sampai kotak pet muat. */
+        if (opts.fit) {
+          var PET_BOX = {
+            'pet-kunang': 1.30, 'pet-kucing': 2.20,
+            'pet-kodok': 2.00, 'pet-kelelawar': 1.45,
+            'pet-drone': 1.85, 'pet-burung-hantu': 1.62,
+            'pet-siput-tempe': 1.45, 'pet-tempe': 1.40,
+            'pet-kucing-tolol': 2.05, 'pet-set-mahkota': 1.70,
+            'pet-hantu-putih': 1.60, 'pet-kura-emas': 1.85,
+            'pet-raven-gerhana': 1.90
+          };
+          var boxF = PET_BOX[id] || 1.80;
+          var fitK = Math.min(1, opts.fit / (s * boxF));
+          if (fitK < 1) ctx.scale(fitK, fitK);
+        }
         /* helper kecil: elips isi, garis segmen, bintik tekstur */
         function ell(x, y, rx, ry, rot, fill) {
           ctx.fillStyle = fill;
@@ -21601,38 +21745,57 @@
         if (frame && (frame.id === 'frame-danau' ||
                       frame.id === 'frame-kuburan' ||
                       frame.id === 'frame-rgb')) {
-          /* ornamen frame content drop di tepi atas/bawah kartu */
+          /* FIX BUG 8: ornamen cuma di 4 sudut kartu (dulu
+             deretan glyph di tepi atas/bawah nabrak judul
+             AMBALAMUSE + footer stats) */
           var keepCtxF = ctx; ctx = c;
-          for (var fo = 0; fo < 6; fo++) {
-            var fox = x + w * (0.12 + fo * 0.152);
-            drawVariantGlyph(frame.id === 'frame-danau' ? 'aura-danau'
-                             : frame.id === 'frame-kuburan'
-                               ? 'aura-kuburan' : 'aura-rgb',
-                             fox, y + w * 0.045, w * 0.020, frame.color);
-            drawVariantGlyph(frame.id === 'frame-danau' ? 'aura-danau'
-                             : frame.id === 'frame-kuburan'
-                               ? 'aura-kuburan' : 'aura-rgb',
-                             fox, y + h - w * 0.045, w * 0.020,
-                             frame.color);
-          }
+          [[x + w * 0.055, y + w * 0.055],
+           [x + w * 0.945, y + w * 0.055],
+           [x + w * 0.055, y + h - w * 0.055],
+           [x + w * 0.945, y + h - w * 0.055]].forEach(
+            function (cn) {
+              drawVariantGlyph(
+                frame.id === 'frame-danau' ? 'aura-danau'
+                : frame.id === 'frame-kuburan'
+                  ? 'aura-kuburan' : 'aura-rgb',
+                cn[0], cn[1], w * 0.022, frame.color);
+            });
           ctx = keepCtxF;
         }
         if (frame && frame.id === 'frame-sakura') {
           c.fillStyle = 'rgba(255,183,213,0.85)';
-          for (var fi = 0; fi < 10; fi++) {
-            var fx = x + hash1(fi * 13 + 2) * w;
-            var fy = fi < 5 ? y + w * 0.045 : y + h - w * 0.045;
-            c.beginPath();
-            c.ellipse(fx, fy, w * 0.022, w * 0.013, fi, 0, Math.PI * 2);
-            c.fill();
-          }
+          [[x + w * 0.06, y + w * 0.06],
+           [x + w * 0.94, y + w * 0.06],
+           [x + w * 0.06, y + h - w * 0.06],
+           [x + w * 0.94, y + h - w * 0.06]].forEach(
+            function (cn, fi) {
+              c.beginPath();
+              c.ellipse(cn[0], cn[1], w * 0.024, w * 0.014,
+                        fi, 0, Math.PI * 2);
+              c.fill();
+            });
         }
         var face = cardFaceGeom(w, h, forExport);
         c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.font = '700 ' + face.titleFont + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+        /* fit manual di ctx kartu (bisa canvas export) */
+        function cardFit(text, weight, family, size, maxW,
+                         minSize) {
+          var fs = size;
+          c.font = weight + ' ' + fs + 'px ' + family;
+          while (fs > minSize &&
+                 c.measureText(text).width > maxW) {
+            fs -= Math.max(0.5, size * 0.02);
+            c.font = weight + ' ' + fs + 'px ' + family;
+          }
+          return fs;
+        }
+        cardFit('AMBALAMUSE', '800', FONT_DISPLAY,
+                face.titleFont, w * 0.84, face.titleFont * 0.6);
         c.fillStyle = CREAM;
         c.fillText('AMBALAMUSE', x + w / 2, y + face.titleCy);
-        c.font = '700 ' + face.subFont + 'px "IBM Plex Mono", monospace';
+        cardFit('▣ KARTU PEMAIN', '700',
+                '"IBM Plex Mono", monospace', face.subFont,
+                w * 0.84, face.subFont * 0.7);
         c.fillStyle = MODE_ID.kartu.color;
         c.fillText('▣ KARTU PEMAIN', x + w / 2, y + face.subCy);
         if (!forExport) {
@@ -21646,15 +21809,18 @@
           c.lineWidth = 1.6;
           rrOn(c, nf.x, nf.y, nf.w, nf.h, nf.h / 2); c.stroke();
         } else {
-          c.font = '700 ' + w * 0.082 + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+          cardFit(playerName(), '800', FONT_DISPLAY,
+                  w * 0.082, w * 0.80, w * 0.045);
           c.fillStyle = '#ffffff';
           c.fillText(playerName(), x + w / 2,
                      y + face.fieldY + face.fieldH / 2);
         }
-        c.font = '700 ' + face.rankFont + 'px "IBM Plex Mono", monospace';
+        var rankLine = rank.title +
+          (title ? ' · ' + itemTitleText(title) : '');
+        cardFit(rankLine, '700', '"IBM Plex Mono", monospace',
+                face.rankFont, w * 0.88, face.rankFont * 0.62);
         c.fillStyle = '#ffd166';
-        c.fillText(rank.title + (title ? ' · ' + itemTitleText(title) : ''),
-                   x + w / 2, y + face.rankCy);
+        c.fillText(rankLine, x + w / 2, y + face.rankCy);
         /* favourite character art: slot antara rank dan favorit,
            dengan ruang napas di atas kepala */
         var artCy = y + face.artCy, artH = face.artH;
@@ -21666,40 +21832,45 @@
         c.fillStyle = glow;
         c.beginPath(); c.arc(x + w / 2, artCy, w * 0.42, 0, Math.PI * 2); c.fill();
         if (fav.ready) {
-          var favAsp = accessoryActive(fav) &&
-            fav.id !== 'mas-amba'
-            ? accessoryAspect(equippedAccessory(fav))
-            : fav.id === 'ambatron' ? tronIdleAspect(fav)
-            : fav.id === 'mas-amba' ? AMBA_IDLE_ASPECT
-            : fav.aspect;
+          /* FIX BUG 8: art favorit HIDUP (frame animasi skin
+             terpasang, bukan sprite diam) + rasio gambar asli
+             anti gepeng + bob halus di dalam slot art */
+          var favImg = fav.id === 'ambatron' &&
+              !accessoryActive(fav)
+            ? (tronIdleImg(fav) || charHeroImg(fav))
+            : fav.id === 'mas-amba'
+              ? (ambaIdleImg(fav) || charHeroImg(fav))
+              : charHeroImg(fav);
+          var favAsp = imgAspect(favImg, fav.aspect);
           var ah = artH;
           var aw = ah * favAsp;
           if (aw > w * 0.72) { aw = w * 0.72; ah = aw / favAsp; }
           if (fav.id === 'iwak-tempe' && aw * HELMET_R * 2 > artH) {
-            aw = artH / (HELMET_R * 2); ah = aw / fav.aspect;
+            aw = artH / (HELMET_R * 2); ah = aw / favAsp;
           }
+          var artBob = forExport ? 0
+            : Math.sin(uiTime * 2.2) * Math.min(4, h * 0.008);
           if (fav.id === 'hambatuhan' && !accessoryActive(fav)) {
-            drawAngelFlight(c, x + w / 2, artCy, aw, ah, -0.38, 1);
+            drawAngelFlight(c, x + w / 2, artCy + artBob,
+                            aw, ah, -0.38, 1);
           }
           if (fav.pixel) c.imageSmoothingEnabled = false;
-          c.drawImage(fav.id === 'ambatron' &&
-                      !accessoryActive(fav)
-                        ? (tronIdleImg(fav) || charSprite(fav))
-                        : fav.id === 'mas-amba'
-                          ? (ambaIdleImg(fav) || charSprite(fav))
-                          : charSprite(fav), x + w / 2 - aw / 2,
-                      artCy - ah / 2, aw, ah);
+          c.drawImage(favImg, x + w / 2 - aw / 2,
+                      artCy - ah / 2 + artBob, aw, ah);
           if (fav.id === 'mas-amba') {
-            drawAmbaAccLayer(c, 'idle', x + w / 2, artCy,
-                             aw, ah, previewNow());
+            drawAmbaAccLayer(c, 'idle', x + w / 2,
+                             artCy + artBob, aw, ah,
+                             previewNow());
           }
           c.imageSmoothingEnabled = true;
           if (fav.id === 'hambatuhan' && !accessoryActive(fav)) {
-            drawAngelCloudFront(c, x + w / 2, artCy, aw, ah, -0.38, 1);
+            drawAngelCloudFront(c, x + w / 2, artCy + artBob,
+                                aw, ah, -0.38, 1);
           }
           if (fav.id === 'iwak-tempe') {
             var keepCtx = ctx; ctx = c;
-            drawIwakHelmet(x + w / 2, artCy, aw * HELMET_R, 0);
+            drawIwakHelmet(x + w / 2, artCy + artBob,
+                           aw * HELMET_R, 0);
             ctx = keepCtx;
           }
           var pet = equippedItem('pet');
@@ -21717,17 +21888,22 @@
           } catch (e) {}
           if (pet) {
             var keepCtx3 = ctx; ctx = c;
-            /* rumus pet: heroDisplayedH kartu = ah (tinggi
-               art favorit yg tampil), petH = ah x ratio */
-            drawPetShape(pet.id, x + w / 2 - aw * 0.72,
-                         artCy + ah * 0.30,
+            /* pet di kiri-bawah art, kotak di-fit biar tidak
+               keluar kartu / nabrak karakter (BUG 8) */
+            drawPetShape(pet.id,
+                         x + w * 0.24,
+                         artCy + ah * 0.32 +
+                           (forExport ? 0
+                             : Math.sin(uiTime * 2.6) * 3),
                          petDrawSizeFor(pet.id, ah),
-                         { ghost: false,
-                           ghostAlpha: 0.70 });
+                         { ghost: false, ghostAlpha: 0.70,
+                           fit: Math.min(w * 0.34, ah * 0.62) });
             ctx = keepCtx3;
           }
         }
-        c.font = '600 ' + face.favFont + 'px "IBM Plex Mono", monospace';
+        cardFit('favorit: ' + fav.name, '600',
+                '"IBM Plex Mono", monospace', face.favFont,
+                w * 0.88, face.favFont * 0.7);
         c.fillStyle = 'rgba(248,250,252,0.92)';
         c.fillText('favorit: ' + fav.name, x + w / 2, y + face.favCy);
         /* stat grid 3x2 */
@@ -21750,20 +21926,26 @@
           c.strokeStyle = 'rgba(245,196,81,0.32)';
           c.lineWidth = 1.2;
           rrOn(c, tx + 3, ty, cellW - 6, cellH, 10); c.stroke();
-          c.font = '600 ' + w * 0.032 + 'px "IBM Plex Mono", monospace';
+          cardFit(tiles[ti][0], '600',
+                  '"IBM Plex Mono", monospace', w * 0.032,
+                  cellW - 12, w * 0.022);
           c.fillStyle = 'rgba(160,190,235,0.88)';
           c.fillText(tiles[ti][0], tx + cellW / 2, ty + cellH * 0.30);
-          c.font = '700 ' + w * 0.058 + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+          cardFit(tiles[ti][1], '800', FONT_DISPLAY,
+                  Math.min(w * 0.058, cellH * 0.52),
+                  cellW - 12, w * 0.030);
           c.fillStyle = '#ffffff';
           c.fillText(tiles[ti][1], tx + cellW / 2, ty + cellH * 0.68);
         }
-        c.font = '500 ' + face.footFont + 'px "IBM Plex Mono", monospace';
+        var footLine = 'duel P1 ' + stats.versus.p1 +
+          ' · P2 ' + stats.versus.p2 +
+          ' · bot ' + stats.botWins + 'W/' + stats.botLosses +
+          'L · koleksi ' + gachaOwnedCount() + '/' +
+          GACHA_ITEMS.length;
+        cardFit(footLine, '500', '"IBM Plex Mono", monospace',
+                face.footFont, w * 0.78, face.footFont * 0.55);
         c.fillStyle = 'rgba(203,213,225,0.75)';
-        c.fillText('duel P1 ' + stats.versus.p1 + ' · P2 ' + stats.versus.p2 +
-                   ' · bot ' + stats.botWins + 'W/' + stats.botLosses +
-                   'L · koleksi ' + gachaOwnedCount() + '/' +
-                   GACHA_ITEMS.length,
-                   x + w / 2, y + face.footCy);
+        c.fillText(footLine, x + w / 2, y + face.footCy);
       }
       function drawKartu() {
         var page = kartuLayout();
@@ -22471,7 +22653,7 @@
            + judul/tujuan; kartu daftar di bawahnya */
         function subHeadGeom(x, y, w) {
           var head = MENU_HEAD[menuTab];
-          var hh = ui(62);
+          var hh = ui(W > playH * 1.15 ? 46 : 62);
           g.subHead = {
             x: x, y: y, w: w, h: hh,
             title: head ? head.title : '',
@@ -22527,11 +22709,12 @@
             g.banner = null;
             if (menuTab === 'multi' ||
                 menuTab === 'challenge') {
-              var bannerHL = Math.min(ui(92),
-                Math.max(ui(64), (playH - dockH) * 0.30));
+              var bannerHL = Math.min(ui(72),
+                Math.max(ui(56), (playH - dockH) * 0.26));
               g.banner = { x: px, y: listY, w: pw2,
                            h: bannerHL, kind: menuTab };
-              listY += bannerHL + ui(10);
+              listY += bannerHL + ui(8);
+              if (menuTab === 'challenge') listY += ui(20);
             }
             var listH = playH - dockH - listY - ui(8);
             var gapL = ui(7);
@@ -22568,7 +22751,7 @@
           var gapP0 = ui(11);
           var plateHP = Math.max(ui(84), playH * 0.118);
           var mainHP = Math.max(ui(64), playH * 0.092);
-          var rowHP = Math.max(ui(92), playH * 0.132);
+          var rowHP = Math.max(ui(118), playH * 0.158);
           var chalHP = Math.max(ui(72), playH * 0.102);
           var heroH = playH - tabH - headerH - plateHP -
                       mainHP - rowHP - chalHP - gapP0 * 5;
@@ -47178,8 +47361,8 @@
         ctx.globalAlpha = 1;
         /* bulan krem kanan atas persis test */
         var landscape = W > playH * 1.15;
-        var moonR = landscape ? ui(17) : ui(20);
-        var moonX = W - ui(38), moonY = ui(96);
+        var moonR = landscape ? ui(15) : ui(20);
+        var moonX = W - ui(38), moonY = ui(52);
         if (state === 'title' && menuTab === 'beranda' &&
             !landscape) moonY = ui(118);
         glow(moonX, moonY, moonR * 2.6,
@@ -50863,6 +51046,111 @@
           case 'check':
             L([[-0.66, 0.04], [-0.20, 0.50], [0.68, -0.48]]);
             break;
+          case 'crown':
+            L([[-0.72, 0.52], [-0.78, -0.34], [-0.34, 0.02],
+               [0, -0.58], [0.34, 0.02], [0.78, -0.34],
+               [0.72, 0.52]], true);
+            L([[-0.72, 0.52], [0.72, 0.52]]);
+            C(0, 0.24, 0.10, true);
+            break;
+          case 'chef':
+            A(-0.34, -0.28, 0.30, Math.PI * 0.5, Math.PI * 1.9);
+            A(0.34, -0.28, 0.30, Math.PI * 1.1, Math.PI * 0.5);
+            A(0, -0.44, 0.34, Math.PI, Math.PI * 2);
+            L([[-0.48, -0.10], [-0.48, 0.30], [0.48, 0.30],
+               [0.48, -0.10]]);
+            R(-0.56, 0.30, 1.12, 0.34, 0.08);
+            break;
+          case 'hat':
+            A(0, 0.18, 0.52, Math.PI, Math.PI * 2);
+            L([[-0.86, 0.30], [0.86, 0.30]]);
+            L([[-0.52, 0.02], [0.52, 0.02]]);
+            break;
+          case 'scarf':
+            A(0, -0.30, 0.52, Math.PI * 0.05, Math.PI * 0.95);
+            L([[-0.52, -0.30], [-0.30, 0.72], [0.02, 0.72],
+               [0.10, -0.02]]);
+            L([[0.52, -0.30], [0.34, 0.52], [0.62, 0.52],
+               [0.62, -0.16]]);
+            break;
+          case 'shawl':
+            ctx.beginPath();
+            ctx.moveTo(-0.78, -0.42);
+            ctx.quadraticCurveTo(0, 0.28, 0.78, -0.42);
+            ctx.quadraticCurveTo(0.52, 0.62, 0, 0.72);
+            ctx.quadraticCurveTo(-0.52, 0.62, -0.78, -0.42);
+            ctx.stroke();
+            C(0, 0.10, 0.11, true);
+            break;
+          case 'ribbon':
+            L([[0, 0], [-0.72, -0.44], [-0.72, 0.44]], true);
+            L([[0, 0], [0.72, -0.44], [0.72, 0.44]], true);
+            C(0, 0, 0.18);
+            L([[-0.10, 0.16], [-0.28, 0.74]]);
+            L([[0.10, 0.16], [0.28, 0.74]]);
+            break;
+          case 'moonpin':
+            A(0.16, -0.30, 0.44, Math.PI * 0.35, Math.PI * 1.65);
+            A(0.40, -0.30, 0.36, Math.PI * 0.45, Math.PI * 1.55);
+            L([[-0.10, 0.02], [-0.62, 0.78]]);
+            C(-0.66, 0.82, 0.09, true);
+            break;
+          case 'medal':
+            L([[-0.34, -0.82], [-0.10, -0.28]]);
+            L([[0.34, -0.82], [0.10, -0.28]]);
+            C(0, 0.22, 0.50);
+            L([[0, -0.06], [0.09, 0.14], [0.30, 0.16],
+               [0.14, 0.30], [0.18, 0.50], [0, 0.38],
+               [-0.18, 0.50], [-0.14, 0.30], [-0.30, 0.16],
+               [-0.09, 0.14]], true);
+            break;
+          case 'antenna':
+            A(0, -0.18, 0.58, Math.PI * 0.15, Math.PI * 0.85);
+            L([[0, 0.34], [0, 0.82]]);
+            L([[-0.44, 0.82], [0.44, 0.82]]);
+            C(0, 0.02, 0.10, true);
+            break;
+          case 'core':
+            L([[0, -0.78], [0.58, -0.20], [0.34, 0.66],
+               [-0.34, 0.66], [-0.58, -0.20]], true);
+            C(0, 0.02, 0.20);
+            C(0, 0.02, 0.07, true);
+            break;
+          case 'bellacc':
+            A(0, 0.28, 0.52, Math.PI, Math.PI * 2);
+            L([[-0.52, 0.28], [-0.66, 0.52], [0.66, 0.52],
+               [0.52, 0.28]]);
+            C(0, -0.42, 0.13);
+            C(0, 0.72, 0.12, true);
+            break;
+          case 'halo':
+            ctx.beginPath();
+            ctx.ellipse(0, -0.28, 0.72, 0.26, 0, 0,
+                        Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, -0.28, 0.48, 0.15, 0, 0,
+                        Math.PI * 2);
+            ctx.stroke();
+            L([[-0.30, 0.30], [0.30, 0.30]]);
+            L([[0, 0.30], [0, 0.72]]);
+            break;
+          case 'lantern':
+            R(-0.40, -0.36, 0.80, 0.96, 0.16);
+            L([[-0.40, -0.04], [0.40, -0.04]]);
+            L([[-0.40, 0.28], [0.40, 0.28]]);
+            A(0, -0.36, 0.24, Math.PI, Math.PI * 2);
+            C(0, 0.12, 0.13, true);
+            L([[0, 0.60], [0, 0.82]]);
+            break;
+          case 'disco':
+            C(0, 0.16, 0.60);
+            L([[-0.60, 0.16], [0.60, 0.16]]);
+            A(0, 0.16, 0.60, Math.PI * 1.18, Math.PI * 1.82);
+            A(0, 0.16, 0.34, Math.PI * 0.5, Math.PI * 1.5);
+            A(0, 0.16, 0.34, Math.PI * 1.5, Math.PI * 2.5);
+            L([[0, -0.44], [0, -0.82]]);
+            break;
           default:
             C(0, 0, 0.62);
             C(0, 0, 0.10, true);
@@ -50994,17 +51282,35 @@
           ctx.font = '800 ' + labelFs + 'px ' + FONT_UI;
         }
         ctx.fillStyle = meta.alert ? '#ffb3a3' : NG.cream;
-        ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
-        var subLines = wrapText(meta.sub, textMax, 2);
-        var blockH = ui(18) + subLines.length * ui(15);
+        /* kartu pendek (landscape): judul + sub 1 baris
+           ellipsis, semua di dalam box */
+        var compactCard = b.h < ui(56);
+        ctx.font = '600 ' + uiFont(compactCard ? 10.5 : 12) +
+                   'px ' + FONT_UI;
+        var subLines = wrapText(meta.sub, textMax,
+                                compactCard ? 1 : 2);
+        if (compactCard && subLines.length) {
+          var subTxt = subLines[0];
+          if (ctx.measureText(meta.sub).width > textMax) {
+            while (subTxt.length > 4 &&
+                   ctx.measureText(subTxt + '…').width >
+                     textMax)
+              subTxt = subTxt.slice(0, -1);
+            subTxt += '…';
+          }
+          subLines = [subTxt];
+        }
+        var lineGap = compactCard ? ui(13) : ui(15);
+        var blockH = ui(18) + subLines.length * lineGap;
         var topY = b.centerY - blockH / 2;
         ctx.font = '800 ' + labelFs + 'px ' + FONT_UI;
         ctx.fillText(meta.label, textX, topY + ui(8));
-        ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
+        ctx.font = '600 ' + uiFont(compactCard ? 10.5 : 12) +
+                   'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
         for (var si = 0; si < subLines.length; si++) {
           ctx.fillText(subLines[si], textX,
-                       topY + ui(25) + si * ui(15));
+                       topY + ui(23) + si * lineGap);
         }
         if (meta.badge) {
           var tagX = b.x + b.w - ui(34) - tagW + ui(6);
@@ -51281,7 +51587,8 @@
           var linesW = wrapText(meta.sub, maxW, 2);
           for (var wi = 0; wi < linesW.length; wi++) {
             ctx.fillText(linesW[wi], txW,
-                         b.centerY + ui(8) + wi * ui(15));
+                         b.centerY + ui(6) + wi * ui(15) -
+                         (linesW.length - 1) * ui(4));
           }
           if (meta.badge) {
             ctx.font = '800 ' + uiFont(9) + 'px ' + FONT_UI;
@@ -51312,12 +51619,25 @@
           ctx.font = '600 ' + uiFont(10.5) + 'px ' + FONT_UI;
           ctx.fillStyle = NG.muted;
           var subC = wrapText(meta.sub, maxC, 1)[0] || '';
+          if (ctx.measureText(meta.sub).width > maxC) {
+            while (subC.length > 4 &&
+                   ctx.measureText(subC + '…').width > maxC)
+              subC = subC.slice(0, -1);
+            subC += '…';
+          }
           ctx.fillText(subC, txC, b.centerY + ui(9));
         } else {
-          var ts2 = Math.min(ui(46), b.h * 0.44);
-          drawIconTile(b.id, b.x + ui(14), b.y + ui(13),
-                       ts2, tile);
+          /* FIX BUG 5/10: stack ikon+judul+sub dihitung dari
+             tinggi kartu, tidak pernah keluar box (dulu sub
+             baris 2 STORY bocor ke bawah kartu) */
           var maxW2 = b.w - ui(28);
+          ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
+          var lines2 = wrapText(meta.sub, maxW2, 2);
+          var subH2 = lines2.length * ui(15);
+          var ts2 = Math.min(ui(44),
+            Math.max(ui(28), b.h - ui(52) - subH2));
+          drawIconTile(b.id, b.x + ui(14), b.y + ui(12),
+                       ts2, tile);
           var labFs2 = uiFont(17);
           ctx.font = '800 ' + labFs2 + 'px ' + FONT_DISPLAY;
           while (labFs2 > uiFont(11) &&
@@ -51326,14 +51646,13 @@
             ctx.font = '800 ' + labFs2 + 'px ' + FONT_DISPLAY;
           }
           ctx.fillStyle = NG.cream;
-          var labY = b.y + ui(13) + ts2 + ui(16);
+          var labY = b.y + ui(12) + ts2 + ui(15);
           ctx.fillText(meta.label, b.x + ui(14), labY);
           ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
           ctx.fillStyle = NG.muted;
-          var lines2 = wrapText(meta.sub, maxW2, 2);
           for (var li = 0; li < lines2.length; li++) {
             ctx.fillText(lines2[li], b.x + ui(14),
-                         labY + ui(17) + li * ui(15));
+                         labY + ui(16) + li * ui(15));
           }
         }
         ctx.restore();
@@ -51356,22 +51675,25 @@
           ctx.fillText('←', bk.centerX, bk.centerY + 0.5);
         }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var tFs = uiFont(21);
+        var compactHead = sh.h < ui(56);
+        var tFs = uiFont(compactHead ? 17 : 21);
         ctx.font = '800 ' + tFs + 'px ' + FONT_DISPLAY;
-        while (tFs > uiFont(14) &&
+        while (tFs > uiFont(12) &&
                ctx.measureText(sh.title).width > sh.w - ui(110)) {
           tFs -= 0.5;
           ctx.font = '800 ' + tFs + 'px ' + FONT_DISPLAY;
         }
         ctx.fillStyle = NG.cream;
         ctx.fillText(sh.title, sh.x + sh.w / 2,
-                     sh.y + sh.h * 0.34);
-        ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
+                     sh.y + sh.h * 0.32);
+        ctx.font = '600 ' + uiFont(compactHead ? 10.5 : 12) +
+                   'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        var subLines = wrapText(sh.sub, sh.w - ui(120), 2);
+        var subLines = wrapText(sh.sub, sh.w - ui(120),
+                                compactHead ? 1 : 2);
         for (var i = 0; i < subLines.length; i++) {
           ctx.fillText(subLines[i], sh.x + sh.w / 2,
-                       sh.y + sh.h * 0.68 + i * ui(15) -
+                       sh.y + sh.h * 0.70 + i * ui(15) -
                        (subLines.length - 1) * ui(7));
         }
         ctx.restore();
@@ -51418,15 +51740,22 @@
         ctx.restore();
         ctx.save();
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.font = '800 ' + uiFont(22) + 'px ' + FONT_DISPLAY;
+        var compactBanner = h < ui(100);
+        fitTextSize(conf.title, '800', FONT_DISPLAY,
+                    uiFont(compactBanner ? 18 : 22),
+                    w - ui(90), uiFont(13));
         ctx.fillStyle = NG.cream;
-        ctx.fillText(conf.title, x + ui(18), y + ui(28));
-        ctx.font = '600 ' + uiFont(12.5) + 'px ' + FONT_UI;
+        ctx.fillText(conf.title, x + ui(18),
+                     y + ui(compactBanner ? 20 : 28));
+        ctx.font = '600 ' +
+          uiFont(compactBanner ? 11 : 12.5) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        var lines = wrapText(conf.desc, w * 0.72, 3);
+        var lines = wrapText(conf.desc, w * 0.74,
+                             compactBanner ? 2 : 3);
         for (var i = 0; i < lines.length; i++) {
           ctx.fillText(lines[i], x + ui(18),
-                       y + ui(54) + i * ui(17));
+                       y + ui(compactBanner ? 40 : 54) +
+                       i * ui(compactBanner ? 14 : 17));
         }
         ctx.restore();
       }
@@ -51450,18 +51779,27 @@
       function goalSheetLayout() {
         var w = Math.min(ui(520), W);
         var x = (W - w) / 2;
-        var descLines = 3;
-        var h = Math.min(ui(404), playH - ui(90));
+        /* FIX BUG 10: sheet cukup tinggi buat stack ikon ->
+           tujuan -> judul -> desc 3 baris -> chip -> box
+           siap-main -> MULAI -> NANTI AJA tanpa box tabrakan
+           (dulu box siap-main nabrak pill MULAI) */
+        var h = Math.min(ui(448),
+          playH - ui(W > playH * 1.15 ? 16 : 64));
         var y = playH - h;
-        return { x: x, y: y, w: w, h: h,
+        var compact = h < ui(380);
+        var startH = ui(compact ? 46 : 56);
+        var cancelH = ui(compact ? 36 : 46);
+        return { x: x, y: y, w: w, h: h, compact: compact,
           start: { id: 'goal-start', x: x + ui(22),
-                   y: y + h - ui(122), w: w - ui(44),
-                   h: ui(56), centerX: x + w / 2,
-                   centerY: y + h - ui(94) },
+                   y: y + h - cancelH - startH - ui(14),
+                   w: w - ui(44), h: startH,
+                   centerX: x + w / 2,
+                   centerY: y + h - cancelH - startH / 2 -
+                     ui(14) },
           cancel: { id: 'goal-cancel', x: x + ui(22),
-                    y: y + h - ui(58), w: w - ui(44),
-                    h: ui(48), centerX: x + w / 2,
-                    centerY: y + h - ui(34) } };
+                    y: y + h - cancelH - ui(6), w: w - ui(44),
+                    h: cancelH, centerX: x + w / 2,
+                    centerY: y + h - cancelH / 2 - ui(6) } };
       }
       function drawGoalSheet() {
         if (!goalSheet) return;
@@ -51491,24 +51829,36 @@
         rr(W / 2 - ui(22), lay.y + ui(12), ui(44), ui(5),
            ui(3)); ctx.fill();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        drawMenuIcon(g.icon, W / 2, lay.y + ui(52), ui(42),
+        /* landscape pendek: stack dipadatkan, box tidak
+           tabrakan tombol (QA 1140) */
+        var cp = lay.compact;
+        drawMenuIcon(g.icon, W / 2,
+                     lay.y + ui(cp ? 36 : 52),
+                     ui(cp ? 30 : 42),
                      g.locked ? '#a8a1cc' : NG.goldHi);
-        ctx.font = '800 ' + uiFont(11) + 'px ' + FONT_UI;
+        fitTextSize(g.goal, '800', FONT_UI,
+                    uiFont(cp ? 10 : 11),
+                    lay.w - ui(48), uiFont(9));
         ctx.fillStyle = NG.goldHi;
-        ctx.fillText(g.goal, W / 2, lay.y + ui(88));
-        ctx.font = '800 ' + uiFont(24) + 'px ' + FONT_DISPLAY;
+        ctx.fillText(g.goal, W / 2, lay.y + ui(cp ? 62 : 88));
+        fitTextSize(g.title, '800', FONT_DISPLAY,
+                    uiFont(cp ? 20 : 24),
+                    lay.w - ui(48), uiFont(15));
         ctx.fillStyle = NG.cream;
-        ctx.fillText(g.title, W / 2, lay.y + ui(116));
-        ctx.font = '500 ' + uiFont(13.5) + 'px ' + FONT_UI;
+        ctx.fillText(g.title, W / 2, lay.y + ui(cp ? 84 : 116));
+        ctx.font = '500 ' + uiFont(cp ? 12 : 13.5) +
+                   'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        var lines = wrapText(g.desc, lay.w - ui(64), 3);
+        var lines = wrapText(g.desc, lay.w - ui(64),
+                             cp ? 2 : 3);
         for (var i = 0; i < lines.length; i++) {
           ctx.fillText(lines[i], W / 2,
-                       lay.y + ui(144) + i * ui(19));
+                       lay.y + ui(cp ? 106 : 144) +
+                       i * ui(cp ? 16 : 19));
         }
         /* chip meta */
-        var metaY = lay.y + ui(144) + lines.length * ui(19) +
-                    ui(8);
+        var metaY = lay.y + ui(cp ? 106 : 144) +
+                    lines.length * ui(cp ? 16 : 19) + ui(6);
         ctx.font = '800 ' + uiFont(11) + 'px ' + FONT_UI;
         var widths = g.meta.map(function (m) {
           return ctx.measureText(m).width + ui(22);
@@ -51525,7 +51875,16 @@
           mx += widths[mi] + ui(8);
         });
         /* info siap main: karakter + skin + skill */
-        if (!g.locked) {
+        if (!g.locked && cp) {
+          var readyC = selectedChar.name + ' · Skin ' +
+            currentSkinName(selectedChar).replace(/^Skin /, '') +
+            ' · ' + worldNameFor(selectedChar) +
+            ' · Skill: ' + abilityDef().name;
+          fitTextSize(readyC, '700', FONT_UI, uiFont(10.5),
+                      lay.w - ui(48), uiFont(8.5));
+          ctx.fillStyle = '#8ff0e2';
+          ctx.fillText(readyC, W / 2, metaY + ui(38));
+        } else if (!g.locked) {
           var ry = metaY + ui(36);
           ctx.fillStyle = 'rgba(63,214,197,0.10)';
           rr(lay.x + ui(22), ry, lay.w - ui(44), ui(44),
@@ -51534,20 +51893,19 @@
           ctx.lineWidth = 1;
           rr(lay.x + ui(22) + 0.5, ry + 0.5,
              lay.w - ui(44) - 1, ui(43), 16); ctx.stroke();
-          ctx.font = '700 ' + uiFont(12.5) + 'px ' + FONT_UI;
-          ctx.fillStyle = NG.cream;
           var ready = g.title + ' pakai ' + selectedChar.name +
             ' · Skin ' +
             currentSkinName(selectedChar).replace(/^Skin /, '');
-          while (ready.length > 12 &&
-                 ctx.measureText(ready).width >
-                   lay.w - ui(64)) ready = ready.slice(0, -1);
+          fitTextSize(ready, '700', FONT_UI, uiFont(12.5),
+                      lay.w - ui(64), uiFont(9.5));
+          ctx.fillStyle = NG.cream;
           ctx.fillText(ready, W / 2, ry + ui(15));
-          ctx.font = '600 ' + uiFont(11) + 'px ' + FONT_UI;
+          var ready2 = 'Dunia ' + worldNameFor(selectedChar) +
+            ' · Skill tap: ' + abilityDef().name;
+          fitTextSize(ready2, '600', FONT_UI, uiFont(11),
+                      lay.w - ui(64), uiFont(9));
           ctx.fillStyle = NG.muted;
-          ctx.fillText('Dunia ' + worldNameFor(selectedChar) +
-            ' · Skill tap: ' + abilityDef().name,
-            W / 2, ry + ui(32));
+          ctx.fillText(ready2, W / 2, ry + ui(32));
         }
         /* MULAI pill emas + NANTI AJA */
         var b = lay.start;
@@ -51919,30 +52277,41 @@
             ctx.arc(acx, acy, ui(35.5), 0, Math.PI * 2);
             ctx.stroke();
             if (selectedChar.ready) {
+              /* FIX BUG 9: avatar contain utuh di dalam
+                 lingkaran (dulu tinggi 86 di lingkaran 66,
+                 pocong nembus atas-bawah) + rasio gambar asli
+                 + bob animasi halus tetap di dalam frame */
+              var avImg = charHeroImg(selectedChar);
+              var asp = imgAspect(avImg, selectedChar.aspect);
+              var ih = ui(78), iw = ih * asp;
+              if (iw > ui(78)) { iw = ui(78); ih = iw / asp; }
+              var avBob = Math.sin(uiTime * 2.2) * ui(1.6);
               ctx.save();
               ctx.beginPath();
               ctx.arc(acx, acy, ui(33), 0, Math.PI * 2);
               ctx.clip();
-              var asp = selectedChar.aspect || 0.8;
-              var ih = ui(86), iw = ih * asp;
-              ctx.drawImage(charHeroImg(selectedChar),
-                            acx - iw / 2, acy - ih / 2 + ui(6),
+              if (selectedChar.pixel)
+                ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(avImg, acx - iw / 2,
+                            acy - ih / 2 + ui(3) + avBob,
                             iw, ih);
+              ctx.imageSmoothingEnabled = true;
               ctx.restore();
             }
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '800 ' + uiFont(19) + 'px ' +
-                       FONT_DISPLAY;
+            fitTextSize(playerName(), '800', FONT_DISPLAY,
+                        uiFont(19), r.w - ui(24), uiFont(13));
             ctx.fillStyle = NG.cream;
             ctx.fillText(playerName(), r.centerX,
                          r.y + ui(88));
-            ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
+            var profSub = 'Season Level ' +
+              seasonLevel().level +
+              ' · main pakai ' + selectedChar.name;
+            fitTextSize(profSub, '600', FONT_UI, uiFont(12),
+                        r.w - ui(24), uiFont(9.5));
             ctx.fillStyle = NG.muted;
-            ctx.fillText('Season Level ' +
-                         seasonLevel().level +
-                         ' · main pakai ' + selectedChar.name,
-                         r.centerX, r.y + ui(106));
+            ctx.fillText(profSub, r.centerX, r.y + ui(106));
           } else if (r.id === 'stats') {
             var unlocked = CHARACTERS.filter(function (c) {
               return isUnlocked(c);
@@ -52111,19 +52480,21 @@
         ctx.fillStyle = '#241a52';
         ctx.fillText(quoteTxt, plate.x + plate.w / 2,
                      qY + qH / 2 + 0.5);
-        ctx.font = '800 ' + uiFont(15) + 'px ' + FONT_DISPLAY;
+        var duniaTxt = 'DUNIA: ' + worldNameFor(selectedChar);
+        fitTextSize(duniaTxt, '800', FONT_DISPLAY,
+                    uiFont(15), plate.w - ui(16), uiFont(10));
         ctx.fillStyle = NG.cream;
-        ctx.fillText('DUNIA: ' + worldNameFor(selectedChar),
-                     plate.x + plate.w / 2,
+        ctx.fillText(duniaTxt, plate.x + plate.w / 2,
                      qY + qH + (plate.h - qH) * 0.38);
-        ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
-        ctx.fillStyle = NG.muted;
         var skinName = currentSkinName(selectedChar) +
           (accessoryActive(selectedChar)
             ? ' + ' + equippedAccessory(selectedChar).short
             : '');
-        ctx.fillText(selectedChar.name + ' · ' + skinName,
-                     plate.x + plate.w / 2,
+        var skinLine = selectedChar.name + ' · ' + skinName;
+        fitTextSize(skinLine, '600', FONT_UI,
+                    uiFont(11.5), plate.w - ui(16), uiFont(9));
+        ctx.fillStyle = NG.muted;
+        ctx.fillText(skinLine, plate.x + plate.w / 2,
                      qY + qH + (plate.h - qH) * 0.78);
         drawMainPill(geom.buttons[0]);
         for (var i = 1; i < geom.buttons.length; i++) {
@@ -52247,6 +52618,39 @@
           return rajaKuburanFrameImg(previewNow());
         return charSprite(c);
       }
+      /* FIX BUG 1/4 (Kathleen 2026-12-14): hero + kartu skin
+         dulu pakai c.aspect (rasio sprite BASIC) buat gambar
+         frame LEGEND/varian yg rasionya beda jauh (Ambacong
+         basic 0,34 vs Raja Kuburan 0,53) -> art gepeng
+         kesempitan. Rasio sekarang dari dimensi gambar yg
+         BENAR-BENAR digambar. */
+      function imgAspect(img, fallback) {
+        if (img && img.naturalWidth && img.naturalHeight)
+          return img.naturalWidth / img.naturalHeight;
+        return fallback || 0.8;
+      }
+      /* ikon aksesoris per item (FIX BUG 2: dulu semua baris
+         aksesoris ikon headset, syal/topi chef/mahkota sama
+         semua kayak ikon menu) */
+      function accIconId(item) {
+        var id = item ? item.id : '';
+        if (/crown|mahkota/.test(id)) return 'crown';
+        if (/chef/.test(id)) return 'chef';
+        if (/headset/.test(id)) return 'headset';
+        if (/kacamata/.test(id)) return 'aksesoris';
+        if (/ribbon|pita/.test(id)) return 'ribbon';
+        if (/pin|tusuk/.test(id)) return 'moonpin';
+        if (/medali/.test(id)) return 'medal';
+        if (/antena/.test(id)) return 'antenna';
+        if (/inti/.test(id)) return 'core';
+        if (/lonceng/.test(id)) return 'bellacc';
+        if (/halo/.test(id)) return 'halo';
+        if (/lentera/.test(id)) return 'lantern';
+        if (/bola/.test(id)) return 'disco';
+        if (/hat|topi/.test(id)) return 'hat';
+        if (/shawl|selendang/.test(id)) return 'shawl';
+        return 'scarf';
+      }
       function charPageLayout() {
         var landscape = W > playH * 1.15;
         var nav = navTabsGeom();
@@ -52272,9 +52676,9 @@
           items.push(r); y += h + (gap == null ? ui(12) : gap);
           return r;
         }
-        var heroH = landscape ? ui(150)
-                              : clamp(playH * 0.30, ui(190),
-                                      ui(260));
+        var heroH = landscape
+          ? clamp(playH * 0.36, ui(92), ui(150))
+          : clamp(playH * 0.30, ui(190), ui(260));
         var hero = add('hero', heroH, ui(4));
         var dunia = add('dunia', ui(46), ui(10));
         var selector = add('selector', ui(52), ui(12));
@@ -52304,7 +52708,7 @@
         if (charPanel === 'skin') {
           var cols = 3, gap = ui(10);
           var cw = (pw - gap * (cols - 1)) / cols;
-          var chh = ui(132);
+          var chh = ui(150);
           entries.forEach(function (e, i) {
             var col = i % cols, row = Math.floor(i / cols);
             panelItems.push({ id: 'skin:' + e.key, entry: e,
@@ -52396,8 +52800,12 @@
           ctx.lineWidth = 1;
           rr(tx + 0.5, ty + 0.5, ts - 1, ts - 1, ui(13));
           ctx.stroke();
+          ctx.save();
+          rr(tx + 1, ty + 1, ts - 2, ts - 2, ui(12));
+          ctx.clip();
           drawPetShape(conf.petId, tx + ts / 2, r.centerY,
-                       ts * 0.62, {});
+                       ts * 0.62, { fit: ts - ui(6) });
+          ctx.restore();
         } else if (conf.icon) {
           drawIconTile(conf.icon, tx, ty, ts,
             conf.tile || { fg: NG.goldHi,
@@ -52460,12 +52868,14 @@
         /* kepala persis test */
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var headCx = page.landscape ? page.px + page.pw / 2
+                                    : W / 2;
         ctx.font = '800 ' + uiFont(21) + 'px ' + FONT_DISPLAY;
         ctx.fillStyle = NG.cream;
-        ctx.fillText('K A R A K T E R', W / 2, ui(26));
+        ctx.fillText('K A R A K T E R', headCx, ui(26));
         ctx.font = '600 ' + uiFont(12) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        ctx.fillText('Pilih siapa yang terbang', W / 2, ui(50));
+        ctx.fillText('Pilih siapa yang terbang', headCx, ui(50));
         ctx.restore();
         ctx.save();
         ctx.beginPath();
@@ -52491,7 +52901,7 @@
         ctx.fill();
         if (c.ready) {
           var img = charHeroImg(c);
-          var asp = c.aspect || 0.8;
+          var asp = imgAspect(img, c.aspect);
           var hh = hero.h - ui(8);
           var hw = hh * asp;
           if (hw > hero.w * 0.72) {
@@ -52510,20 +52920,25 @@
         }
         var pet = activePet();
         if (pet) {
-          var petBob = Math.sin(uiTime * 2.6) * ui(4);
+          /* pet di DALAM lingkaran lantai hero (FIX BUG 1:
+             dulu nempel tepi kanan, di luar elips bayangan),
+             ukuran di-fit biar tidak keluar frame hero */
+          var petBob = Math.sin(uiTime * 2.6) * ui(3);
           ctx.save();
-          ctx.translate(hero.x + hero.w - ui(52),
-                        hero.y + hero.h - ui(34) + petBob);
+          ctx.translate(hero.centerX + hero.w * 0.20,
+                        hero.y + hero.h - ui(30) + petBob);
           ctx.rotate(Math.sin(uiTime * 2.6) * 0.05);
-          drawPetShape(pet.id, 0, 0, ui(52), {});
+          drawPetShape(pet.id, 0, 0, ui(52),
+                       { fit: ui(78) });
           ctx.restore();
         }
         /* dunia + skin terpasang / preview */
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '800 ' + uiFont(15) + 'px ' + FONT_DISPLAY;
+        var duniaC = 'DUNIA: ' + worldNameFor(c);
+        fitTextSize(duniaC, '800', FONT_DISPLAY, uiFont(15),
+                    page.pw - ui(16), uiFont(10));
         ctx.fillStyle = NG.cream;
-        ctx.fillText('DUNIA: ' + worldNameFor(c),
-                     page.px + page.pw / 2,
+        ctx.fillText(duniaC, page.px + page.pw / 2,
                      page.dunia.y + ui(14));
         ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
@@ -52741,7 +53156,7 @@
               var aowned = !!gachaState.owned[ait.id];
               var aon = equippedAccessory(c) &&
                         equippedAccessory(c).id === ait.id;
-              drawListRowV6(r, { icon: 'headset',
+              drawListRowV6(r, { icon: accIconId(ait),
                 title: ait.name,
                 sub: aowned
                   ? RARITY[ait.rarity].label +
@@ -52812,15 +53227,17 @@
         ctx.fillText(rarity, r.centerX, r.y + ui(17));
         if (c.ready) {
           var img = charHeroImg(c);
-          var asp = c.aspect || 0.8;
-          var ih = ui(62), iw = ih * asp;
-          if (iw > r.w - ui(16)) { iw = r.w - ui(16); ih = iw / asp; }
+          var asp = imgAspect(img, c.aspect);
+          /* FIX BUG 4: zona gambar lebih gede + rasio asli,
+             karakter proporsional memenuhi kartu */
+          var ih = ui(80), iw = ih * asp;
+          if (iw > r.w - ui(14)) { iw = r.w - ui(14); ih = iw / asp; }
           ctx.save();
           if (locked)
             ctx.filter = 'grayscale(0.85) brightness(0.62)';
           if (c.pixel) ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, r.centerX - iw / 2,
-                        r.y + ui(30) + (ui(62) - ih) / 2,
+                        r.y + ui(29) + (ui(80) - ih) / 2,
                         iw, ih);
           ctx.imageSmoothingEnabled = true;
           ctx.restore();
@@ -52831,7 +53248,7 @@
         var nmLines = wrapText(nm, r.w - ui(12), 2);
         nmLines.forEach(function (ln, li) {
           ctx.fillText(ln, r.centerX,
-            r.y + ui(100) + li * ui(13) -
+            r.y + ui(118) + li * ui(13) -
             (nmLines.length > 1 ? ui(6) : 0));
         });
         ctx.font = '800 ' + uiFont(10) + 'px ' + FONT_UI;
@@ -52840,7 +53257,7 @@
         ctx.fillText(eq ? '✓ TERPASANG'
           : locked ? '🔒 PREVIEW'
           : e.state === 'buy' ? e.action : 'TAP BUAT PAKAI',
-          r.centerX, r.y + ui(120));
+          r.centerX, r.y + ui(138));
         ctx.restore();
       }
       function drawShardBoxV6(r, e, c) {
@@ -54592,6 +55009,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ FIX 10 BUG MENU + HISTORY GACHA (build 1140, dari screenshot audit Kathleen): (1) art karakter menu Karakter tidak gepeng lagi — rasio gambar frame LEGEND/varian yang benar, pet masuk di dalam lingkaran lantai hero; (2) ikon aksesoris per item (syal, topi chef, mahkota, pita, medali, antena, lentera, dll), tidak headset semua; (3) animasi pet di-fit ke frame tile/hero/kartu, tidak keluar kotak; (4) kartu skin karakter proporsional lebih gede; (5) font Beranda tidak keluar box kartu STORY/MULTIPLAYER/CHALLENGE; (6) font mesin Gacha di-fit ke frame + HISTORY HASIL TARIKAN TERAKHIR tampil di menu Gacha yang sama (10 reward terakhir, BARU/DUPLIKAT, tersimpan); (7) grafik Profil 7 hari tidak ditimpa angka bar tertinggi; (8) Kartu Pemain ditata ulang: ornamen frame cuma di sudut, bubble nama tengah pill, art favorit hidup beranimasi + pet tidak nabrak, stats + footer di-fit; (9) trail/partikel pocong tidak nembus lagi ke Profil/Harian/Pengaturan, avatar Profil utuh di dalam lingkaran; (10) sheet Mulai Main box tidak tabrakan, jarak + font rapi. Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ MENU V6 PERSIS TEST 10/10 (build 1139, fix audit satu-satu dari Kathleen): semua menu disamakan ke menu test yang direvisi — latar langit violet Rongawi + bintang + bulan + bukit di semua halaman menu (frame VM cuma di gameplay), font Bricolage Grotesque + Plus Jakarta Sans, ikon satu set (mask karakter, kapsul gacha, pedang multiplayer, tengkorak Boss, dadu Rogue, perisai Raid), nav bawah 5 pintu persis test dengan pill emas di ikon aktif. Cara kerja tiap anchor sama: tap MAIN/mode/chapter membuka sheet tujuan (tujuan, deskripsi, chip, karakter+skin+skill yang dipakai) lalu MULAI jalan beneran, NANTI AJA/scrim/Esc/geser turun menutup. KARAKTER persis test: hero + pet animasi, DUNIA, panah/geser buat browse 13 karakter tanpa langsung equip, tombol PAKAI/SEDANG DIPAKAI, progress karakter berikutnya, kartu SKILL TAP, segmented SKIN/PET/AKSESORIS (rarity baris sendiri di atas thumbnail, skin terkunci tap = preview + kotak klaim/shard, pet + aksesoris tap = pakai/lepas). GACHA persis test: TARIK 1x dan TARIK 10x beneran (10 pull biasa 20 tempe/pull tanpa diskon, pity/odds sama, reveal hasil terbaik), jaminan epik + pity LEGEND, ISI GACHA, odds jujur. STORY jadi daftar CHAPTER bernomor + bintang + tag SELESAI/LANJUT/TERKUNCI. HARIAN: banner misi + MISI HARI INI dengan check/progress/KLAIM beneran, season/komunitas/liga/kalender di bawahnya. PROFIL: avatar, nama, 3 stat, AKUN (nama leaderboard, leaderboard global), PENGATURAN switch Musik/Efek/Double-Tap yang berfungsi. Toast pill krem, scroll per halaman diingat, tap tab aktif balik ke atas. Tidak ada menu dobel (koleksi cuma lewat Profil), tidak ada klik kosong. Gameplay, physics, hitbox, unlock, harga, ekonomi sama persis',
           '★ MENU BARU 10/10 (build 1138, hasil test khusus menu yang disetujui Kathleen): Beranda sekarang satu tujuan jelas — hero + pet animasi, tombol MAIN pill emas, lalu 3 kartu tujuan STORY / MULTIPLAYER / CHALLENGE. Nav bawah 5 pintu: BERANDA · KARAKTER · GACHA · HARIAN · PROFIL. Semua fitur lama tetap ada tapi tepat SATU pintu: raid cuma di Challenge, gacha cuma di tab Gacha, karakter/skin/pet/aksesoris cuma lewat Karakter + Koleksi & Gaya, base/foto/jukebox di Hiburan, cara main/suara/double-tap di Pengaturan, APA YG BARU cuma lonceng. Tidak ada lagi grid 15 tile, tidak ada menu dobel, tidak ada klik kosong. Rarity skin tampil sebagai label di baris LIST SKIN tanpa nabrak thumbnail. Gameplay, physics, hitbox, unlock, harga sama persis',
           '★ MAS AMBA HIDUP DI SEMUA KONDISI ★ (laporan Kathleen, build 1137): cutting Mas Amba dibersihin total — semua asetnya di-defringe (alpha di-choke + warna tepi dibersihin, halo krem hilang) dan rim siluet krem yang bikin kelihatan kotor dimatikan. Animasi sekarang jalan di SEMUA kondisi walau aksesoris terpasang: idle jalan melayang di menu, entrance ayunan tali, tap ledakan daun apel, skill badai daun, sampai jungkir balik pas mati. Aksesoris Syal/Topi/Lentera sekarang layer slot nempel di leher/kepala/tangan mengikuti gerakan badan + goyang sendiri (lentera berayun, ekor syal berkibar), bukan gambar diam lagi. Kartu, preview, panel mati, ghost, dan kartu share ikut hidup. Physics, hitbox, unlock, harga sama persis',
@@ -56361,6 +56779,15 @@
         }
 
         var i;
+        /* FIX BUG 9 (Kathleen 2026-12-14): animasi/trail
+           pocong + partikel world + bambu foreground dulu
+           tetap digambar di belakang kartu menu semi-
+           transparan, jadi nembus Profil/Harian/Pengaturan.
+           Di halaman menu v6, layer world dimatikan; trail
+           cuma hidup di Beranda (hero tampil) / landscape. */
+        var menuFxOff = menuV6State();
+        var heroFxOn = !menuFxOff || (state === 'title' &&
+          (menuTab === 'beranda' || W > playH * 1.15));
         if (state !== 'versus' && state !== 'versusselect') {
         /* kuda Raja Suki Liar di lapis belakang rintangan:
            lari di bawah / nyamperin naik / turun lagi */
@@ -56369,7 +56796,7 @@
         var fogOn = state === 'playing' && power.kind === 'fog' && power.t > 0;
         if (fogOn) ctx.globalAlpha = 0.42;
         obFocus.x = bird.x; obFocus.y = bird.y;
-        for (i = 0; i < obstacles.length; i++) {
+        for (i = 0; i < (menuFxOff ? 0 : obstacles.length); i++) {
           var dob = obstacles[i];
           if (dob.destroyedT > 0.45) continue; /* runtuh selesai */
           if (!dob.destroyedT && obstacleOffscreen(dob)) continue;
@@ -56396,29 +56823,30 @@
           drawBossOverlay(dob);
         }
         if (fogOn) ctx.globalAlpha = 1;
-        drawGapRings();
-        drawSetCloudFx();
-        drawOwlCloudFx();
-        drawKuraShieldFx();
-        drawForegroundParallax();
-        for (i = 0; i < collectibles.length; i++) {
-          var col = collectibles[i];
-          if (col.x < -60 || col.x > W + 60) continue;
-          drawCollectibleIcon(ctx, col.x, col.y, col.r, col.phase, col.golden);
+        if (!menuFxOff) {
+          drawGapRings();
+          drawSetCloudFx();
+          drawOwlCloudFx();
+          drawKuraShieldFx();
+          drawForegroundParallax();
+          for (i = 0; i < collectibles.length; i++) {
+            var col = collectibles[i];
+            if (col.x < -60 || col.x > W + 60) continue;
+            drawCollectibleIcon(ctx, col.x, col.y, col.r, col.phase, col.golden);
+          }
+          drawWeather();
+          drawPolishAmbientFront();
+          /* binary data-stream trail flowing from behind Ambalamuse */
+          drawBinaryTrail();
+          drawBubbles();
+          drawHujan();
+          drawGhost();
+          drawBossChase(); /* boss raksasa di belakang karakter */
         }
-
-        drawWeather();
-        drawPolishAmbientFront();
-
-        /* binary data-stream trail flowing from behind Ambalamuse */
-        drawBinaryTrail();
-
-        drawFxTrail();
-        drawTrailFx();
-        drawBubbles();
-        drawHujan();
-        drawGhost();
-        drawBossChase(); /* boss raksasa di belakang karakter */
+        if (heroFxOn) {
+          drawFxTrail();
+          drawTrailFx();
+        }
         if (legendPetEquipped()) drawPet(); /* naga di belakang karakter: riding tanpa pop layer */
           if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
@@ -56439,15 +56867,16 @@
             drawBird();
           }
         if (!legendPetEquipped()) drawPet();
-        drawSetBonusFx();
-        drawPowerAura();
-        drawExpression();
-        drawReactiveFront();
-
-        drawParticles();
-        drawSoftParticles();
-        drawPolishRings();
-        drawWorldReactionFront();
+        if (heroFxOn) {
+          drawSetBonusFx();
+          drawPowerAura();
+          drawExpression();
+          drawReactiveFront();
+          drawParticles();
+          drawSoftParticles();
+          drawPolishRings();
+          drawWorldReactionFront();
+        }
         /* NYARIS! / +1 popups float up from the character */
         textLayer = 'overlay';
         drawPopups();
@@ -56614,10 +57043,31 @@
         if (show) {
           var nf = state === 'kartu' ? kartuLayout().nameField
                                      : gameOverGeom().nameField;
+          if (document.activeElement !== nameInput) {
+            var savedNm = '';
+            try {
+              savedNm = sanitizeName(
+                localStorage.getItem(NAME_KEY) || '');
+            } catch (e) { /* private */ }
+            if (nameInput.value !== savedNm)
+              nameInput.value = savedNm;
+          }
           nameInput.style.left = nf.x + 'px';
           nameInput.style.top = (playTop + nf.y) + 'px';
           nameInput.style.width = nf.w + 'px';
           nameInput.style.height = nf.h + 'px';
+          /* bubble nama kartu: teks tengah, radius pill,
+             font ikut tinggi field (BUG 8) */
+          nameInput.style.textAlign =
+            state === 'kartu' ? 'center' : 'left';
+          nameInput.style.borderRadius =
+            state === 'kartu' ? (nf.h / 2) + 'px' : '12px';
+          nameInput.style.fontSize =
+            state === 'kartu'
+              ? Math.round(Math.min(20, nf.h * 0.46)) + 'px'
+              : '16px';
+          nameInput.style.fontWeight =
+            state === 'kartu' ? '800' : '600';
           if (!nameInputShown) nameInput.style.display = 'block';
         } else if (nameInputShown) {
           nameInput.style.display = 'none';
@@ -57025,6 +57475,35 @@
           menuTab = MENU_CARDS[tab] ? tab : 'beranda';
           cachedTitleGeom = null;
           return menuTab;
+        },
+        /* QA fix 10 bug 1140: panel karakter, sheet tujuan,
+           scroll halaman, history gacha buat screenshot matrix */
+        qaCharPanel: function (panel) {
+          state = 'characters';
+          charPanel = ['skin', 'pet', 'acc'].indexOf(panel) >= 0
+            ? panel : 'skin';
+          menuScroll.characters = 0;
+          return charPanel;
+        },
+        qaGoalSheet: function (id) {
+          state = 'title'; menuTab = 'beranda';
+          cachedTitleGeom = null;
+          return goalSheetFor(id || 'main');
+        },
+        qaScroll: function (key, val) {
+          menuScroll[key] = val >= 1e8
+            ? (menuScrollMax[key] || 0) : Math.max(0, val || 0);
+          return menuScroll[key];
+        },
+        qaGachaPull10: function () {
+          gachaPull10();
+          return (gachaState.history || []).length;
+        },
+        qaGachaHistory: function () {
+          return (gachaState.history || []).map(function (h) {
+            return { id: h.id, rarity: h.rarity,
+                     dupe: h.dupe };
+          });
         },
         qaStartPlaying: function () {
           startPlaying('normal');
