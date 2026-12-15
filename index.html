@@ -7482,7 +7482,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.15-update-modal-fix-1147';
+      var BUILD_VERSION = '2026.12.15-pet-rework-resident-1148';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -18584,8 +18584,92 @@
          lompat-renang, kelelawar flap membran, hantu meluncur
          senyap kepala stabil, siput merayap lambat (updatePet).
          ============================================================ */
+      /* PET REWORK RESIDENT (Kathleen 2026-12-15 build
+         real: "pet jadi pet lama dulu sebelum rework").
+         Akar: drain antrean lazy PAUSE total di Beranda/
+         Karakter/gameplay (stop lazy flood), tapi frame
+         sheet pet biasa + Kucing Tolol tidak pernah
+         di-boost on-demand kayak pet set/Mythic, jadi
+         drawPetShape selalu jatuh ke prosedural lama.
+         Sekarang pet yang DIGAMBAR = pet yang frame-nya
+         dipaksa load+decode saat itu juga (semua
+         permukaan lewat drawPetShape: Beranda, Karakter,
+         gameplay, ikon, kartu, base). Idempoten: frame
+         yg sudah ada src-nya dilewati. */
+      function petFrameImgsFor(id) {
+        switch (id) {
+          case 'pet-tempe':
+            return typeof PET_TEMPE_FRAME_IMGS !== 'undefined'
+              ? PET_TEMPE_FRAME_IMGS : null;
+          case 'pet-kunang':
+            return typeof PET_KUNANG_FRAME_IMGS !== 'undefined'
+              ? PET_KUNANG_FRAME_IMGS : null;
+          case 'pet-kucing':
+            return typeof PET_KUCING_FRAME_IMGS !== 'undefined'
+              ? PET_KUCING_FRAME_IMGS : null;
+          case 'pet-siput-tempe':
+            return typeof PET_SIPUT_FRAME_IMGS !== 'undefined'
+              ? PET_SIPUT_FRAME_IMGS : null;
+          case 'pet-burung-hantu':
+            return typeof PET_HANTU_FRAME_IMGS !== 'undefined'
+              ? PET_HANTU_FRAME_IMGS : null;
+          case 'pet-drone':
+            return typeof PET_DRONE_FRAME_IMGS !== 'undefined'
+              ? PET_DRONE_FRAME_IMGS : null;
+          case 'pet-kelelawar':
+            return typeof PET_KELELAWAR_FRAME_IMGS !==
+              'undefined' ? PET_KELELAWAR_FRAME_IMGS : null;
+          case 'pet-kodok':
+            return typeof PET_KODOK_FRAME_IMGS !== 'undefined'
+              ? PET_KODOK_FRAME_IMGS : null;
+          case 'pet-kucing-tolol':
+            return typeof KUCING_TOLOL_FRAME_IMGS !==
+              'undefined' ? KUCING_TOLOL_FRAME_IMGS : null;
+          case 'pet-set-mahkota':
+            return typeof SET_PET_FRAME_IMGS !== 'undefined'
+              ? SET_PET_FRAME_IMGS : null;
+          case 'pet-hantu-putih':
+            return typeof OWL_PET_FRAME_IMGS !== 'undefined'
+              ? OWL_PET_FRAME_IMGS : null;
+          case 'pet-kura-emas':
+            return typeof KURA_PET_FRAME_IMGS !== 'undefined'
+              ? KURA_PET_FRAME_IMGS : null;
+          case 'pet-raven-gerhana':
+            return typeof GERHANA_RAVEN_IMGS !== 'undefined'
+              ? GERHANA_RAVEN_IMGS : null;
+          case 'pet-kursor-hidup':
+            return typeof MYTHIC_PET_IMGS !== 'undefined'
+              ? MYTHIC_PET_IMGS : null;
+          default:
+            return null;
+        }
+      }
+      function boostPetFrames(id) {
+        var imgs = petFrameImgsFor(id);
+        if (!imgs) return 0;
+        var ready = 0;
+        for (var i = 0; i < imgs.length; i++) {
+          var im = imgs[i];
+          if (!im) continue;
+          if (typeof lazyBoostImg === 'function') {
+            lazyBoostImg(im);
+          }
+          if (typeof decodeImg === 'function') decodeImg(im);
+          if (im.complete && im.naturalWidth) ready++;
+        }
+        return ready;
+      }
       function drawPetShape(id, cx, cy, s, opts) {
         opts = opts || {};
+        boostPetFrames(id);
+        /* fallback rekursif (raven->kelelawar dll) tidak
+           boleh kena fit dua kali: skala fit luar sudah
+           diterapkan ke ctx, opts turunan tanpa fit */
+        var optsNoFit = { gold: opts.gold, tilt: opts.tilt,
+                          ghost: opts.ghost,
+                          ghostAlpha: opts.ghostAlpha,
+                          riding: opts.riding,
+                          shield: opts.shield };
         if (id === 'pet-legend-naga') {
           /* follow Naga Iblis: art naga TANPA rider belum
              ada — sheet Kathleen rider+naga satu gambar,
@@ -18607,15 +18691,25 @@
            tile/hero/kartu. opts.fit = ukuran kotak maksimum
            (px): s diskala turun sampai kotak pet muat. */
         if (opts.fit) {
+          /* PET_BOX = lebar TERLIHAT maksimum per s
+             (wk x hk, frame terlebar sheet, audit bbox
+             alpha 2026-12-15), bukan kotak sheet mentah
+             yg penuh margin transparan: faktor lama
+             (kelelawar 1,45 / raven 1,90 / kura 1,85)
+             menyusutkan pet jauh di bawah bbox yg
+             direserve komposisi hero, jadi ukuran pet
+             beda antar permukaan. Hantu Putih tetap
+             1,60 karena bulu orbitnya memang melebar
+             keluar badan. */
           var PET_BOX = {
-            'pet-kunang': 1.30, 'pet-kucing': 2.20,
-            'pet-kodok': 2.00, 'pet-kelelawar': 1.45,
-            'pet-drone': 1.85, 'pet-burung-hantu': 1.62,
-            'pet-siput-tempe': 1.45, 'pet-tempe': 1.40,
-            'pet-kucing-tolol': 2.05, 'pet-set-mahkota': 1.70,
-            'pet-hantu-putih': 1.60, 'pet-kura-emas': 1.85,
-            'pet-raven-gerhana': 1.90,
-            'pet-kursor-hidup': 1.05
+            'pet-kunang': 1.16, 'pet-kucing': 2.00,
+            'pet-kodok': 1.85, 'pet-kelelawar': 0.92,
+            'pet-drone': 1.68, 'pet-burung-hantu': 1.32,
+            'pet-siput-tempe': 1.33, 'pet-tempe': 1.13,
+            'pet-kucing-tolol': 2.16, 'pet-set-mahkota': 1.35,
+            'pet-hantu-putih': 1.60, 'pet-kura-emas': 1.00,
+            'pet-raven-gerhana': 0.81,
+            'pet-kursor-hidup': 1.12
           };
           var boxF = PET_BOX[id] || 1.80;
           var fitK = Math.min(1, opts.fit / (s * boxF));
@@ -20057,7 +20151,7 @@
               ctx.restore();
             }
           } else {
-            drawPetShape('pet-burung-hantu', 0, 0, s, opts);
+            drawPetShape('pet-burung-hantu', 0, 0, s, optsNoFit);
           }
 
         } else if (id === 'pet-raven-gerhana') {
@@ -20121,6 +20215,12 @@
               drawSparkle(s * 0.95, s * 0.12, s * 0.12,
                           '#ffb3a3', 0.9);
             }
+          } else {
+            /* frame belum resident: raven TIDAK PERNAH
+               kosong (dulu branch ini tidak ada, pet
+               hilang total) — siluet kelelawar sesaat,
+               sheet asli menimpa begitu siap */
+            drawPetShape('pet-kelelawar', 0, 0, s, optsNoFit);
           }
         } else if (id === 'pet-kura-emas') {
           /* KURA-KURA EMAS: sheet upscale Kathleen 8 frame.
@@ -20180,7 +20280,10 @@
                           '#ffd166', 0.9);
             }
           } else {
-            drawSparkle(0, 0, s * 0.4, '#ffd166', 0.95);
+            /* frame belum resident: badan siput sesaat
+               + sparkle emas, bukan sparkle doang */
+            drawPetShape('pet-siput-tempe', 0, 0, s, optsNoFit);
+            drawSparkle(0, -s * 0.3, s * 0.4, '#ffd166', 0.95);
           }
 
         } else if (id === 'pet-kursor-hidup') {
@@ -20320,7 +20423,7 @@
             }
           } else {
             /* frame belum ke-load: kucing prosedural sementara */
-            drawPetShape('pet-kucing', 0, 0, s, opts);
+            drawPetShape('pet-kucing', 0, 0, s, optsNoFit);
           }
 
         } else { /* pet kucing */
@@ -21580,9 +21683,24 @@
           var orbRx = charDrawW() * birdScale * 1.02 + 30;
           var orbRy = charDrawH() * birdScale * 0.60;
           if (state === 'title') {
-            tx = bird.x + Math.cos(orbA) * orbRx * 0.92;
-            ty = bird.y + Math.sin(orbA) * orbRy * 0.92 +
-                 flapPh * 5;
+            /* Beranda: orbit kecil mengelilingi ANCHOR
+               komposisi hero+pet, bukan orbit raksasa
+               mengelilingi hero yg menembus badan hero
+               + keluar frame showcase (Kathleen
+               2026-12-15 kombinasi hero-pet). In-game
+               orbit mengelilingi hero tetap. */
+            var gOwl = menuLayout();
+            var owlAnchor = gOwl.petAnchor;
+            if (owlAnchor) {
+              tx = owlAnchor.x +
+                   Math.cos(orbA) * ui(16);
+              ty = owlAnchor.y +
+                   Math.sin(orbA) * ui(9) + flapPh * 4;
+            } else {
+              tx = bird.x + Math.cos(orbA) * orbRx * 0.92;
+              ty = bird.y + Math.sin(orbA) * orbRy * 0.92 +
+                   flapPh * 5;
+            }
           } else {
             tx = bird.x - orbRx * 0.52 +
                  Math.cos(orbA) * orbRx * 0.72 +
@@ -21871,6 +21989,22 @@
           petPos.x += petPos.vx * dt;
           petPos.y += petPos.vy * dt;
         }
+        if (state === 'title' &&
+            pet.id !== 'pet-legend-naga') {
+          /* posisi AKHIR pet (bukan cuma target) dikunci
+             di dalam showcase: overshoot spring pas
+             ganti hero/pet tidak boleh dorong badan pet
+             keluar frame / nabrak plate di bawahnya */
+          var scP = menuLayout().showcase;
+          if (scP) {
+            petPos.x = clamp(petPos.x,
+              scP.x + petRenderW(pet) / 2 + 4,
+              scP.x + scP.w - petRenderW(pet) / 2 - 4);
+            petPos.y = clamp(petPos.y,
+              scP.y + petRenderH(pet) / 2 + 4,
+              scP.y + scP.h - petRenderH(pet) / 2 - 4);
+          }
+        }
         emitPetFx(pet, dt); /* jejak tematik spesies pet */
         var tiltGain = pet.id === 'pet-drone' ? 0.0022
                      : pet.id === 'pet-burung-hantu' ? 0.0005
@@ -21923,14 +22057,21 @@
            (bentuk art) tidak berubah. Hewan gede (naga)
            tetap lebih gede dari karakter (1,35x) tapi
            komposisi di-fit utuh ke showcase. */
+        /* wk = lebar terlihat FRAME TERLEBAR / tinggi
+           terlihat (audit bbox alpha semua frame pet
+           2026-12-15): reserve komposisi hero+pet harus
+           muat frame terlebar, bukan rata-rata — kodok
+           frame lompat lebarnya 23% di atas wk lama
+           dan nabrak hero/frame. Cap lebar effRatio
+           ikut wk baru, pet lebar tidak gepeng. */
         'pet-kunang':       { ratio: 0.22, hk: 0.95, wk: 1.15 },
-        'pet-siput-tempe':  { ratio: 0.25, hk: 0.95, wk: 1.32 },
-        'pet-drone':        { ratio: 0.26, hk: 0.85, wk: 1.95 },
-        'pet-kodok':        { ratio: 0.22, hk: 1.05, wk: 1.43 },
-        'pet-kucing':       { ratio: 0.30, hk: 1.12, wk: 1.71 },
-        'pet-kelelawar':    { ratio: 0.31, hk: 0.85, wk: 0.92 },
-        'pet-burung-hantu': { ratio: 0.34, hk: 1.10, wk: 1.11 },
-        'pet-tempe':        { ratio: 0.35, hk: 1.15, wk: 0.95 },
+        'pet-siput-tempe':  { ratio: 0.25, hk: 0.95, wk: 1.40 },
+        'pet-drone':        { ratio: 0.26, hk: 0.85, wk: 1.98 },
+        'pet-kodok':        { ratio: 0.22, hk: 1.05, wk: 1.76 },
+        'pet-kucing':       { ratio: 0.30, hk: 1.12, wk: 1.79 },
+        'pet-kelelawar':    { ratio: 0.31, hk: 0.85, wk: 1.02 },
+        'pet-burung-hantu': { ratio: 0.34, hk: 1.10, wk: 1.20 },
+        'pet-tempe':        { ratio: 0.35, hk: 1.15, wk: 0.98 },
         /* eksklusif Milos: gendut, tetap jelas di bawah Milos */
         'pet-kucing-tolol': { ratio: 0.40, hk: 1.88, wk: 1.15 },
         /* eksklusif set Raja Kuburan: belatung lebar-rendah
@@ -59935,13 +60076,21 @@
            (activePet), bukan kalah sama pet pick */
         if (typeof mythicEquipped === 'function' &&
             mythicEquipped(c)) return KURSOR_PET_ITEM;
-        if (picked && picked.id !== 'pet-legend-naga' &&
-            !petLockedFor(picked, c))
-          return picked;
+        /* urutan SAMA persis activePet (Beranda +
+           gameplay): pet paket skin menang atas pet
+           pick. Dulu Karakter pet pick menang, jadi
+           kombinasi hero+pet Beranda beda sama
+           Karakter pas skin set terpasang (Kathleen
+           2026-12-15: cek kombinasi homescreen +
+           karakter). Lepas skin set -> pet pick tampil
+           lagi di semua permukaan. */
         if (gerhanaEquipped(c)) return RAVEN_PET_ITEM;
         if (sepuhLegendEquipped(c)) return KURA_PET_ITEM;
         if (putriBulanEquipped(c)) return OWL_PET_ITEM;
         if (rajaKuburanEquipped(c)) return SET_PET_ITEM;
+        if (picked && picked.id !== 'pet-legend-naga' &&
+            !petLockedFor(picked, c))
+          return picked;
         return null;
       }
       /* ikon aksesoris per item (FIX BUG 2: dulu semua baris
@@ -60339,8 +60488,14 @@
           ctx.translate(petCx,
                         feetY - petH / 2 + petBob);
           ctx.rotate(Math.sin(uiTime * 2.6) * 0.05);
+          /* s dari petH yg DIRESERVE komposisi (petH/hk):
+             hewan gede naga petH-nya sudah di-compScale
+             biar muat stage, s lama dari petRefH mentah
+             menggambar naga lebih gede dari reserve =
+             nabrak frame/teks. Pet biasa petH =
+             petHeightFor(pet, petRefH) persis, sama. */
           drawPetShape(pet.id, 0, 0,
-                       petDrawSizeFor(pet, petRefH),
+                       petH / petSpecies(pet).hk,
                        { fit: Math.max(petW, petH) * 1.3 });
           ctx.restore();
         }
@@ -62551,6 +62706,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ PET REWORK BALIK + UKURAN FRAME (build 1148, laporan Kathleen pet build real jadi pet lama sebelum rework + size nabrak frame): akar ketemu — antrean load sprite pause di Beranda/Karakter/gameplay biar hero tidak kedip, tapi frame sheet pet biasa (Tempe, Kunang, Kucing, Siput, Burung Hantu, Drone, Kelelawar, Kodok) + Kucing Tolol tidak pernah dipaksa load, jadi pet selalu jatuh ke gambar prosedural lama. Sekarang pet yang digambar di permukaan mana pun frame rework-nya langsung resident (load+decode), Raven/Kura tidak pernah kosong lagi pas frame belum siap. Ukuran diaudit dari bbox alpha semua frame: lebar reserve komposisi hero+pet sekarang ikut frame terlebar tiap pet (kodok lompat lebar dulu 23% nabrak), faktor fit tile/hero/kartu disamakan ke lebar terlihat asli biar ukuran pet sama di semua permukaan, naga di Karakter digambar persis sebesar reserve komposisinya, orbit Hantu Putih di Beranda mengelilingi titik pet di samping hero bukan menembus badan hero, posisi akhir pet dikunci di dalam frame showcase. Kombinasi hero+pet disamakan Beranda = Karakter = gameplay: pet paket skin (Kursor/Raven/Kura/Hantu Putih/Set Belatung) menang atas pet pick di semua permukaan, lepas skin set pet pick tampil lagi. Rumus pet tetap satu: petH = referensi baku permukaan x rasio spesies, cap lebar 0,44x, ganti hero ukuran pet tidak berubah. Physics, hitbox, skill, unlock, harga, odds sama persis',
           '★ UPDATE BESAR (build 1145, update hari ini dari playtest yang sudah Kathleen approve clean): skin MYTHIC Ambalamuse ARSITEK REALITAS RONGAWI masuk game real — klaim gratis di LIST SKIN Ambalamuse paling atas saat total tempe mencapai 5.000 (bukan gacha), world Mesin Pencipta Rongawi tumpukan unit quantum-computer 3D ga rata layar dengan layar running coding, tap EXECUTE full 8 frame shockwave gelombang EM/radio sine berlapis falloff tebal-ke-tipis, skill WORLD REWRITE, pet eksklusif Kursor Hidup skill otomatis KURSOR KLIK terbang ke rintangan terdekat lalu commit klik menghancurkannya dan menarik tempe. Basic + LEGEND Ambalamuse rework side profile hadap kanan 8 frame bersih tanpa halo/slab, world basic naik kelas VM window melayang + rintangan tumpukan server terminal 3D running coding. Suki Penunggang Gerhana sekarang tag EPIK. Anti-kedip: frame idle/tap/skill resident, antrean lazy pause pas gameplay. King Fuad dihapus dari roster (kurang greget): pemiliknya refund unlock 75 tempe + aksesoris setara rarity, save lama yang lagi pakai Fuad otomatis pindah ke Ambalamuse. Aksesoris tetap skin basic saja, save + leaderboard pemain utuh.',
           '★ AKSESORIS BASIC SAJA (build 1144, perintah Kathleen): aksesoris dibalikin ke skin basic saja — layer aksesoris yang nempel di skin LEGEND/varian (build 1143) dihapus total dari hero Karakter, Beranda, gameplay, panel mati, kartu pemain, share card, dan preview, jadi tidak ada lagi topi/syal/mahkota nempel di art skin lain. Aksesoris tetap tersimpan di slot per karakter: ganti skin lain aksesoris lepas dari tampilan, balik skin basic tampil lagi sendiri. Panel AKSESORIS menjelaskan aturan ini (tag BASIC SAJA pas skin non-basic) dan toast pasang aksesoris/ganti skin ikut menjelaskan.',
           '★ QA SEMUA KARAKTER/SKIN/PET/AKSESORIS + SLOT AKSESORIS SEMUA SKIN (build 1143, perintah Kathleen): aksesoris sekarang aktif di SEMUA skin, bukan basic saja. Pasang aksesoris tidak lagi melepas skin LEGEND/varian — di skin non-basic aksesoris tampil sebagai layer transparan hasil segmentasi sheet-nya sendiri, nempel di socket per skin (kepala/leher/bahu/dada) mengikuti rotasi+squash badan + goyang sekunder + cycle frame, di hero menu Karakter, Beranda, gameplay, panel mati, kartu pemain, share card, dan preview. Berlaku 18 aksesoris x 9 skin: Ambalamuse LEGEND (syal binary/headset emas/mahkota prompt), Leviathan Tempe (topi nelayan/syal danau/mahkota danau di fishbowl), Raja Kuburan (syal merah/topi chef/mahkota emas), Ambalanak Merah + Ratu Kliwon + Roh Putri Bulan (pita merah/tusuk bulan/selendang kabut), Ambatron Hijau (antena parabola/syal kabel/inti emas), Reza Neon Ungu + King Eja (syal ungu/headset emas/mahkota streamer). Skin basic tetap sheet badan utuh aslinya. Panel AKSESORIS + Koleksi sekarang jujur tulis semua skin; Suki/Sepuh/Reza Kecap yang belum punya aksesoris panelnya menjelaskan slotnya siap aksesorisnya menyusul. QA matriks 14 karakter x skin x 9 pet + pet eksklusif x 33 aksesoris portrait+landscape jalan headless sebelum publish. Physics, hitbox, skill, unlock, harga, odds sama persis',
