@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1155 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1156 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1275,6 +1275,13 @@
         if (typeof ratuKliwonEquipped === 'function' &&
             typeof selectedChar !== 'undefined' && selectedChar &&
             ratuKliwonEquipped(selectedChar)) return;
+        /* PUTRI BULAN: tanpa glow generik — satu draw
+           sprite saja, layer di belakang figur bikin
+           karakternya kebaca numpuk (Kathleen build
+           1155 "masih ngelayer") */
+        if (typeof putriBulanEquipped === 'function' &&
+            typeof selectedChar !== 'undefined' && selectedChar &&
+            putriBulanEquipped(selectedChar)) return;
         if (typeof bird === 'undefined' ||
             typeof charDrawW !== 'function') return;
         var st = polishStyle();
@@ -7627,7 +7634,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.15-iwak-baku-mahaguru-hapus-1155';
+      var BUILD_VERSION = '2026.12.15-putri-satu-draw-1156';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -31955,7 +31962,7 @@
              ungu/merah sisa art lama dihapus total
              (Kathleen 2026-12-15), tap cuma art tangan
              cakar + ayunan cakar sheet 463s */
-          if (!ratuTap) {
+          if (!ratuTap && !putriTap) { /* Putri satu draw: tanpa ring tap */
             if (legendFx.rings.length >= 4) legendFx.rings.shift();
             legendFx.rings.push({
               x: bird.x - (levTap
@@ -31964,7 +31971,7 @@
               age: 0, maxLife: levTap ? 0.62 : 0.5,
               col: tapCols[Math.floor(Math.random() * 4)] });
           }
-          for (var lfi = 0; lfi < 12; lfi++) {
+          for (var lfi = 0; lfi < (putriTap ? 0 : 12); lfi++) {
             var lfa = Math.PI * (0.55 + Math.random() * 0.75);
             var lfs = 150 + Math.random() * 190;
             particles.push({
@@ -31978,7 +31985,7 @@
               maxLife: 0.5,
               color: tapCols[lfi % tapCols.length] });
           }
-          for (var lgi = 0; lgi < 3; lgi++) {
+          for (var lgi = 0; lgi < (putriTap ? 0 : 3); lgi++) {
             if (trailFx.length >= 90) trailFx.shift();
             trailFx.push({
               x: bird.x - charDrawW() * birdScale *
@@ -32144,11 +32151,9 @@
                               maxLife: 0.9, size: 19 });
               }
             }
-            if (legendFx.rings.length >= 5) legendFx.rings.shift();
-            legendFx.rings.push({
-              x: bird.x, y: bird.y +
-                 charDrawH() * birdScale * 0.10,
-              age: -0.10, maxLife: 0.72, col: '#a5f3fc' });
+            /* build 1156: tanpa ring + kabut tap numpuk
+               di badan — gerakan sheet tap + popup +
+               suara yang bicara, figur tetap satu */
             var putriTapH = charDrawH() * birdScale;
             /* detail efek per gerakan sheet: dive bloom
                = kabut+bulu meledak ke bawah-belakang,
@@ -32157,7 +32162,7 @@
                mengorbit badan, berputar = semua campur.
                Warna biru roh dalam, tidak silau. */
             var pVarTap = putriFxState.variant;
-            for (var pti = 0; pti < 16; pti++) {
+            for (var pti = 0; pti < 0; pti++) { /* kabut tap Putri dihapus build 1156 */
               if (trailFx.length >= 260) trailFx.shift();
               var pAng = (pti / 16) * Math.PI * 2;
               var pvx = -(currentSpeed() * 0.55 +
@@ -33195,72 +33200,11 @@
               kind: 'sepuh-ki', gold: false, glyph: 'o' });
           }
         } else if (putriBulanEquipped(selectedChar)) {
-          /* trail Roh Putri Bulan SANGAT TEBAL (fix "tipis"):
-             radius partikel turunan tinggi hero yg tampil —
-             di menu hero besar trailnya ikut besar, in-game
-             proporsional. Untaian kabut rambut api biru rapat
-             dari rambut/daster + daun bambu + bulu sesekali,
-             makin rapat pas tap. */
-          var putriHeroH = charDrawH() * birdScale;
-          /* emisi hemat: partikelnya lebih besar, jadi
-             jumlahnya dikurangi — tebalnya sama, frame
-             lebih ringan, tidak numpuk jadi silau */
-          /* menu hero diam: untaian raksasa numpuk jadi
-             slab biru nutupin hero (video Kathleen) —
-             di menu radius+umur diredam, in-game tetap
-             sangat tebal */
-          var putriMenu = state === 'title' ||
-                          state === 'characters';
-          /* emisi di-throttle probabilitas (build 1155,
-             video Kathleen siluet tebel masih ada): dulu
-             1-6 partikel PER FRAME, ratusan wisp numpuk
-             jadi slab kabut biru raksasa di belakang hero
-             dan Putri tenggelam di dalamnya. Sekarang
-             untaian tipis di belakang rambut saja, figur
-             Putri tetap satu + kebaca jelas. */
-          var putriN = Math.random() < (putriMenu ? 0.16 : 0.55)
-                       ? (putriMenu ? 1
-                          : legendFx.flapT < 0.6 ? 3 : 2) : 0;
-          for (var pfi2 = 0; pfi2 < putriN; pfi2++) {
-            if (trailFx.length >= 240) trailFx.shift();
-            trailFx.push({
-              x: bird.x - charDrawW() * birdScale *
-                 (0.30 + Math.random() * 0.34),
-              y: bird.y + (Math.random() - 0.5) *
-                 putriHeroH * 0.72,
-              vx: -(currentSpeed() * 0.58 +
-                    Math.random() * 85),
-              vy: -22 + Math.random() * 76,
-              r: putriHeroH * (putriMenu
-                ? 0.014 + Math.random() * 0.010
-                : 0.026 + Math.random() * 0.018),
-              age: 0,
-              maxLife: putriMenu
-                ? 0.45 + Math.random() * 0.20
-                : 0.85 + Math.random() * 0.40,
-              phase: Math.random() * Math.PI * 2,
-              kind: pfi2 % 6 === 0 ? 'bambu-leaf'
-                    : pfi2 % 7 === 3 ? 'putri-feather'
-                                    : 'putri-fog',
-              gold: false, glyph: 'o' });
-          }
-          if (Math.random() < (putriMenu ? 0.10 : 0.35)) {
-            if (trailFx.length >= 240) trailFx.shift();
-            trailFx.push({
-              x: bird.x - charDrawW() * birdScale * 0.1,
-              y: bird.y - putriHeroH * 0.36,
-              vx: -(currentSpeed() * 0.45 +
-                    Math.random() * 70),
-              vy: -42 - Math.random() * 78,
-              r: putriHeroH * (putriMenu
-                ? 0.016 + Math.random() * 0.010
-                : 0.028 + Math.random() * 0.016),
-              age: 0,
-              maxLife: putriMenu ? 0.55 + Math.random() * 0.25
-                : 0.90 + Math.random() * 0.40,
-              phase: Math.random() * Math.PI * 2,
-              kind: 'bambu-leaf', gold: false, glyph: 'o' });
-          }
+          /* build 1156: trail kabut Putri DIHAPUS total
+             (Kathleen "masih ngelayer, karakter kayak
+             numpuk") — tidak ada emisi trail apa pun di
+             belakang figur Putri, menu maupun in-game.
+             Satu draw sprite saja. */
         } else if (gerhanaEquipped(selectedChar)) {
           /* trail Gerhana: bara api merah dari kuku +
              sayap tulang tertinggal world space (bukan
@@ -39927,28 +39871,8 @@
                  charDrawH() * birdScale * 0.18,
               age: 0, maxLife: 0.7, col: '#38bdf8' });
           }
-          if (putriFx) {
-            /* roh bangkit tegak: kabut rambut + daun bambu
-               + bulu hantu beterbangan dari titik muncul */
-            for (var pci = 0; pci < 12; pci++) {
-              if (trailFx.length >= 140) trailFx.shift();
-              trailFx.push({
-                x: bird.x + (Math.random() - 0.5) *
-                   charDrawW() * birdScale * 1.5,
-                y: bird.y + (Math.random() - 0.5) *
-                   charDrawH() * birdScale * 0.9,
-                vx: (Math.random() - 0.5) * 320 -
-                    currentSpeed() * 0.3,
-                vy: -(70 + Math.random() * 250),
-                r: 3.0 + Math.random() * 2.2, age: 0,
-                maxLife: 0.8 + Math.random() * 0.4,
-                phase: Math.random() * Math.PI * 2,
-                kind: pci % 3 === 0 ? 'bambu-leaf'
-                      : pci % 3 === 1 ? 'putri-feather'
-                                      : 'putri-fog',
-                gold: false, glyph: 'o' });
-            }
-          }
+          /* build 1156: partikel kabut entrance Putri
+             dihapus — entrance sheet satu figur saja */
           if (ratuFx) {
             /* kelopak kamboja putih beterbangan dari kabut */
             for (var rci = 0; rci < 18; rci++) {
@@ -44736,363 +44660,44 @@
                       240, 15, 0.03, 0.55, fi * 2.1);
         }
       }
-      function drawPutriEntrance(x, y, dw, dh) {
-        /* entrance menukik dari bambu: sheet 6 frame
-           digambar di drawBird; di sini cahaya bulan
-           menyorot turun + kabut berputar naik + daun
-           bambu beterbangan menyambut rohnya */
-        var t = legendFx.entranceT;
-        if (t < 0) return;
-        var base = Math.max(dw, dh) * birdScale;
-        var grow = 1 - Math.pow(1 - clamp(t / 0.9, 0, 1), 3);
-        var fade = t > 1.7 ? clamp(1 - (t - 1.7) / 0.7, 0, 1)
-                           : 1;
-        ctx.save();
-        /* berkas cahaya bulan dari atas ke titik muncul */
-        ctx.globalCompositeOperation = 'lighter';
-        var shaftG = ctx.createLinearGradient(x, y - base * 2.2,
-                                              x, y + base * 0.6);
-        shaftG.addColorStop(0, 'rgba(190,242,255,0)');
-        shaftG.addColorStop(0.55, 'rgba(190,242,255,' +
-                            (0.13 * grow * fade) + ')');
-        shaftG.addColorStop(1, 'rgba(56,225,255,' +
-                            (0.18 * grow * fade) + ')');
-        ctx.fillStyle = shaftG;
-        ctx.beginPath();
-        ctx.moveTo(x - base * 0.16, y - base * 2.2);
-        ctx.lineTo(x + base * 0.16, y - base * 2.2);
-        ctx.lineTo(x + base * 0.85, y + base * 0.6);
-        ctx.lineTo(x - base * 0.85, y + base * 0.6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
-        /* untaian kabut berputar mengelilingi roh */
-        for (var wi = 0; wi < 5; wi++) {
-          var wp = ((t * 0.5 + wi / 5) % 1);
-          var wang = time * 2.2 + wi * 1.26;
-          drawFogWisp(x + Math.cos(wang) * base * 0.48,
-                      y + base * 0.55 - wp * base * 1.6,
-                      base * 1.45, base * 0.19,
-                      Math.sin(wang) * 0.35,
-                      (1 - wp) * 0.45 * fade, wi * 1.9);
-        }
-        /* daun bambu beterbangan pas roh bangkit */
-        if (t > 0.5) {
-          for (var li = 0; li < 7; li++) {
-            var lp = clamp((t - 0.5) / 0.95, 0, 1);
-            var la = -Math.PI * (0.08 + li * 0.085);
-            drawBambuLeaf(
-              x + Math.cos(la) * base * 0.85 * lp,
-              y + Math.sin(la) * base * 0.85 * lp +
-                lp * lp * base * 0.4,
-              22 - li, time * 3.6 + li * 1.6,
-              fade * (1 - lp * 0.35));
-          }
-        }
-        ctx.restore();
+      function drawPutriEntrance() {
+        /* DIHAPUS build 1156 (Kathleen "ambalanak putri
+           masih ngelayer, jadi karakter kayak numpuk"):
+           layer drawPutriEntrance di belakang figur Putri
+           (aura rambut/kabut/cakram bulan, wisps tap,
+           shaft+wisps entrance) dibuang total. Putri
+           sekarang SATU draw sprite di semua permukaan
+           (Beranda, Karakter, gameplay, entrance,
+           preview) — rambut api + ekor kabut yang
+           tampil cuma yang baked di sheet aslinya.
+           Pet Hantu Putih + skill + world tetap. */
+        return;
       }
-      function drawPutriAura(x, y, dw, dh) {
-        /* aura Roh Putri Bulan TEBAL (fix "efeknya tipis"):
-           cakram bulan pucat di belakang kepala, 7 untaian
-           rambut api biru bergelombang mengalir ke belakang
-           (memanjang + menyala pas tap), kabut rambut hidup
-           berlapis, ekor kabut daster, daun bambu besar
-           mengelilingi, api roh naik + mengorbit. Semua
-           ukuran turunan base — menu hero besar efeknya ikut
-           besar, bukan partikel tetap kecil. Tanpa lingkaran
-           garis / tanda tambah. */
-        var base = Math.max(dw, dh) * birdScale;
-        var pulse = 1 + Math.sin(time * 3.4) * 0.06;
-        var flapBoost = state === 'playing'
-          ? Math.exp(-legendFx.flapT * 2.3) : 0.25;
-        ctx.save();
-        /* CAHAYA BIRU 1 di belakang badan (fix Kathleen
-           "silau"): dulu radius 1,12x base alpha putih-cyan
-           0,38-0,58 numpuk cakram bulan. Sekarang kecil
-           0,72x, biru roh dalam, alpha maks ~0,15 — cuma
-           penanda siluet, bukan lampu sorot. */
-        var ag = ctx.createRadialGradient(x, y - base * 0.1,
-                                          2, x, y - base * 0.1,
-                                          base * 0.72 * pulse);
-        ag.addColorStop(0, 'rgba(56,160,220,' +
-                        (0.10 + flapBoost * 0.05) + ')');
-        ag.addColorStop(0.5, 'rgba(29,122,158,' +
-                        (0.055 + flapBoost * 0.03) + ')');
-        ag.addColorStop(1, 'rgba(29,122,158,0)');
-        ctx.fillStyle = ag;
-        ctx.beginPath();
-        ctx.arc(x, y - base * 0.1, base * 0.72 * pulse, 0,
-                Math.PI * 2);
-        ctx.fill();
-        /* cakram bulan di belakang kepala (kayak blueprint
-           death scene): piringan pucat + kawah samar */
-        /* CAHAYA BIRU 2 cakram bulan belakang kepala (fix
-           "silau"): dulu halo 1,7x alpha 0,42-0,67 + piringan
-           terang. Sekarang cakram kecil redup di atas rambut
-           (bukan di muka), halo tipis alpha maks ~0,16,
-           piringan samar — bulan tetap kebaca, mata aman. */
-        var moonX = x + base * 0.04;
-        var moonY = y - base * 0.46;
-        var moonR = base * 0.26 * (1 + flapBoost * 0.08) *
-                    pulse;
-        var mg2 = ctx.createRadialGradient(moonX, moonY, 2,
-                                           moonX, moonY,
-                                           moonR * 1.35);
-        mg2.addColorStop(0, 'rgba(165,220,245,' +
-                         (0.10 + flapBoost * 0.06) + ')');
-        mg2.addColorStop(0.55, 'rgba(56,160,220,0.05)');
-        mg2.addColorStop(1, 'rgba(56,160,220,0)');
-        ctx.fillStyle = mg2;
-        ctx.beginPath();
-        ctx.arc(moonX, moonY, moonR * 1.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(190,228,248,' +
-                        (0.07 + flapBoost * 0.04) + ')';
-        ctx.beginPath();
-        ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(120,190,220,0.10)';
-        ctx.beginPath();
-        ctx.arc(moonX - moonR * 0.32, moonY - moonR * 0.18,
-                moonR * 0.17, 0, Math.PI * 2);
-        ctx.arc(moonX + moonR * 0.28, moonY + moonR * 0.30,
-                moonR * 0.13, 0, Math.PI * 2);
-        ctx.arc(moonX + moonR * 0.05, moonY - moonR * 0.45,
-                moonR * 0.10, 0, Math.PI * 2);
-        ctx.fill();
-        /* 9 untaian rambut api biru: lidah api panjang
-           bergelombang dari kepala ke belakang, inti putih
-           di pangkal memudar ke biru roh di ujung */
-        /* 9 untaian rambut api: panjang + lebar kipas ikut
-           variasi tap (rambut mekar paling mengembang,
-           menukik tersapu panjang ramping, mekar kipas
-           vertikal). Warna biru roh dalam, inti tidak putih
-           menyilaukan lagi. */
-        var pVar = typeof putriFxState !== 'undefined'
-          ? putriFxState.variant : 0;
-        var hairK = state === 'playing'
-          ? [0.85, 0.80, 1.00, 0.85][pVar] : 0.80;
-        var fanK = state === 'playing'
-          ? [0.50, 0.65, 1.10, 0.80][pVar] : 1.15;
-        /* menu hero raksasa diam: untaian+kabut sepanjang
-           1-2x tinggi hero numpuk jadi slab biru nutupin
-           hero (video Kathleen "cuma trail doang") —
-           di menu panjangnya diredam, in-game utuh */
-        var putriMenuK = state === 'playing' ? 0.72 : 0.30;
-        ctx.globalCompositeOperation = 'lighter';
-        /* 13 untaian rambut api tegas: tiap untaian
-           punya garis inti terang tipis di tengahnya,
-           jadi rambutnya kebaca per helai bukan gumpalan
-           glow — alpha tetap rendah, tidak silau */
-        for (var hi = 0; hi < 7; hi++) {
-          var hy0 = y - base * (0.50 - hi * 0.13);
-          var hLen = base * (0.98 + (hi % 3) * 0.19 +
-                             flapBoost * 0.42 * hairK) *
-                     (1 + Math.sin(time * 5.4 + hi * 1.7) *
-                      0.10) * putriMenuK;
-          var wave = Math.sin(time * 7.6 - hi * 1.35) *
-                     base * 0.16;
-          var tipX = x - base * 0.08 - hLen;
-          var tipY = hy0 + wave * 1.8 +
-                     base * (hi - 6) * 0.030 * fanK *
-                       (0.55 + flapBoost * 0.75) -
-                     flapBoost * base * 0.10;
-          var hg = ctx.createLinearGradient(tipX, tipY,
-                                            x, hy0);
-          hg.addColorStop(0, 'rgba(11,60,90,0)');
-          hg.addColorStop(0.45, 'rgba(29,158,196,' +
-                          (0.06 + flapBoost * 0.05) + ')');
-          hg.addColorStop(0.85, 'rgba(56,190,235,' +
-                          (0.10 + flapBoost * 0.06) + ')');
-          hg.addColorStop(1, 'rgba(165,230,250,' +
-                          (0.15 + flapBoost * 0.06) + ')');
-          ctx.fillStyle = hg;
-          var hWid = base * (0.058 + (hi % 2) * 0.024) *
-                     (1 + flapBoost * 0.35);
-          ctx.beginPath();
-          ctx.moveTo(x - base * 0.02, hy0 - hWid);
-          ctx.quadraticCurveTo(x - hLen * 0.45,
-                               hy0 - hWid * 1.5 + wave,
-                               tipX, tipY);
-          ctx.quadraticCurveTo(x - hLen * 0.45,
-                               hy0 + hWid * 1.6 + wave,
-                               x - base * 0.02, hy0 + hWid);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.globalCompositeOperation = 'source-over';
-        /* kabut rambut hidup 10 lapis di bawah untaian
-           api, tiap lapis beda fase+arah miring */
-        for (var fi = 0; fi < 5; fi++) {
-          var fy = y - base * (0.42 - fi * 0.19);
-          var fLen = base * (1.12 + fi * 0.10 +
-                             flapBoost * 0.55 * hairK) *
-                     putriMenuK;
-          drawFogWisp(x - fLen * 0.34, fy, fLen,
-                      base * (0.17 - fi * 0.010),
-                      Math.sin(time * 4.4 + fi * 1.6) * 0.20 -
-                        flapBoost * 0.12,
-                      0.30 - fi * 0.030, fi * 2.2);
-        }
-        /* ekor kabut daster: 3 lapis melebar ke belakang */
-        for (var ti2 = 0; ti2 < 2; ti2++) {
-          drawFogWisp(x - base * (0.26 + ti2 * 0.12),
-                      y + base * (0.40 + ti2 * 0.13),
-                      base * (1.00 + ti2 * 0.22 +
-                              flapBoost * 0.38) *
-                        putriMenuK,
-                      base * 0.18,
-                      Math.sin(time * 2.8 + ti2 * 1.9) * 0.10,
-                      0.38 - ti2 * 0.10, 5.1 + ti2 * 2.4);
-        }
-        /* daun bambu besar mengelilingi pelan, dua
-           cincin beda arah putar biar hidup */
-        for (var li2 = 0; li2 < 6; li2++) {
-          var lang = (li2 % 2 ? -1 : 1) * time * 1.45 +
-                     li2 * Math.PI * 2 / 6;
-          var lRad = 0.82 + Math.sin(time * 2.2 + li2 * 1.7) *
-                     0.14 + flapBoost * 0.16;
-          drawBambuLeaf(
-            x + Math.cos(lang) * base * lRad,
-            y + Math.sin(lang) * base * lRad * 0.84 +
-              Math.sin(time * 3.8 + li2 * 2.1) * base * 0.05,
-            base * (0.060 + (li2 % 3) * 0.016),
-            time * 3.6 + li2 * 1.9, 0.50);
-        }
-        /* api roh naik dari ekor kabut + mengorbit badan */
-        for (var wi2 = 0; wi2 < 5; wi2++) {
-          var wp2 = ((time * 0.72 + wi2 / 5) % 1);
-          var wx3 = x - base * 0.34 +
-            Math.sin(time * 3.8 + wi2 * 2.4) * base * 0.24;
-          var wy3 = y + base * 0.56 - wp2 * base * 1.25;
-          var flick2 = 0.7 + 0.3 *
-            Math.sin(time * 9 + wi2 * 3.1);
-          var fs = base * 0.11 * flick2;
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = (1 - wp2) * 0.22;
-          var fg3 = ctx.createRadialGradient(wx3, wy3, 1,
-                                             wx3, wy3,
-                                             fs * 1.5);
-          fg3.addColorStop(0, 'rgba(190,235,250,0.55)');
-          fg3.addColorStop(0.45, 'rgba(29,158,196,0.42)');
-          fg3.addColorStop(1, 'rgba(29,158,196,0)');
-          ctx.fillStyle = fg3;
-          ctx.beginPath();
-          ctx.moveTo(wx3, wy3 - fs * 1.35);
-          ctx.quadraticCurveTo(wx3 + fs * 0.62, wy3,
-                               wx3 + fs * 0.34, wy3 + fs * 0.62);
-          ctx.quadraticCurveTo(wx3, wy3 + fs * 0.95,
-                               wx3 - fs * 0.34, wy3 + fs * 0.62);
-          ctx.quadraticCurveTo(wx3 - fs * 0.62, wy3,
-                               wx3, wy3 - fs * 1.35);
-          ctx.fill();
-          ctx.restore();
-        }
-        for (var oi = 0; oi < 0; oi++) { /* orbit api dihapus build 1155: kebaca ring/clone */
-          var oang = time * 1.9 + oi * Math.PI * 2 / 7;
-          var ox2 = x + Math.cos(oang) * base * 0.72;
-          var oy2 = y + Math.sin(oang) * base * 0.60;
-          var os = base * 0.085 *
-                   (0.8 + 0.3 * Math.sin(time * 7 + oi * 2.3));
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(125,211,252,0.50)';
-          ctx.beginPath();
-          ctx.moveTo(ox2, oy2 - os * 1.5);
-          ctx.quadraticCurveTo(ox2 + os * 0.7, oy2,
-                               ox2, oy2 + os);
-          ctx.quadraticCurveTo(ox2 - os * 0.7, oy2,
-                               ox2, oy2 - os * 1.5);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(224,246,255,0.60)';
-          ctx.beginPath();
-          ctx.arc(ox2, oy2 + os * 0.25, os * 0.34, 0,
-                  Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        ctx.restore();
+      function drawPutriAura() {
+        /* DIHAPUS build 1156 (Kathleen "ambalanak putri
+           masih ngelayer, jadi karakter kayak numpuk"):
+           layer drawPutriAura di belakang figur Putri
+           (aura rambut/kabut/cakram bulan, wisps tap,
+           shaft+wisps entrance) dibuang total. Putri
+           sekarang SATU draw sprite di semua permukaan
+           (Beranda, Karakter, gameplay, entrance,
+           preview) — rambut api + ekor kabut yang
+           tampil cuma yang baked di sheet aslinya.
+           Pet Hantu Putih + skill + world tetap. */
+        return;
       }
-      function drawPutriFlapFx(x, y, dw, dh) {
-        /* tap MEKAR: kilatan cahaya bulan + gelombang kabut
-           rambut tebal menyapu ke belakang + lidah api biru
-           + daun bambu terlempar — bukan ring bulatan */
-        if (!legendFx.rings.length) return;
-        var base = Math.max(dw, dh) * birdScale;
-        ctx.save();
-        for (var i = 0; i < legendFx.rings.length; i++) {
-          var r = legendFx.rings[i];
-          if (r.age < 0) continue;
-          var p = r.age / r.maxLife;
-          if (p >= 1) continue;
-          /* kilatan bulan pas mekar */
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          var flashR = base * (0.42 + p * 0.72);
-          var flg = ctx.createRadialGradient(r.x, r.y - base * 0.2,
-                                             2, r.x,
-                                             r.y - base * 0.2,
-                                             flashR);
-          flg.addColorStop(0, 'rgba(165,220,245,' +
-                           (0.16 * (1 - p)) + ')');
-          flg.addColorStop(0.5, 'rgba(29,140,190,' +
-                           (0.09 * (1 - p)) + ')');
-          flg.addColorStop(1, 'rgba(29,140,190,0)');
-          ctx.fillStyle = flg;
-          ctx.beginPath();
-          ctx.arc(r.x, r.y - base * 0.2, flashR, 0,
-                  Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          for (var wi = 0; wi < 5; wi++) {
-            drawFogWisp(
-              r.x - base * (0.30 + p * 1.35),
-              r.y - base * (0.46 - wi * 0.23) +
-                Math.sin(p * 7 + wi * 2.0) * base * 0.07,
-              base * (0.92 + p * 0.92), base * 0.17,
-              (wi - 2) * 0.17, (1 - p) * 0.98,
-              wi * 2.0 + i * 3.1);
-          }
-          /* lidah api biru menyapu ikut gelombang */
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          for (var ai = 0; ai < 4; ai++) {
-            var ax0 = r.x - base * 0.1;
-            var ay0 = r.y - base * (0.42 - ai * 0.24);
-            var aLen = base * (0.72 + p * 1.05);
-            var aWave = Math.sin(p * 9 - ai * 1.6) *
-                        base * 0.10;
-            var ag2 = ctx.createLinearGradient(
-              ax0 - aLen, ay0, ax0, ay0);
-            ag2.addColorStop(0, 'rgba(29,122,158,0)');
-            ag2.addColorStop(0.6, 'rgba(29,158,196,' +
-                             (0.34 * (1 - p)) + ')');
-            ag2.addColorStop(1, 'rgba(165,230,250,' +
-                             (0.45 * (1 - p)) + ')');
-            ctx.fillStyle = ag2;
-            ctx.beginPath();
-            ctx.moveTo(ax0, ay0 - base * 0.07);
-            ctx.quadraticCurveTo(ax0 - aLen * 0.5,
-                                 ay0 - base * 0.13 + aWave,
-                                 ax0 - aLen, ay0 + aWave * 1.6);
-            ctx.quadraticCurveTo(ax0 - aLen * 0.5,
-                                 ay0 + base * 0.13 + aWave,
-                                 ax0, ay0 + base * 0.07);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.restore();
-          for (var li = 0; li < 9; li++) {
-            drawBambuLeaf(
-              r.x - base * (0.35 + p * 1.55) +
-                Math.sin(li * 2.4 + p * 6) * base * 0.18,
-              r.y - base * 0.45 + li * base * 0.19 +
-                p * base * 0.30,
-              base * 0.16, p * 9 + li * 2.1, (1 - p) * 0.98);
-          }
-        }
-        ctx.restore();
+      function drawPutriFlapFx() {
+        /* DIHAPUS build 1156 (Kathleen "ambalanak putri
+           masih ngelayer, jadi karakter kayak numpuk"):
+           layer drawPutriFlapFx di belakang figur Putri
+           (aura rambut/kabut/cakram bulan, wisps tap,
+           shaft+wisps entrance) dibuang total. Putri
+           sekarang SATU draw sprite di semua permukaan
+           (Beranda, Karakter, gameplay, entrance,
+           preview) — rambut api + ekor kabut yang
+           tampil cuma yang baked di sheet aslinya.
+           Pet Hantu Putih + skill + world tetap. */
+        return;
       }
       function drawPutriDeathFx() {
         /* death Roh Putri Bulan: kabut bubar beruntaian
@@ -54969,7 +54574,7 @@
                           : variantItem ? hexA(variantItem.color, 0.20)
                           : selectedChar.glow);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
-        if (!tronPlain) {
+        if (!tronPlain && !putriOn) { /* Putri: satu draw, tanpa glow belakang figur */
           ctx.fillStyle = glow;
           ctx.beginPath();
           ctx.arc(drawX, drawY, glowR, 0, Math.PI * 2);
@@ -55345,7 +54950,9 @@
                  sprite dimatikan — tidak ada copy/siluet
                  figur kedua di belakang dia di Beranda,
                  gameplay, maupun permukaan lain yang lewat
-                 drawBird. Aura rambut api + trail kabut +
+                 drawBird. Build 1156: aura/trail/flap/
+                 entrance layer Putri dihapus total —
+                 figur ini satu-satunya draw hero-nya,
                  pet Hantu Putih tetap sama persis. */
               drawSeatedSprite(putriBulanFrameImg(
                                  state === 'playing' ? time
@@ -62916,14 +62523,19 @@
            tiap geser/panah), glow + bayangan lantai
            cuma digambar bareng karakter yang siap. */
         if (imgReady(heroImg)) {
-          var glow = ctx.createRadialGradient(
-            charCx, hero.y + hero.h * 0.72, 8,
-            charCx, hero.y + hero.h * 0.72,
-            hero.w * 0.42);
-          glow.addColorStop(0, 'rgba(63,214,197,0.26)');
-          glow.addColorStop(1, 'rgba(63,214,197,0)');
-          ctx.fillStyle = glow;
-          ctx.fillRect(hero.x, hero.y, hero.w, hero.h);
+          /* Putri tampil: tanpa glow belakang figur
+             (satu draw, build 1156) */
+          if (!(typeof putriBulanShown === 'function' &&
+                putriBulanShown(c))) {
+            var glow = ctx.createRadialGradient(
+              charCx, hero.y + hero.h * 0.72, 8,
+              charCx, hero.y + hero.h * 0.72,
+              hero.w * 0.42);
+            glow.addColorStop(0, 'rgba(63,214,197,0.26)');
+            glow.addColorStop(1, 'rgba(63,214,197,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(hero.x, hero.y, hero.w, hero.h);
+          }
           /* bayangan lantai selebar komposisi karakter+pet */
           ctx.fillStyle = 'rgba(0,0,0,0.4)';
           ctx.beginPath();
@@ -63548,15 +63160,17 @@
            tidak meluber menutup halaman di belakangnya */
         ctx.save();
         rr(p.x, p.y, p.w, p.h, UI_R.panel); ctx.clip();
-        var glow = ctx.createRadialGradient(
-          artCx, artCy, 6, artCx, artCy, Math.max(imgW, imgH) * 0.72);
-        glow.addColorStop(0, hexA(c.accent, 0.30));
-        glow.addColorStop(1, hexA(c.accent, 0));
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(artCx, artCy, Math.max(imgW, imgH) * 0.72,
-                0, Math.PI * 2);
-        ctx.fill();
+        if (!putriBulanEquipped(c)) { /* Putri preview: satu draw tanpa glow */
+          var glow = ctx.createRadialGradient(
+            artCx, artCy, 6, artCx, artCy, Math.max(imgW, imgH) * 0.72);
+          glow.addColorStop(0, hexA(c.accent, 0.30));
+          glow.addColorStop(1, hexA(c.accent, 0));
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(artCx, artCy, Math.max(imgW, imgH) * 0.72,
+                  0, Math.PI * 2);
+          ctx.fill();
+        }
         if (c.ready) {
           /* preview animasi standar Reza: pose khas hidup
              (Milos dance + Reza frame tetap jalurnya sendiri) */
@@ -65250,6 +64864,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1156: Putri Bulan satu figur bersih — layer aura/trail/kabut numpuk di belakangnya dihapus di semua permukaan',
           '★ BUILD 1155: Iwak tidak jumbo lagi di semua permukaan, ganti karakter tanpa lingkaran placeholder dan tanpa overlap hero/teks, siluet tebal Putri Bulan dibersihkan, skin LEGEND Sepuh Mahaguru + pet Kura-Kura Emas dihapus (owner refund, save migrasi ke Sepuh basic), notif update disinkronkan sama file app',
           '★ PUTRI BULAN SATU FIGUR BERSIH (build 1154, laporan Kathleen "putri karakternya jadi ngeclone, siluet tebel dibelakang dia"): afterimage 4 bayangan roh melengkung di belakang Putri dihapus total dari Beranda + gameplay, shadowBlur siluet sprite-nya dimatikan, entrance tidak lagi crossfade dua figur tumpang tindih, dan shadow hitam tebal hero Karakter mati khusus pas Putri Bulan tampil/preview — sekarang Putri satu figur bersih tanpa clone/siluet tebal di semua permukaan (Karakter, Beranda, gameplay, entrance, death, thumbnail skin). Frame idle/tap/entrance asli, aura rambut api biru, trail kabut, pet Hantu Putih + skill TAWA BULAN, physics, hitbox, harga, odds sama persis',
           '★ OWL NGELINGKARIN PUTRI BULAN DIHAPUS (build 1153, screenshot Kathleen "masih ada, bukan burung yg bawah, yg ngelingkarin putri bulan"): burung hantu kecil + cloud pucat yg baked mengelilingi kepala/badan di sheet idle Roh Putri Bulan dibersihkan dari 8 frame idle-nya — muka, rambut api, badan, daster dan ekor kabut asli dipertahankan, jadi hero Karakter/Beranda/gameplay/death/thumbnail skin tidak lagi ada owl kedua di rambut. Siluet owl ambient hutan bambu juga dimatikan pas Putri Bulan tampil/preview. Pet Hantu Putih di bawah hero tetap utuh sama persis (frame, ukuran, skill TAWA BULAN tidak berubah) — sekarang dia satu-satunya burung hantu Putri Bulan.',
@@ -70780,7 +70395,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1155; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1156; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
