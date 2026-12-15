@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1151 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1152 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -7629,7 +7629,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.15-ratu-kliwon-1151';
+      var BUILD_VERSION = '2026.12.15-ratu-tuyul-1152';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -34144,6 +34144,15 @@
          deterministik dari time/bgScroll, tanpa state baru. */
       function drawCharWorldLife() {
         var theme = selectedChar.theme, i;
+        /* RATU KLIWON (Kathleen 2026-12-15): ambient
+           Ratu dikunci ke kuburan Kliwon (kelelawar +
+           kelopak kamboja) di preview maupun equip —
+           siluet burung hantu Putri Bulan tidak boleh
+           bocor ke permukaan Ratu mana pun. */
+        if (typeof ratuKliwonShown === 'function' &&
+            ratuKliwonShown(selectedChar)) {
+          theme = 'graveyard';
+        }
         if (legendWorldOn()) return;
         ctx.save();
         if (menuCalm()) ctx.globalAlpha = 0.6;
@@ -45795,9 +45804,7 @@
                   skinListOpen = true;
                   sfxSelect();
                 } else if (r.id.indexOf('pet:') === 0) {
-                  if (typeof ratuKliwonEquipped ===
-                        'function' &&
-                      ratuKliwonEquipped(bc)) {
+                  if (ratuKliwonShown(bc)) {
                     tone(170, 115, 0.10, 'triangle', 0.08);
                     showToast('TUYUL EKSKLUSIF',
                       'Ratu Kliwon bawa Tuyul, pet lain terkunci');
@@ -61628,26 +61635,59 @@
       }
 
       /* nama dunia persis gaya test: DUNIA: VM RONGAWI */
-      function worldNameFor(c) {
-        if (typeof mythicEquipped === 'function' &&
-            mythicEquipped(c)) {
-          return 'MESIN PENCIPTA RONGAWI';
+      function worldNameFor(c, previewKey) {
+        /* PREVIEW SKIN (Kathleen 2026-12-15): label
+           dunia ikut skin yang DILIHAT — preview Ratu
+           Kliwon tidak boleh tulis KUBURAN BAMBU BULAN
+           cuma karena Putri Bulan lagi terpasang.
+           Preview basic/lore/varian biasa jatuh ke
+           dunia dasar karakter di bawah. */
+        if (previewKey) {
+          var pvWorld = {
+            'variant:mythic-ambalamuse':
+              'MESIN PENCIPTA RONGAWI',
+            'variant:legend-suki-gerhana':
+              'HUTAN GERHANA RONGAWI',
+            'variant:legend-sepuh-ki-penuh':
+              'GERBANG KI MELAYANG',
+            'variant:legend-sepuh-sakti':
+              'KEDIAMAN SUNGAI MALAM',
+            'variant:legend-ambalanak-putri':
+              'KUBURAN BAMBU BULAN',
+            'variant:legend-ambacong':
+              'KUBURAN BAMBU ROYAL',
+            'variant:legend-iwak-tempe': 'DANAU BAWAH AIR',
+            'variant:legend-lord-reza': 'ISTANA RONGAWI',
+            'variant:legend-ambalanak-ratu':
+              'KUBURAN KLIWON',
+            'variant:legend-ambalamuse':
+              'ISTANA PROMPT RONGAWI'
+          }[previewKey];
+          if (pvWorld) return pvWorld;
+        } else {
+          if (typeof mythicEquipped === 'function' &&
+              mythicEquipped(c)) {
+            return 'MESIN PENCIPTA RONGAWI';
+          }
+          if (typeof gerhanaEquipped === 'function' &&
+              gerhanaEquipped(c)) {
+            return 'HUTAN GERHANA RONGAWI';
+          }
+          if (typeof sepuhKiPenuhEquipped === 'function' &&
+              sepuhKiPenuhEquipped(c)) {
+            return 'GERBANG KI MELAYANG';
+          }
+          if (sepuhLegendEquipped(c))
+            return 'KEDIAMAN SUNGAI MALAM';
+          if (putriBulanEquipped(c))
+            return 'KUBURAN BAMBU BULAN';
+          if (rajaKuburanEquipped(c))
+            return 'KUBURAN BAMBU ROYAL';
+          if (leviathanEquipped(c)) return 'DANAU BAWAH AIR';
+          if (kingEjaEquipped(c)) return 'ISTANA RONGAWI';
+          if (ratuKliwonEquipped(c)) return 'KUBURAN KLIWON';
+          if (legendWorldOn()) return 'ISTANA PROMPT RONGAWI';
         }
-        if (typeof gerhanaEquipped === 'function' &&
-            gerhanaEquipped(c)) {
-          return 'HUTAN GERHANA RONGAWI';
-        }
-        if (typeof sepuhKiPenuhEquipped === 'function' &&
-            sepuhKiPenuhEquipped(c)) {
-          return 'GERBANG KI MELAYANG';
-        }
-        if (sepuhLegendEquipped(c)) return 'KEDIAMAN SUNGAI MALAM';
-        if (putriBulanEquipped(c)) return 'KUBURAN BAMBU BULAN';
-        if (rajaKuburanEquipped(c)) return 'KUBURAN BAMBU ROYAL';
-        if (leviathanEquipped(c)) return 'DANAU BAWAH AIR';
-        if (kingEjaEquipped(c)) return 'ISTANA RONGAWI';
-        if (ratuKliwonEquipped(c)) return 'KUBURAN KLIWON';
-        if (legendWorldOn()) return 'ISTANA PROMPT RONGAWI';
         var names = { vm: 'VM RONGAWI', lake: 'DANAU RONGAWI',
           bamboo: 'KUBURAN BAMBU', ceremony: 'LAPANGAN UPACARA',
           graveyard: 'KUBURAN RONGAWI', cyber: 'SERVER RONGAWI',
@@ -62357,6 +62397,24 @@
                          boxH / Math.max(1, hh));
         return { w: hw * k, h: hh * k, asp: asp };
       }
+      /* PREVIEW SKIN (Kathleen 2026-12-15, screenshot
+         Karakter): hero preview Ratu Kliwon tapi pet
+         Hantu Putih Putri Bulan (skin terpasang) ikut
+         ngikut. Satu aturan: permukaan preview ikut
+         skin yang DILIHAT, bukan skin terpasang —
+         pet paket skin preview yang tampil, skin
+         preview tanpa pet paket balik ke pet pick
+         biasa, pet eksklusif skin terpasang tidak
+         pernah bocor ke preview skin lain. */
+      function previewSkinKeyFor(c) {
+        return (c && charSkinPreview &&
+                c === browseChar()) ? charSkinPreview : null;
+      }
+      function ratuKliwonShown(c) {
+        return ratuKliwonEquipped(c) ||
+          previewSkinKeyFor(c) ===
+            'variant:legend-ambalanak-ratu';
+      }
       /* pet yang tampil di hero Karakter: pet yang DIPICK
          pemain di panel PET menang (pick pet = ganti
          tampilan hero, perintah Kathleen 1141) — dulu
@@ -62369,6 +62427,29 @@
          Naga Iblis tidak digambar follow (sheet riding). */
       function heroPetFor(c) {
         var picked = equippedItem('pet');
+        /* preview skin terkunci: pet ikut skin preview
+           (Ratu = Tuyul, Putri = Hantu Putih, dst),
+           bukan pet eksklusif skin terpasang */
+        var pvKey = previewSkinKeyFor(c);
+        if (pvKey) {
+          if (pvKey === 'variant:legend-ambalanak-ratu' &&
+              typeof TUYUL_PET_ITEM !== 'undefined')
+            return TUYUL_PET_ITEM;
+          if (pvKey === 'variant:legend-ambalanak-putri')
+            return OWL_PET_ITEM;
+          if (pvKey === 'variant:legend-ambacong')
+            return SET_PET_ITEM;
+          if (pvKey === 'variant:legend-sepuh-sakti' ||
+              pvKey === 'variant:legend-sepuh-ki-penuh')
+            return KURA_PET_ITEM;
+          if (pvKey === 'variant:legend-suki-gerhana')
+            return RAVEN_PET_ITEM;
+          if (pvKey === 'variant:mythic-ambalamuse')
+            return KURSOR_PET_ITEM;
+          return (picked &&
+                  picked.id !== 'pet-legend-naga' &&
+                  !petLockedFor(picked, c)) ? picked : null;
+        }
         /* Pet pick tampil di hero, KECUALI pet eksklusif
            karakter: Kucing Tolol cuma tampil di samping
            Milos (Kathleen 2026-12-14, membalikkan
@@ -62829,7 +62910,8 @@
         }
         /* dunia + skin terpasang / preview */
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var duniaC = 'DUNIA: ' + worldNameFor(c);
+        var duniaC = 'DUNIA: ' + worldNameFor(c,
+          previewEntry ? previewEntry.key : null);
         fitTextSize(duniaC, '800', FONT_DISPLAY, uiFont(15),
                     page.pw - ui(16), uiFont(10));
         ctx.fillStyle = NG.cream;
@@ -63019,8 +63101,7 @@
             var on = isItemEquipped(it);
             var pair = petPairChar(it);
             var pairLock = petLockedFor(it, c);
-            var ratuLock = typeof ratuKliwonEquipped ===
-              'function' && ratuKliwonEquipped(c);
+            var ratuLock = ratuKliwonShown(c);
             /* pet eksklusif: explain selalu di box-nya;
                bukan pair = disabled (redup + tag
                EKSKLUSIF), tidak bisa diklik buat pakai */
@@ -63051,8 +63132,7 @@
             ctx.font = '600 ' + uiFont(11.5) + 'px ' + FONT_UI;
             ctx.fillStyle = '#a8a1cc';
             ctx.textAlign = 'center';
-            wrapText(typeof ratuKliwonEquipped ===
-                  'function' && ratuKliwonEquipped(c)
+            wrapText(ratuKliwonShown(c)
                 ? 'Ratu Kliwon satu paket sama Tuyul eksklusif (skill NYOLONG TEMPE) — pet lain terkunci selama skin ini dipakai, tampil di Karakter, Beranda, dan gameplay.'
                 : 'Pet biasa kosmetik doang, dapatnya dari Gacha. Pet eksklusif cuma bisa diklik & dipakai karakter pair-nya.',
               r.w - ui(40), 2).forEach(function (ln, i) {
@@ -65078,6 +65158,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ FIX PET PREVIEW RATU KLIWON (build 1152, screenshot Kathleen): preview skin Ratu Kliwon di Karakter sekarang satu paket sama Tuyul — pet Hantu Putih Putri Bulan (skin terpasang) tidak lagi ngikut ke preview Ratu, label dunia preview ikut KUBURAN KLIWON, panel PET ikut terkunci TUYUL EKSKLUSIF selama preview maupun equip Ratu. Aturan umum preview: pet + dunia ikut skin yang dilihat, bukan skin terpasang, jadi preview skin lain juga tidak ketempelan pet eksklusif skin terpasang. Siluet burung hantu Hantu Putih Putri Bulan bersih dari semua permukaan Ratu (preview Karakter, panel PET, Beranda, gameplay), ambient Ratu dikunci kuburan Kliwon kelelawar + kelopak kamboja; Putri Bulan tetap satu paket Hantu Putih-nya sendiri. Equip Ratu tetap Tuyul di Karakter, Beranda, gameplay, dan kartu pemain. Physics, hitbox, harga, odds sama persis',
           '★ RATU KLIWON MALAM KERAMAT MASUK GAME REAL (build 1151, Kathleen "bebas aja"): rework Ambalanak Ratu Kliwon dari playtest yang sudah beres sekarang di build real — idle 8 frame jubah hitam-ungu bordir kamboja emas mahkota tulang melati menyala wajah jomok kacamata side profile, tap tangan cakar raksasa kanan-kiri bergantian, entrance bangkit dari kuburan, death larut kabut putih, trail bunga kamboja putih-kuning jatuh, skill PANGGILAN KUBURAN tangan arwah transparan menggenggam nisan depan sampai retak diremas hancur (tetap respon walau kamu sudah masuk celah: targetnya nisan berikutnya), world Kuburan Kliwon hening horor elegan mistis: bulan pucat ketutup awan kelabu (tidak merah, tidak kuning), kabut tebal, arwah diam, lilin redup, rintangan nisan kuno art asli tanpa shadow, tanpa lingkaran ungu/merah sisa art lama, kepingan nisan hancur batu abu lumut + kabut putih + kamboja. Satu paket pet eksklusif TUYUL skill otomatis NYOLONG TEMPE lari ngambil tempe terus balik, pet lain terkunci selama skin dipakai di Karakter, Beranda, dan gameplay. Skin earned event Jumat Kliwon 18 Des 18.00-24.00 WIB: sebelum event cuma preview terkunci di LIST SKIN Ambalanak, kalahkan boss Ambacong Raksasa di kuburan pas event buat membukanya. Sekalian fix Roh Putri Bulan + resident semua skin (kartu/hero tidak kosong, klik Home tidak layar biru), bulan Ambalanak pucat kelabu konsisten semua skin, tag awal in-game pucat, ukuran pet in-game digedein (Hantu Putih Putri Bulan paling kerasa, semua pet di-QA bbox-nya; ukuran menu tetap), dan optimasi: lazy load maks 3 barengan, filter gambar di-bake sekali, resolusi adaptif lebih cepat turun pas frame berat. Physics, hitbox, harga, odds sama persis',
           '★ UPDATE SINKRON (build 1150, laporan Kathleen ukuran/tampilan update ga sinkron, selesai download close buka minta download lagi, harus nunggu detik buka tutup game): akar ketemu tiga — file update diunduh DOBEL (native APK diam-diam di latar belakang + modal web download file yang sama cuma buat verifikasi lalu dibuang, bandwidth kebagi dua), progress modal pakai content-length terkompresi gzip lawan byte hasil dekompresi jadi persen mentok duluan dan angka MB tidak sama, status sudah-download cuma sessionStorage jadi hilang pas app ditutup dan modal minta download lagi. Sekarang satu download saja: di app modal menampilkan ukuran file asli dari feed, status mengunduh sinkron sama kerja native, dan begitu file baru terpasang di storage langsung diterapkan reload di tempat tanpa tutup-buka app. Status download + pilihan NANTI tersimpan permanen per build, jadi close/reopen tidak minta download ulang. Di browser progress persen + MB dihitung dari ukuran byte asli feed yang sama, cap 99 persen sampai verifikasi SHA-256 beres baru 100 persen. Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ HAPUS PET DRONE (build 1149, perintah Kathleen "pet drone build real hapus aja"): Drone Mini dihapus total dari roster pet, gacha, koleksi, panel PET Karakter, shop, prestige Drone Mini Stream Pro, jejak glyph, dan frame sheet-nya. Pemilik lama refund otomatis sekali jalan pas game dibuka: 30 tempe per item + per duplikat (prestige dihitung 3 unit), wallet saja lifetime utuh. Save lama yang lagi pakai drone otomatis migrasi ke pet default (Pet Kunang, atau pet biasa lain yang sudah dimiliki; kalau belum punya pet biasa sama sekali Pet Kunang dikasih + langsung dipasang), history gacha drone dibersihkan. SET STREAM tetap bisa dilengkapi: pet-nya diganti Siput Tempe. Pet lain, physics, hitbox, skill, unlock, harga, odds sama persis',
@@ -68242,6 +68323,19 @@
           menuScroll.characters = 0;
           return browseChar().id;
         },
+        /* QA 1152: preview skin terkunci — pet + dunia
+           harus ikut skin preview (Ratu = Tuyul +
+           KUBURAN KLIWON walau Putri Bulan terpasang) */
+        qaSkinPreview: function (key) {
+          charSkinPreview = key || null;
+          state = 'characters';
+          var pet = heroPetFor(browseChar());
+          return { previewKey: charSkinPreview,
+            petId: pet ? pet.id : null,
+            worldName: worldNameFor(browseChar(),
+              charSkinPreview),
+            ratuShown: ratuKliwonShown(browseChar()) };
+        },
         qaPickPet: function (id) {
           var it = gachaItem(id);
           if (!it) return null;
@@ -68265,6 +68359,8 @@
             heroH: page.hero.h, fitW: fit.w, fitH: fit.h,
             effH: skinEffDrawH(c, null),
             petId: pet ? pet.id : null,
+            previewKey: charSkinPreview,
+            worldName: worldNameFor(c, charSkinPreview),
             petRefH: petRefHeroH('karakter',
                                  page.hero.h - ui(14)),
             petH: pet ? petHeightFor(pet,
@@ -68302,6 +68398,8 @@
           var c = browseChar();
           return {
             charId: c.id, selectedId: selectedChar.id,
+            previewKey: charSkinPreview,
+            ratuLock: ratuKliwonShown(c),
             rows: page.panelItems.filter(function (r) {
               return r.id.indexOf('pet:') === 0;
             }).map(function (r) {
@@ -70604,7 +70702,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1151; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1152; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
