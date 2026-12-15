@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
+    <!-- AMBA_BUILD:1150 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -7472,7 +7473,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.15-hapus-pet-drone-1149';
+      var BUILD_VERSION = '2026.12.15-update-sinkron-1150';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -62557,6 +62558,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ UPDATE SINKRON (build 1150, laporan Kathleen ukuran/tampilan update ga sinkron, selesai download close buka minta download lagi, harus nunggu detik buka tutup game): akar ketemu tiga — file update diunduh DOBEL (native APK diam-diam di latar belakang + modal web download file yang sama cuma buat verifikasi lalu dibuang, bandwidth kebagi dua), progress modal pakai content-length terkompresi gzip lawan byte hasil dekompresi jadi persen mentok duluan dan angka MB tidak sama, status sudah-download cuma sessionStorage jadi hilang pas app ditutup dan modal minta download lagi. Sekarang satu download saja: di app modal menampilkan ukuran file asli dari feed, status mengunduh sinkron sama kerja native, dan begitu file baru terpasang di storage langsung diterapkan reload di tempat tanpa tutup-buka app. Status download + pilihan NANTI tersimpan permanen per build, jadi close/reopen tidak minta download ulang. Di browser progress persen + MB dihitung dari ukuran byte asli feed yang sama, cap 99 persen sampai verifikasi SHA-256 beres baru 100 persen. Gameplay, physics, hitbox, unlock, harga, odds sama persis',
           '★ HAPUS PET DRONE (build 1149, perintah Kathleen "pet drone build real hapus aja"): Drone Mini dihapus total dari roster pet, gacha, koleksi, panel PET Karakter, shop, prestige Drone Mini Stream Pro, jejak glyph, dan frame sheet-nya. Pemilik lama refund otomatis sekali jalan pas game dibuka: 30 tempe per item + per duplikat (prestige dihitung 3 unit), wallet saja lifetime utuh. Save lama yang lagi pakai drone otomatis migrasi ke pet default (Pet Kunang, atau pet biasa lain yang sudah dimiliki; kalau belum punya pet biasa sama sekali Pet Kunang dikasih + langsung dipasang), history gacha drone dibersihkan. SET STREAM tetap bisa dilengkapi: pet-nya diganti Siput Tempe. Pet lain, physics, hitbox, skill, unlock, harga, odds sama persis',
           '★ PET REWORK BALIK + UKURAN FRAME (build 1148, laporan Kathleen pet build real jadi pet lama sebelum rework + size nabrak frame): akar ketemu — antrean load sprite pause di Beranda/Karakter/gameplay biar hero tidak kedip, tapi frame sheet pet biasa (Tempe, Kunang, Kucing, Siput, Burung Hantu, Drone, Kelelawar, Kodok) + Kucing Tolol tidak pernah dipaksa load, jadi pet selalu jatuh ke gambar prosedural lama. Sekarang pet yang digambar di permukaan mana pun frame rework-nya langsung resident (load+decode), Raven/Kura tidak pernah kosong lagi pas frame belum siap. Ukuran diaudit dari bbox alpha semua frame: lebar reserve komposisi hero+pet sekarang ikut frame terlebar tiap pet (kodok lompat lebar dulu 23% nabrak), faktor fit tile/hero/kartu disamakan ke lebar terlihat asli biar ukuran pet sama di semua permukaan, naga di Karakter digambar persis sebesar reserve komposisinya, orbit Hantu Putih di Beranda mengelilingi titik pet di samping hero bukan menembus badan hero, posisi akhir pet dikunci di dalam frame showcase. Kombinasi hero+pet disamakan Beranda = Karakter = gameplay: pet paket skin (Kursor/Raven/Kura/Hantu Putih/Set Belatung) menang atas pet pick di semua permukaan, lepas skin set pet pick tampil lagi. Rumus pet tetap satu: petH = referensi baku permukaan x rasio spesies, cap lebar 0,44x, ganti hero ukuran pet tidak berubah. Physics, hitbox, skill, unlock, harga, odds sama persis',
           '★ UPDATE BESAR (build 1145, update hari ini dari playtest yang sudah Kathleen approve clean): skin MYTHIC Ambalamuse ARSITEK REALITAS RONGAWI masuk game real — klaim gratis di LIST SKIN Ambalamuse paling atas saat total tempe mencapai 5.000 (bukan gacha), world Mesin Pencipta Rongawi tumpukan unit quantum-computer 3D ga rata layar dengan layar running coding, tap EXECUTE full 8 frame shockwave gelombang EM/radio sine berlapis falloff tebal-ke-tipis, skill WORLD REWRITE, pet eksklusif Kursor Hidup skill otomatis KURSOR KLIK terbang ke rintangan terdekat lalu commit klik menghancurkannya dan menarik tempe. Basic + LEGEND Ambalamuse rework side profile hadap kanan 8 frame bersih tanpa halo/slab, world basic naik kelas VM window melayang + rintangan tumpukan server terminal 3D running coding. Suki Penunggang Gerhana sekarang tag EPIK. Anti-kedip: frame idle/tap/skill resident, antrean lazy pause pas gameplay. King Fuad dihapus dari roster (kurang greget): pemiliknya refund unlock 75 tempe + aksesoris setara rarity, save lama yang lagi pakai Fuad otomatis pindah ke Ambalamuse. Aksesoris tetap skin basic saja, save + leaderboard pemain utuh.',
@@ -67765,22 +67767,57 @@
     })();
     </script>
   
-    <!-- ===== NOTIF UPDATE SEBELUM HOMESCREEN (build 1146, fix 1147) =====
-         Perintah Kathleen 2026-12-15: update diam-diam native
-         tidak kelihatan/lambat. Game cek feed version.json
-         sebelum homescreen; build lebih baru = modal UPDATE
-         TERSEDIA. Klik UPDATE SEKARANG = file update diunduh
-         di sini dengan progress bar + diverifikasi SHA-256
-         lawan version.json. PENTING (fix 1147): unduhan web
-         TIDAK terpasang sendiri dan reload TIDAK masuk build
-         baru — yang menukar file di storage adalah native APK
-         pas app DIBUKA. Jadi habis unduh+verifikasi modal
-         instruksi tutup app total lalu buka lagi buat pasang,
-         tanpa reload, dan modal tidak loop lagi sesi ini buat
-         build itu. NANTI = tutup modal, sama-sama tidak
-         muncul lagi sesi ini buat build itu.
-         CURRENT_BUILD wajib naik bareng BUILD_VERSION tiap
-         publish (publish script menaikkan AMBA_VER/feed). -->
+    <!-- ===== NOTIF UPDATE SEBELUM HOMESCREEN (build 1146, fix sinkron 1150) =====
+         Laporan Kathleen 2026-12-15: ukuran/tampilan update ga
+         sinkron, selesai download close buka minta download lagi,
+         harus nunggu beberapa detik buka tutup game.
+         Akar lama ada tiga:
+         (1) DOWNLOAD DOBEL — native APK diam-diam mengunduh file
+             update di latar belakang pas app dibuka, modal web
+             mengunduh file yang sama lagi cuma buat verifikasi
+             lalu byte-nya dibuang. Bandwidth kebagi dua, dua-
+             duanya lambat, native sering belum beres pas modal
+             bilang selesai.
+         (2) PROGRESS GA SINKRON — total diambil dari header
+             content-length (ukuran terkompresi gzip) sedangkan
+             byte yang diterima fetch adalah hasil dekompresi,
+             jadi persen mentok 99% duluan dan MB diterima
+             melebihi MB total yang ditampilkan.
+         (3) LOOP MINTA DOWNLOAD — status sudah-download cuma
+             sessionStorage, hilang pas app ditutup; native belum
+             swap, buka lagi modal minta download lagi. Swap
+             native juga cuma auto-reload kalau <25 detik dari
+             launch, selebihnya harus buka tutup manual.
+         Fix 1150 — SATU download, tampilan sinkron sama keadaan
+         asli:
+         - Di APK (origin 127.0.0.1) modal TIDAK download lagi.
+           Native yang mengunduh sekali jalan; modal menampilkan
+           ukuran file asli dari feed (indexBytes+splashBytes di
+           version.json — publish script WAJIB menulis dua field
+           itu; fallback ukuran asli index.html dari GitHub API),
+           status mengunduh + detik berjalan (bar indeterminate
+           jujur, bukan persen palsu), dan probe marker
+           AMBA_BUILD di chunk pertama file lokal tiap 2 detik.
+           Begitu file baru terpasang di storage (marker >= build
+           feed) modal langsung menerapkan: reload di tempat,
+           tanpa tutup-buka app, kapan pun selesainya.
+         - Status downloaded + dismissed persist localStorage per
+           build: selesai download lalu close/reopen TIDAK minta
+           download lagi — modal langsung state menerapkan dan
+           auto-reload pas swap terdeteksi. NANTI juga tidak
+           ditanya lagi buat build itu; native tetap memasang
+           diam-diam dan build baru jalan pas app dibuka lagi.
+         - Anti-loop: auto-reload maksimal sekali per build per
+           sesi; kalau sesudah reload masih build lama, modal
+           berhenti di state siap + tombol manual.
+         - Di browser/preview (tidak ada native) UPDATE SEKARANG
+           tetap unduh + verifikasi SHA-256 di sini, tapi total
+           progress dari indexBytes feed (byte asli belum
+           terkompresi), persen + MB dari angka yang sama,
+           diterima di-cap ke total, 99% sampai verifikasi beres
+           baru 100%.
+         Marker AMBA_BUILD di <head>, BUILD_VERSION, dan
+         CURRENT_BUILD di bawah wajib naik bareng tiap publish. -->
     <style>
       #ambaUpdate {
         position: fixed; inset: 0; z-index: 100000;
@@ -67807,6 +67844,7 @@
       }
       @media (prefers-reduced-motion: reduce) {
         #ambaUpdate .amba-card { animation: none; }
+        #ambaUpdate .amba-fill.amba-indet { animation: none; width: 100%; opacity: 0.55; }
       }
       #ambaUpdate .amba-badge {
         display: inline-block; padding: 5px 14px; border-radius: 999px;
@@ -67833,6 +67871,16 @@
         height: 100%; width: 0%; border-radius: 999px;
         background: linear-gradient(90deg, #f5c451, #38bdf8);
         transition: width 0.18s ease;
+      }
+      /* Bar indeterminate jujur buat unduhan native: native tidak
+         ngasih persen ke web, jadi jangan pura-pura persen. */
+      #ambaUpdate .amba-fill.amba-indet {
+        width: 38%; transition: none;
+        animation: amba-up-slide 1.15s ease-in-out infinite alternate;
+      }
+      @keyframes amba-up-slide {
+        from { transform: translateX(-30%); }
+        to { transform: translateX(195%); }
       }
       #ambaUpdate .amba-prog {
         margin-top: 8px; font-size: 13px; font-weight: 700;
@@ -67878,8 +67926,13 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1149; /* naik bareng BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1150; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
+      /* Fallback ukuran asli kalau feed belum bawa indexBytes:
+         GitHub API ngasih size byte asli file, bukan gzip. */
+      var API_SIZE_URL = 'https://api.github.com/repos/morphine27/ambalamuse/contents/index.html';
+      var IS_APK = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+      var WAIT_TIMEOUT_S = 180;
       var el = document.getElementById('ambaUpdate');
       if (!el || typeof fetch !== 'function') return;
       var sub = document.getElementById('ambaUpdateSub');
@@ -67891,8 +67944,32 @@
       var badge = el.querySelector('.amba-badge');
       var goBtn = document.getElementById('ambaUpdateGo');
       var laterBtn = document.getElementById('ambaUpdateLater');
-      var remoteBuild = 0, remoteSha = '', downloading = false, dismissed = 0, downloadedBuild = 0;
-      try { dismissed = parseInt(sessionStorage.getItem('amba-update-dismissed') || '0', 10) || 0; } catch (e) {}
+
+      /* mode: idle | available | waiting | ready | applying |
+               downloading | done | error */
+      var mode = 'idle';
+      var remoteBuild = 0, remoteSha = '';
+      var remoteIndexBytes = 0, remoteTotalBytes = 0, sizeApprox = false;
+      var sizeFetchFor = 0;
+      var waitStart = 0, probing = false;
+      var probeTimer = 0, tickTimer = 0;
+
+      function storeGet(key) {
+        try { return parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { return 0; }
+      }
+      function storeSet(key, val) {
+        try {
+          if (val > 0) localStorage.setItem(key, String(val));
+          else localStorage.removeItem(key);
+        } catch (e) {}
+      }
+      /* Persist per build (fix loop): downloaded/dismissed tidak
+         hilang pas app ditutup, beda sessionStorage lama. */
+      var downloadedBuild = storeGet('amba-update-downloaded');
+      var dismissedBuild = storeGet('amba-update-dismissed');
+      if (!dismissedBuild) {
+        try { dismissedBuild = parseInt(sessionStorage.getItem('amba-update-dismissed') || '0', 10) || 0; } catch (e) {}
+      }
 
       function currentBuild() {
         var n = CURRENT_BUILD;
@@ -67903,58 +67980,285 @@
         } catch (e) {}
         return n;
       }
-      function show() {
-        if (badge) badge.textContent = 'UPDATE BARU';
-        if (title) title.textContent = 'UPDATE TERSEDIA';
-        goBtn.disabled = false;
-        goBtn.textContent = 'UPDATE SEKARANG';
-        laterBtn.textContent = 'NANTI';
-        laterBtn.style.display = '';
-        barWrap.style.display = 'none';
-        sub.innerHTML = 'Build <b>' + remoteBuild + '</b> udah keluar ' +
-          '(kamu di build ' + currentBuild() + ').<br>' +
-          'Klik UPDATE SEKARANG buat unduh + verifikasi file-nya di sini. ' +
-          'Habis itu tutup app total terus buka lagi — update-nya ' +
-          'terpasang pas app dibuka.';
-        err.style.display = 'none';
-        el.classList.add('amba-show');
+      function fmtMB(bytes) {
+        return (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
       }
-      function hide() { el.classList.remove('amba-show'); }
+      function sizeLine() {
+        if (!remoteTotalBytes) return '';
+        return 'Ukuran update: <b>' + (sizeApprox ? '±' : '') +
+          fmtMB(remoteTotalBytes) + '</b>.<br>';
+      }
+      function elapsedS() {
+        return Math.max(0, Math.floor((Date.now() - waitStart) / 1000));
+      }
+
+      function render() {
+        err.style.display = 'none';
+        fill.classList.remove('amba-indet');
+        if (mode === 'available') {
+          badge.textContent = 'UPDATE BARU';
+          title.textContent = 'UPDATE TERSEDIA';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> udah keluar ' +
+            '(kamu di build ' + currentBuild() + ').<br>' + sizeLine() +
+            (IS_APK
+              ? 'Klik UPDATE SEKARANG — file-nya diunduh app sekali jalan, ' +
+                'habis itu otomatis terpasang di sini. ' +
+                'Ga perlu tutup-buka app.'
+              : 'Klik UPDATE SEKARANG buat unduh + verifikasi file-nya di sini.');
+          barWrap.style.display = 'none';
+          goBtn.disabled = false;
+          goBtn.textContent = 'UPDATE SEKARANG';
+          laterBtn.textContent = 'NANTI';
+          laterBtn.style.display = '';
+        } else if (mode === 'waiting') {
+          badge.textContent = 'MENGUNDUH';
+          title.textContent = 'TUNGGU SEBENTAR';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> lagi diunduh app.<br>' +
+            sizeLine() +
+            'Tunggu di sini aja — begitu beres langsung masuk build baru, ' +
+            'ga perlu tutup-buka app. Save kamu aman.';
+          barWrap.style.display = 'block';
+          fill.classList.add('amba-indet');
+          prog.textContent = 'Mengunduh build ' + remoteBuild +
+            (remoteTotalBytes ? ' · ' + (sizeApprox ? '±' : '') + fmtMB(remoteTotalBytes) : '') +
+            ' · ' + elapsedS() + ' dtk';
+          goBtn.disabled = true;
+          goBtn.textContent = 'MENGUNDUH…';
+          laterBtn.textContent = 'MAIN DULU';
+          laterBtn.style.display = '';
+        } else if (mode === 'ready') {
+          badge.textContent = 'TINGGAL PASANG';
+          title.textContent = 'UNDUHAN BERES';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> udah keunduh ' +
+            'dan siap dipasang.<br>Klik TERAPKAN SEKARANG buat langsung ' +
+            'masuk build baru di sini.';
+          barWrap.style.display = 'block';
+          fill.style.width = '100%';
+          prog.textContent = '100%' +
+            (remoteTotalBytes ? ' — ' + fmtMB(remoteTotalBytes) : '') +
+            ' · siap dipasang';
+          goBtn.disabled = false;
+          goBtn.textContent = 'TERAPKAN SEKARANG';
+          laterBtn.textContent = 'MAIN DULU';
+          laterBtn.style.display = '';
+        } else if (mode === 'applying') {
+          badge.textContent = 'MENERAPKAN';
+          title.textContent = 'MASUK BUILD BARU';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> beres keunduh. ' +
+            'Menerapkan sekarang…';
+          barWrap.style.display = 'block';
+          fill.style.width = '100%';
+          prog.textContent = '100% — beres, masuk build ' + remoteBuild + '…';
+          goBtn.disabled = true;
+          goBtn.textContent = 'MENERAPKAN…';
+          laterBtn.style.display = 'none';
+        } else if (mode === 'done') {
+          badge.textContent = 'TINGGAL PASANG';
+          title.textContent = 'UNDUHAN BERES';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> udah keunduh ' +
+            'dan terverifikasi.<br>Build baru jalan di app — ' +
+            'ga bakal diminta download ulang. Save kamu aman, jangan uninstall.';
+          barWrap.style.display = 'block';
+          fill.style.width = '100%';
+          prog.textContent = '100% — terverifikasi.';
+          goBtn.disabled = false;
+          goBtn.textContent = 'OKE';
+          laterBtn.style.display = 'none';
+        } else if (mode === 'error') {
+          badge.textContent = 'UPDATE BARU';
+          title.textContent = 'BELUM BERES';
+          sub.innerHTML = 'Build <b>' + remoteBuild + '</b> belum selesai ' +
+            'keunduh.<br>' + sizeLine() +
+            'Cek koneksi terus COBA LAGI — unduhannya dilanjut app, ' +
+            'ga mulai dari nol di sini.';
+          barWrap.style.display = 'none';
+          err.textContent = 'Kalau koneksi baru nyambung setelah app dibuka, ' +
+            'tutup app total lalu buka lagi sekali biar unduhan jalan lagi.';
+          err.style.display = 'block';
+          goBtn.disabled = false;
+          goBtn.textContent = 'COBA LAGI';
+          laterBtn.textContent = 'MAIN DULU';
+          laterBtn.style.display = '';
+        }
+      }
+      function show() { render(); el.classList.add('amba-show'); }
+      function stopTimers() {
+        if (probeTimer) { clearInterval(probeTimer); probeTimer = 0; }
+        if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+      }
+      function hide() {
+        mode = 'idle';
+        stopTimers();
+        el.classList.remove('amba-show');
+      }
+
+      /* Probe file lokal yang disajikan native: marker AMBA_BUILD
+         ada di <head>, cukup baca chunk pertama lalu putus.
+         Marker >= build feed = native sudah swap file baru. */
+      function probeLocalBuild() {
+        if (!IS_APK || probing || typeof TextDecoder !== 'function') {
+          return Promise.resolve(0);
+        }
+        probing = true;
+        return fetch('index.html?amba-probe=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) {
+            if (!r.ok || !r.body || !r.body.getReader) return 0;
+            var reader = r.body.getReader();
+            var dec = new TextDecoder('iso-8859-1');
+            var text = '', read = 0;
+            function pump() {
+              return reader.read().then(function (res) {
+                if (res.done) return 0;
+                read += res.value.length;
+                text += dec.decode(res.value, { stream: true });
+                var m = text.match(/AMBA_BUILD:(\d+)/);
+                if (m) {
+                  try { reader.cancel(); } catch (e) {}
+                  return parseInt(m[1], 10) || 0;
+                }
+                if (read > 262144) {
+                  try { reader.cancel(); } catch (e) {}
+                  return 0;
+                }
+                if (text.length > 4096) text = text.slice(-1024);
+                return pump();
+              });
+            }
+            return pump();
+          })
+          .catch(function () { return 0; })
+          .then(function (n) { probing = false; return n; });
+      }
+
+      function applyNow(manual) {
+        if (mode === 'applying') return;
+        downloadedBuild = remoteBuild;
+        storeSet('amba-update-downloaded', remoteBuild);
+        var reloaded = 0;
+        try { reloaded = parseInt(sessionStorage.getItem('amba-update-reloaded') || '0', 10) || 0; } catch (e) {}
+        if (!manual && reloaded === remoteBuild) {
+          /* Sudah pernah auto-reload sesi ini tapi masih build lama:
+             jangan loop, berhenti di tombol manual. */
+          mode = 'ready';
+          stopTimers();
+          show();
+          return;
+        }
+        try { sessionStorage.setItem('amba-update-reloaded', String(remoteBuild)); } catch (e) {}
+        mode = 'applying';
+        stopTimers();
+        show();
+        setTimeout(function () { location.reload(); }, 700);
+      }
+
+      function startProbeLoop() {
+        if (!IS_APK) return;
+        if (probeTimer) clearInterval(probeTimer);
+        function tick() {
+          if (mode !== 'waiting' && mode !== 'available') return;
+          probeLocalBuild().then(function (n) {
+            if (!n || n < remoteBuild) return;
+            if (mode === 'waiting') applyNow(false);
+            else if (mode === 'available') {
+              downloadedBuild = remoteBuild;
+              storeSet('amba-update-downloaded', remoteBuild);
+              mode = 'ready';
+              stopTimers();
+              show();
+            }
+          });
+        }
+        tick();
+        probeTimer = setInterval(tick, 2000);
+      }
+
+      function showWaiting() {
+        mode = 'waiting';
+        waitStart = Date.now();
+        show();
+        startProbeLoop();
+        if (tickTimer) clearInterval(tickTimer);
+        tickTimer = setInterval(function () {
+          if (mode !== 'waiting') return;
+          if (elapsedS() >= WAIT_TIMEOUT_S) {
+            mode = 'error';
+            stopTimers();
+            show();
+            return;
+          }
+          render();
+        }, 1000);
+      }
+
+      function fetchSizeFallback() {
+        if (remoteIndexBytes || sizeFetchFor === remoteBuild) return;
+        sizeFetchFor = remoteBuild;
+        fetch(API_SIZE_URL, { headers: { 'Accept': 'application/vnd.github+json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            var size = j && parseInt(j.size, 10) || 0;
+            if (!size || remoteIndexBytes) return;
+            remoteIndexBytes = size;
+            remoteTotalBytes = size;
+            sizeApprox = true;
+            if (el.classList.contains('amba-show') &&
+                mode !== 'downloading' && mode !== 'applying') render();
+          })
+          .catch(function () { /* ukuran opsional, modal tetap jalan */ });
+      }
 
       function check() {
-        if (downloading || el.classList.contains('amba-show')) return;
+        if (mode !== 'idle') return;
         fetch(FEED_BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (v) {
-            if (!v) return;
+            if (!v || mode !== 'idle') return;
             var remote = parseInt(v.htmlVersion, 10) || 0;
-            if (remote > currentBuild() && remote !== dismissed && remote !== downloadedBuild) {
-              remoteBuild = remote;
-              remoteSha = String(v.indexSha256 || '');
-              show();
+            if (!remote) return;
+            if (remote <= currentBuild()) {
+              /* Sudah di build terbaru: bersihkan status lama. */
+              if (downloadedBuild && downloadedBuild <= currentBuild()) {
+                downloadedBuild = 0;
+                storeSet('amba-update-downloaded', 0);
+              }
+              if (dismissedBuild && dismissedBuild <= currentBuild()) {
+                dismissedBuild = 0;
+                storeSet('amba-update-dismissed', 0);
+              }
+              return;
             }
+            if (remote === dismissedBuild) return;
+            remoteBuild = remote;
+            remoteSha = String(v.indexSha256 || '');
+            remoteIndexBytes = parseInt(v.indexBytes || v.indexSize || v.sizeBytes || 0, 10) || 0;
+            var splashBytes = parseInt(v.splashBytes || v.splashSize || 0, 10) || 0;
+            remoteTotalBytes = remoteIndexBytes + splashBytes;
+            sizeApprox = false;
+            fetchSizeFallback();
+            if (remote === downloadedBuild) {
+              /* Sudah pernah keunduh (persist): jangan minta download
+                 lagi — langsung state menerapkan, auto-reload pas
+                 native selesai swap. Di browser cukup diam. */
+              if (IS_APK) showWaiting();
+              return;
+            }
+            mode = 'available';
+            show();
+            startProbeLoop();
           })
           .catch(function () { /* offline / preview: diam, game jalan terus */ });
       }
 
-      function fmtMB(bytes) {
-        return (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
-      }
+      /* Jalur browser/preview: tidak ada native, unduh + verifikasi
+         di sini. Total progress dari indexBytes feed (byte asli),
+         BUKAN content-length gzip — persen + MB sinkron. */
       function setProgress(received, total) {
-        var pct = total > 0 ? Math.min(99, Math.floor(received / total * 100)) : 0;
+        var shown = total > 0 ? Math.min(received, total) : received;
+        var pct = total > 0 ? Math.min(99, Math.floor(shown / total * 100)) : 0;
         fill.style.width = (total > 0 ? pct : 8) + '%';
         prog.textContent = total > 0
-          ? pct + '% — ' + fmtMB(received) + ' / ' + fmtMB(total)
+          ? pct + '% — ' + fmtMB(shown) + ' / ' + fmtMB(total)
           : 'Mengunduh… ' + fmtMB(received);
-      }
-      function fail(msg) {
-        downloading = false;
-        barWrap.style.display = 'none';
-        err.textContent = msg;
-        err.style.display = 'block';
-        goBtn.disabled = false;
-        goBtn.textContent = 'COBA LAGI';
-        laterBtn.style.display = '';
       }
       function sha256Hex(buf) {
         if (!window.crypto || !crypto.subtle) return Promise.resolve('');
@@ -67964,20 +68268,28 @@
           }).join('');
         }).catch(function () { return ''; });
       }
-
-      function download() {
-        if (downloading) return;
-        downloading = true;
+      function downloadWeb() {
+        if (mode === 'downloading') return;
+        mode = 'downloading';
         err.style.display = 'none';
+        badge.textContent = 'MENGUNDUH';
+        title.textContent = 'TUNGGU SEBENTAR';
+        sub.innerHTML = 'Build <b>' + remoteBuild + '</b> lagi diunduh.<br>' + sizeLine();
+        barWrap.style.display = 'block';
+        fill.classList.remove('amba-indet');
         goBtn.disabled = true;
         goBtn.textContent = 'MENGUNDUH…';
         laterBtn.style.display = 'none';
-        barWrap.style.display = 'block';
-        setProgress(0, 0);
+        setProgress(0, remoteIndexBytes);
         fetch(FEED_BASE + 'index.html?t=' + Date.now(), { cache: 'no-store' })
           .then(function (r) {
             if (!r.ok || !r.body) throw new Error('http ' + r.status);
-            var total = parseInt(r.headers.get('content-length') || '0', 10) || 0;
+            var enc = String(r.headers.get('content-encoding') || '').toLowerCase();
+            var headerTotal = parseInt(r.headers.get('content-length') || '0', 10) || 0;
+            /* content-length cuma dipercaya kalau tidak terkompresi;
+               kalau gzip, byte diterima (dekompresi) tidak sebanding. */
+            var total = remoteIndexBytes ||
+              (enc && enc !== 'identity' ? 0 : headerTotal);
             var reader = r.body.getReader();
             var chunks = [], received = 0;
             function pump() {
@@ -68005,40 +68317,34 @@
             });
           })
           .then(function () {
-            /* Unduhan web tidak terpasang sendiri: native APK yang
-               menukar file di storage pas app dibuka. Reload di sini
-               cuma masuk build lama lagi + modal loop, jadi JANGAN
-               reload — instruksi tutup total lalu buka lagi. */
-            downloading = false;
             downloadedBuild = remoteBuild;
-            dismissed = remoteBuild;
-            try { sessionStorage.setItem('amba-update-dismissed', String(remoteBuild)); } catch (e) {}
-            if (badge) badge.textContent = 'TINGGAL PASANG';
-            if (title) title.textContent = 'UNDUHAN BERES';
-            sub.innerHTML = 'Build <b>' + remoteBuild + '</b> udah keunduh ' +
-              'dan terverifikasi.<br><b>Tutup app total, terus buka lagi</b> ' +
-              '— update-nya terpasang pas app dibuka. ' +
-              'Save kamu aman, jangan uninstall.';
-            prog.textContent = '100% — terverifikasi, siap dipasang pas app dibuka lagi.';
-            goBtn.disabled = false;
-            goBtn.textContent = 'OKE, TUTUP & BUKA LAGI';
-            laterBtn.textContent = 'MAIN DULU';
-            laterBtn.style.display = '';
+            storeSet('amba-update-downloaded', remoteBuild);
+            mode = 'done';
+            show();
           })
           .catch(function () {
-            fail('Unduhan gagal / file belum utuh. Cek koneksi terus COBA LAGI ya.');
+            mode = 'error';
+            show();
           });
       }
 
       goBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (downloadedBuild && downloadedBuild === remoteBuild) { hide(); return; }
-        download();
+        if (mode === 'available' || mode === 'error') {
+          if (IS_APK) showWaiting();
+          else downloadWeb();
+        } else if (mode === 'ready') {
+          applyNow(true);
+        } else if (mode === 'done') {
+          hide();
+        }
       });
       laterBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        dismissed = remoteBuild;
-        try { sessionStorage.setItem('amba-update-dismissed', String(remoteBuild)); } catch (err2) {}
+        if (remoteBuild) {
+          dismissedBuild = remoteBuild;
+          storeSet('amba-update-dismissed', remoteBuild);
+        }
         hide();
       });
       el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
