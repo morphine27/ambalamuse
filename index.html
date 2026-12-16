@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1179 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1180 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -3332,21 +3332,69 @@
         var age = (now - Math.min(ts, lastFrameTs)) / 1000;
         return age < 0 ? 0 : (age > 0.017 ? 0.017 : age);
       }
-      /* naik visual langsung di handler; return debt detik
-         yg harus dikonsumsi integrasi update berikutnya */
+      /* 1180 TAP PATAH (Kathleen build 1179: 92% smoother,
+         sisa "gerak pas di tap agak patah"): akar geraknya
+         kompensasi 1172 sendiri — posisi LOMPAT naik
+         seketika di handler (vy x umur tap, s.d. ~7px),
+         lalu integrasi DITAHAN selama umur yg sama (debt)
+         biar lintasan sama. Di APK pacing gambar 60fps
+         di panel 120Hz, tergantung fase tap thd frame
+         gambar: satu frame nunjukin lompatan, frame
+         berikutnya naiknya mengecil (debt dikonsumsi)
+         = tangga jump-hold persis pas tap, semua
+         karakter, paling kerasa skin Mythic figur gede.
+         Di playtest browser 60Hz debt habis di frame yg
+         sama jadi tidak kerasa — makanya cuma APK.
+         Fix terukur (simulasi step gambar 60fps, update
+         120Hz, umur tap 8/17ms, fase tap beda-beda):
+         kompensasi jadi offset kejar halus — posisi
+         didorong mendahului fisika sebesar vy x umur
+         tap, di-ramp masuk 90ms (sin^2), lalu offset
+         menyusut sendiri mengikuti vy yg naik ke apex
+         dan nol persis di apex. Posisi kontinu (tidak
+         ada lompat, tidak ada frame tahan), step gambar
+         monoton halus, apex sama persis kompensasi lama
+         (selisih <0,01px di simulasi), sesudah apex
+         lintasan/hitbox/gap/skor persis tanpa
+         kompensasi. Tap beruntun: offset berjalan jadi
+         basis ramp baru, tidak ada lompat posisi. */
       function tapCompensate(obj, ts) {
         var age = tapAgeSec(ts);
         tapStats.ageMs = Math.round(age * 10000) / 10;
         if (age > 0 && obj.vy < 0) {
-          var dy = obj.vy * age;
-          obj.y += dy;
+          obj._compBase = obj._compOff || 0;
+          obj._compAge = age;
+          obj._compT = 0;
           tapStats.compMs = tapStats.ageMs;
-          tapStats.compPx = Math.round(-dy * 10) / 10;
+          tapStats.compPx = Math.round(-obj.vy * age * 10) / 10;
           tapStats.count++;
           return age;
         }
         tapStats.compMs = 0; tapStats.compPx = 0;
         return 0;
+      }
+      /* offset kejar kompensasi tap step ini: return dy
+         px (kontinu, total nol di apex) */
+      function applyTapComp(obj, dt) {
+        if (!obj._compAge) return 0;
+        obj._compT += dt;
+        var f = Math.min(1, obj._compT / 0.09);
+        var sn = Math.sin(Math.PI * 0.5 * f);
+        var ramp = sn * sn;
+        var o = (obj._compBase || 0) * (1 - ramp) +
+          Math.min(0, obj.vy) * obj._compAge * ramp;
+        var dy = o - (obj._compOff || 0);
+        obj._compOff = o;
+        if (f >= 1 && obj.vy >= 0) {
+          obj._compAge = 0; obj._compBase = 0;
+          obj._compOff = 0; obj._compT = 0;
+        }
+        return dy;
+      }
+      function clearTapComp(obj) {
+        if (!obj) return;
+        obj._compAge = 0; obj._compBase = 0;
+        obj._compOff = 0; obj._compT = 0;
       }
       /* kerja non-flap (audio unlock, egg, save, achievement)
          jalan SESUDAH frame tap ter-paint, bukan di handler */
@@ -3904,10 +3952,32 @@
          digambar canvas-nya, pikselnya nempel di memori
          canvas dan tidak ikut eviction decode gambar. */
       var bakeQueue = [], bakeDraining = false;
-      function queueBake(im, maxDim) {
-        if (!im || im.__bakedCanvas || im.__bakeQueued) return;
+      /* 1180: antrean bake prioritas — frame tap/idle
+         skin yg mau main melompat ke depan antrean.
+         Dulu FIFO murni + kuras 1/frame di luar gameplay:
+         sisa antrean browse menu bisa bikin frame tap
+         belum ter-bake pas GO, dan bake TIDAK dikuras
+         tengah run (1179), jadi tiap frame tap sequence
+         menggambar webp mentah 512px di-scale turun =
+         biaya raster persis di frame tap sepanjang run. */
+      function queueBake(im, maxDim, prio) {
+        if (!im || im.__bakedCanvas) return;
+        if (im.__bakeQueued) {
+          if (prio) prioritizeBake(im);
+          return;
+        }
         im.__bakeQueued = true;
-        bakeQueue.push({ im: im, maxDim: maxDim || 512 });
+        var job = { im: im, maxDim: maxDim || 512 };
+        if (prio) bakeQueue.unshift(job);
+        else bakeQueue.push(job);
+      }
+      function prioritizeBake(im) {
+        for (var i = 1; i < bakeQueue.length; i++) {
+          if (bakeQueue[i].im === im) {
+            bakeQueue.unshift(bakeQueue.splice(i, 1)[0]);
+            return;
+          }
+        }
       }
       function drainBakeQueue(n) {
         var done = 0;
@@ -4043,8 +4113,14 @@
         cache[key] = cv;
         return cv;
       }
-      function bakeOnLoad(im, maxDim) {
-        if (!im || im.__bakedCanvas || im.__bakeWanted) return;
+      function bakeOnLoad(im, maxDim, prio) {
+        if (!im || im.__bakedCanvas) return;
+        if (im.__bakeWanted) {
+          /* sudah diminta: naikkan prioritas antreannya
+             saja, jangan daftar decode/load dobel */
+          if (prio) queueBake(im, maxDim, true);
+          return;
+        }
         im.__bakeWanted = true;
         im.__syncDecode = true;
         try { im.decoding = 'sync'; } catch (e) {}
@@ -4055,7 +4131,7 @@
             im.__bakeBlank = false;
             /* 1178: lewat antrean, bukan bake sinkron di
                callback decode yg bisa mendarat tengah run */
-            queueBake(im, maxDim);
+            queueBake(im, maxDim, prio);
             if (!bakeDeferredNow()) drainBakeQueue(1);
           };
           if (im.decode) {
@@ -4098,13 +4174,13 @@
          death) baru di-boost pas run mulai; frame yg
          belum siap jatuh ke thumb statis skin itu,
          TIDAK PERNAH null ke drawImage. */
-      function boostResidentImgs(list, maxDim) {
+      function boostResidentImgs(list, maxDim, prio) {
         if (!list) return;
         list.forEach(function (im) {
           if (!im) return;
           lazyBoostImg(im);
           decodeImg(im);
-          bakeOnLoad(im, maxDim || 512);
+          bakeOnLoad(im, maxDim || 512, prio);
         });
       }
       function boostRunImgs(list, maxDim) {
@@ -4410,6 +4486,24 @@
           case 'reza-kecap':
             add(typeof KECAP_FRAME_IMGS !== 'undefined'
                   ? KECAP_FRAME_IMGS : null);
+            if (vid === 'mythic-reza-kecap') {
+              /* 1180: Kapten masuk registry resident umum
+                 (dulu cuma boost manual solo; versus/bot
+                 tidak pernah boost set-nya, frame tap
+                 bisa belum resident pas tap pertama) */
+              add(typeof TONGKANG_IDLE_IMGS !== 'undefined'
+                    ? TONGKANG_IDLE_IMGS : null);
+              add(typeof BOTOL_PET_IMGS !== 'undefined'
+                    ? BOTOL_PET_IMGS : null);
+              add(typeof TONGKANG_TAP_IMGS !== 'undefined'
+                    ? TONGKANG_TAP_IMGS : null, 512, true);
+              add(typeof TONGKANG_SKILL_IMGS !== 'undefined'
+                    ? TONGKANG_SKILL_IMGS : null, 512, true);
+              add(typeof TONGKANG_ENT_IMGS !== 'undefined'
+                    ? TONGKANG_ENT_IMGS : null, 512, true);
+              add(typeof TONGKANG_DEATH_IMGS !== 'undefined'
+                    ? TONGKANG_DEATH_IMGS : null, 512, true);
+            }
             break;
           case 'bang-laso':
           case 'bang-laso-clone':
@@ -4440,11 +4534,68 @@
         animSetsFor(c, run).forEach(function (pair) {
           var list = pair[0];
           var key = run ? '__animBoostRun' : '__animBoosted';
-          if (list[key]) return;
+          if (list[key]) {
+            /* 1180: set sudah ter-boost tapi run mau
+               mulai — frame tap/idle-nya tetap dinaikkan
+               ke depan antrean bake biar resident
+               sebelum GO, bukan antre di belakang menu */
+            if (run) boostResidentImgs(list, pair[1], true);
+            return;
+          }
           list[key] = true;
           list.__animBoosted = true;
-          boostResidentImgs(list, pair[1]);
+          boostResidentImgs(list, pair[1], run);
         });
+        /* 1180: hangatkan tekstur GPU frame run skin ini
+           selama countdown (warmRunFrames) */
+        if (run) queueWarmFrames(c);
+      }
+      /* 1180 WARM TEKSTUR FRAME TAP: bake selesai pun,
+         drawImage pertama canvas bake ke canvas utama
+         tetap upload tekstur GPU — kalau itu terjadi di
+         frame tap pertama, biayanya mendarat persis pas
+         tap. Selama countdown (taps diabaikan, hero
+         hover) frame run skin terpasang digambar 6x6px
+         di strip atas yg sesudahnya ditutup titlebar/
+         strip menu di draw() yg sama: tekstur resident
+         sebelum GO, tidak terlihat, tanpa biaya di
+         frame tap. Maks 3/frame gambar. */
+      var warmQueue = [];
+      function queueWarmFrames(c) {
+        animSetsFor(c, true).forEach(function (pair) {
+          pair[0].forEach(function (im) {
+            if (im && !im.__warmed &&
+                warmQueue.indexOf(im) < 0) {
+              warmQueue.push(im);
+            }
+          });
+        });
+        if (warmQueue.length > 72) {
+          warmQueue.splice(0, warmQueue.length - 72);
+        }
+      }
+      function warmRunFrames() {
+        if (!countdown || !warmQueue.length) return;
+        var n = 0, guard = 0;
+        while (warmQueue.length && n < 3 && guard < 8) {
+          guard++;
+          var im = warmQueue[0];
+          if (im.__warmed) { warmQueue.shift(); continue; }
+          /* tunggu bake-nya: yg dihangatkan harus canvas
+             bake yg nanti digambar, bukan webp mentah */
+          if (!imgReady(im) ||
+              (!im.__bakedCanvas && !im.__bakeBlank)) {
+            warmQueue.push(warmQueue.shift());
+            break;
+          }
+          warmQueue.shift();
+          try {
+            ctx.drawImage(im.__bakedCanvas || im,
+                          0, 0, 6, 6);
+          } catch (e) { /* warm gagal: gambar asli jalan */ }
+          im.__warmed = true;
+          n++;
+        }
       }
       function skinThumbReady(itemId) {
         if (typeof variantSkinImgs === 'undefined') {
@@ -8034,6 +8185,27 @@
          selected character goes first and a single 400ms retry — still
          inside the transient-activation window — unlocks the other. */
       var unlockRetryScheduled = false;
+      /* 1180: audio sehat = context running + semua klip
+         sudah unlock + decode selesai/gagal final.
+         Scan 12 karakter tanpa alokasi; dipakai jalur
+         tap biar kerja unlock (filter+scan decode+
+         bgmUpdate) tidak lagi dijadwalkan SESUDAH tiap
+         tap — kerja itu mendarat di antara frame gambar
+         dan bisa menunda frame berikutnya persis sesudah
+         tap (patah pas tap). Belum sehat = jalur lama
+         persis (defer sesudah paint). bgmUpdate tetap
+         dipanggil di semua transisi state/skor/tema. */
+      function audioHealthy() {
+        if (!audioCtx || audioCtx.state !== 'running')
+          return false;
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          var c = CHARACTERS[i];
+          if (c.audio && !c.audioUnlocked) return false;
+          if (c.clipB64 && !c.buffer &&
+              c.decodeState !== 'failed') return false;
+        }
+        return true;
+      }
       function unlockCharacterAudio(fromRetry) {
         ensureAudio(); /* creates + resumes the context inside the gesture */
         decodeAllClips(); /* buffers ready long before any death panel */
@@ -8592,7 +8764,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-fix-kapten-ukuran-apk-spike-1179';
+      var BUILD_VERSION = '2026.12.16-fix-tap-patah-1180';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -15888,7 +16060,6 @@
         /* TAP 1172 versus: naik visual langsung di handler */
         if (tapInputTs) {
           pl.tapDebtT = tapCompensate(pl, tapInputTs);
-          if (pl.tapDebtT > 0) pl.hopT = pl.tapDebtT;
           tapInputTs = 0;
         }
         if (pl.char.id === 'mas-amba') {
@@ -16139,11 +16310,9 @@
             pl.vy = Math.min(pl.vy + plGrav * dt,
                              pl.gravT > 0 ? maxFall * 0.55 : maxFall);
           }
-          if (pl.tapDebtT > 0) {
-            var plDebtUse = Math.min(dt, pl.tapDebtT);
-            pl.tapDebtT -= plDebtUse;
-            pl.y += pl.vy * (dt - plDebtUse);
-          } else pl.y += pl.vy * dt;
+          pl.y += pl.vy * dt + applyTapComp(pl, dt);
+          pl.tapDebtT = pl._compAge
+            ? Math.max(0, 0.09 - pl._compT) : 0;
           /* TALI SANTOK versus: trajectory ayun lane sendiri */
           if (pl.ropeRel) {
             pl.ropeRel.t += dt;
@@ -40547,7 +40716,7 @@
         polishReset();
         lastGapCenter = -1; deadT = 0; panelT = 0; shakeT = 0; flashT = 0; popT = 0;
         bird.vy = 0; bird.angle = 0; bird.spin = 0; bird.landed = false;
-        tapDebtT = 0; tapInputTs = 0;
+        tapDebtT = 0; tapInputTs = 0; clearTapComp(bird);
         bird.squash = 0; bird.squashV = 0;
         bird.y = playH * 0.48;
         kecapAnimReset(); /* urutan tap run lama tidak bocor */
@@ -41975,8 +42144,6 @@
            apex/lintasan persis sama kayak sebelum fix */
         if (tapInputTs) {
           tapDebtT = tapCompensate(bird, tapInputTs);
-          if (rideE < 0.5 && tapDebtT > 0)
-            hopT = Math.max(hopT, tapDebtT);
           tapInputTs = 0;
         }
         if (selectedChar.id === 'mas-amba' && rideE < 0.5 &&
@@ -56411,14 +56578,23 @@
           tapStats.fast++;
           var fastState = state, fastX = x, fastPy = py,
               fastHasXY = hasXY;
-          deferAfterPaint(function () {
-            unlockCharacterAudio();
-            /* egg cuma solo playing (persis jalur lama);
-               state sudah ganti = tap ini bukan egg lagi */
-            if (fastHasXY && fastState === 'playing' &&
-                state === 'playing')
-              checkEggTap(fastX, fastPy);
-          });
+          /* 1180: audio sudah sehat + bukan kandidat egg
+             = tidak ada kerja tertunda sama sekali di
+             tap ini (tanpa rAF/setTimeout/closure) */
+          var needUnlock = !(typeof audioHealthy ===
+            'function' && audioHealthy());
+          var needEgg = fastHasXY &&
+            fastState === 'playing';
+          if (needUnlock || needEgg) {
+            deferAfterPaint(function () {
+              if (needUnlock) unlockCharacterAudio();
+              /* egg cuma solo playing (persis jalur
+                 lama); state sudah ganti = tap ini
+                 bukan egg lagi */
+              if (needEgg && state === 'playing')
+                checkEggTap(fastX, fastPy);
+            });
+          }
         } else {
           unlockCharacterAudio(); /* gesture: unlock clips + AudioContext */
         }
@@ -58257,11 +58433,12 @@
                                         -rideAccel, rideAccel);
             bird.vy = lerp(bird.vy, rideVy, rideE);
           }
-          if (tapDebtT > 0) {
-            var tapDebtUse = Math.min(dt, tapDebtT);
-            tapDebtT -= tapDebtUse;
-            bird.y += bird.vy * (dt - tapDebtUse);
-          } else bird.y += bird.vy * dt;
+          /* 1180: integrasi vy penuh + kompensasi tap
+             tersebar smoothstep (applyTapComp) — tidak
+             ada lagi frame tahan sesudah lompatan tap */
+          bird.y += bird.vy * dt + applyTapComp(bird, dt);
+          tapDebtT = bird._compAge
+            ? Math.max(0, 0.09 - bird._compT) : 0;
           /* TALI SANTOK: trajectory ayun ngambil alih posisi
              vertikal selama nyantol (selesai di tengah celah
              sebelum rintangan sampai), lepas otomatis sesudah
@@ -85953,6 +86130,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1180: gerak pas tap tidak patah lagi (verdict 1179: Mythic 92% smoother, sisa patah pas tap). Akarnya kompensasi tap lama: karakter lompat naik seketika di handler lalu geraknya ditahan sekejap biar lintasan sama — di APK gambar 60fps di layar 120Hz itu jadi tangga lompat-diam persis pas tap. Sekarang total dorongan naiknya sama persis tapi dikejar halus selama naik dan nol di apex: posisi kontinu, naik tetap nempel di jari, lintasan/apex/hitbox/gap/skor tidak berubah, solo+versus semua karakter/skin. Frame tap skin yg mau main sekarang antre bake paling depan + dikuras lebih cepat pas countdown + teksturnya dihangatkan sebelum GO, jadi tap pertama tidak kena decode/bake/upload. Kerja unlock audio tidak lagi dijadwalkan sesudah tiap tap pas audio sudah sehat. Ukuran/hitbox Kapten 1179, cooldown skill repeatable + dial, gacha, mode tidur, gate Ratu tidak berubah',
           '★ BUILD 1179: Kapten Tongkang tidak ketinggian lagi — figur in-game dikecilin (portrait visual 106→80px) dan hitbox kapsul dipersempit ke inti badan (diameter vertikal 101→55px, dari 2,34x jadi 1,27x hitbox baku; landscape 66→36px, versus setara baku), sentuh inti coat/botol/kepala tetap nabrak, ujung topi/plank pemaaf kayak karakter lain, gap + obstacle full-width sama, muka/botol tetap kebaca, menu showcase sama. APK patah sesekali diberesin di sumber spike-nya: bake background dan obstacle tidak lagi bareng satu frame, ganti tier governor tidak lagi rebake semua cache, resolusi tidak osilasi turun-naik di tengah run, bake frame sheet tidak jalan tengah main, save tempe digabung ditulis di slot selang bukan pas ambil tempe, pacing 60fps nyala lebih cepat dari kerja CPU. Visual standar Mythic tidak turun',
           '★ BUILD 1178: Kapten Tongkang tidak double scene lagi — akar ketemu: sesudah frame Kapten digambar, frame Reza Kecap basic digambar lagi tanpa syarat di titik sama (tap/death numpuk dua figur). Sekarang tepat satu frame aktif: idle/tap pas tap/skill pas skill/entrance, death cuma pas mati + panel mati, berlaku Beranda/Karakter/gameplay/versus/ghost. APK lebih smooth: pacing gambar 60fps di layar 120Hz sekarang beneran terukur (governor dulu baca interval 8,3ms jadi ngerasa sehat terus, cache background tidak pernah nyala di APK), background world di-cache di WebView + versus per lane, bake frame digeser ke frame selang pacing bukan di tengah gambar, cek update tidak fetch pas lagi main. Visual/resolusi tidak diturunkan',
           '★ BUILD 1177: fix gacha 10x stuck (baris pity MYTHIC error bikin halaman gacha berhenti gambar di tengah — ISI GACHA, history, nav dan toast hilang, tombol kelihatan NGOCOK terus), hasil MYTHIC Kapten di tarik 10x sekarang beneran jadi reveal terbaik + masuk ringkasan, animasi ngocok selesai sendiri walau gambar error. Mode tidur (landscape): tinggi obstacle dipaksa bervariasi tiap celah (anti-rata lebih kuat, band celah lebih lebar, versus lane ikut), gap tetap adil hitbox sama. APK: governor sekarang bereaksi ke freeze/hitch berulang (dulu hitch >60ms diabaikan jadi tidak pernah adaptif), render WebView APK dibatasi lebih ringan dari browser biar tidak ngefreeze, visual menu tetap tajam',
@@ -87825,6 +88003,9 @@
         obBakeBudget = state === 'versus' ? 2 : 1;
         textBeginFrame(); /* layer bg: world kalah dari teks UI */
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        /* 1180: hangatkan tekstur frame tap di strip atas
+           (ditutup titlebar/strip menu di akhir draw) */
+        if (countdown) warmRunFrames();
 
         /* desktop inside the VM window, below the title bar */
         ctx.save();
@@ -88330,7 +88511,11 @@
                  perfDrawIntervalEma) * 0.08;
               perfTick(drawInterval);
             }
-            if (!bakeDeferredNow()) drainBakeQueue(1);
+            /* 1180: countdown kuras bake 3/frame biar
+               frame tap resident+terbake sebelum GO */
+            if (!bakeDeferredNow()) {
+              drainBakeQueue(countdown ? 3 : 1);
+            }
             /* 1179: keluar gameplay = save tertunda
                langsung ditulis; di browser 60Hz tanpa
                slot selang, flush paksa tiap 4 dtk biar
@@ -88348,7 +88533,7 @@
                Antrean bake dikuras di countdown/menu/
                death/pause saja; tengah run gambar asli
                resident yg digambar. */
-            drainBakeQueue(1);
+            drainBakeQueue(countdown ? 3 : 1);
           } else if (deferredSaveSince &&
                      ts - deferredSaveSince > 2500) {
             /* slot selang pacing: tulis save gabungan
@@ -91922,7 +92107,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1179; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1180; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
