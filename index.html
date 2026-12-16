@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1177 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1178 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1217,6 +1217,13 @@
          masuk audit bbox, HUD tetap di atasnya. */
       var bgCacheCanvas = null, bgCacheKey = '';
       var bgCacheFrame = -1, bgCacheOn = false;
+      /* 1178: slot cache per permukaan (solo + lane
+         versus 0/1) — satu canvas bersama bikin dua lane
+         versus saling men-stale-kan tiap frame. */
+      var bgCacheSlots = {};
+      var isWebViewUA = /; wv\)/.test(
+        (typeof navigator !== 'undefined' &&
+         navigator.userAgent) || '');
       var bgCacheCoolFrames = 0, bgCacheBakes = 0;
       var frameCounter = 0;
       function bgCacheInvalidate() {
@@ -1233,11 +1240,23 @@
       }
       /* gambar lapisan background gameplay; return true
          kalau sudah digambar (langsung atau blit cache) */
-      function drawGameplayBackground() {
+      function drawGameplayBackground(slotId, reactive) {
+        /* 1178 APK: di WebView cache background SELALU
+           nyala pas gameplay (cadence 2 = lapisan jauh
+           30fps, hero/obstacle/HUD tetap 60, bake resolusi
+           penuh tier 0). Dulu cache cuma nyala kalau
+           governor tier naik, tapi governor baca interval
+           rAF 8,3ms (pacing 120->60) jadi ngerasa sehat
+           terus dan cache tidak pernah nyala di APK —
+           world full-redraw tiap frame, itu sisa
+           freeze-nya. Browser playtest tidak berubah. */
         var heavy = (typeof perfTier === 'number' &&
                      perfTier >= 1) ||
                     (typeof perfEma === 'number' &&
-                     perfEma > 19.5);
+                     perfEma > 19.5) ||
+                    (isWebViewUA &&
+                     (state === 'playing' ||
+                      state === 'versus'));
         if (heavy) {
           bgCacheOn = true;
           bgCacheCoolFrames = 0;
@@ -1256,9 +1275,12 @@
         if (!bgCacheOn || W <= 0 || playH <= 0) {
           drawBackground();
           drawPolishAmbientBack();
-          drawReactiveBack();
+          if (reactive !== false) drawReactiveBack();
           return;
         }
+        var slot = bgCacheSlots[slotId || 'solo'] ||
+          (bgCacheSlots[slotId || 'solo'] =
+            { canvas: null, key: '', frame: -1 });
         /* SS bake ikut tier: mode berat bake lebih kecil
            (lapisan jauh, upscale halus), hero/obstacle/HUD
            tetap resolusi penuh */
@@ -1269,23 +1291,23 @@
           Math.round(ss * 20);
         var cw = Math.max(2, Math.round(W * ss));
         var ch = Math.max(2, Math.round(playH * ss));
-        if (!bgCacheCanvas) {
-          bgCacheCanvas = document.createElement('canvas');
+        if (!slot.canvas) {
+          slot.canvas = document.createElement('canvas');
         }
-        var stale = key !== bgCacheKey ||
-          bgCacheCanvas.width !== cw ||
-          bgCacheCanvas.height !== ch;
+        var stale = key !== slot.key ||
+          slot.canvas.width !== cw ||
+          slot.canvas.height !== ch;
         var cadence = (typeof perfTier === 'number' &&
                        perfTier >= 2) ? 4 : 2;
         var due = stale ||
-          (frameCounter - bgCacheFrame) >= cadence;
+          (frameCounter - slot.frame) >= cadence;
         if (due) {
-          if (bgCacheCanvas.width !== cw ||
-              bgCacheCanvas.height !== ch) {
-            bgCacheCanvas.width = cw;
-            bgCacheCanvas.height = ch;
+          if (slot.canvas.width !== cw ||
+              slot.canvas.height !== ch) {
+            slot.canvas.width = cw;
+            slot.canvas.height = ch;
           }
-          var g = bgCacheCanvas.getContext('2d');
+          var g = slot.canvas.getContext('2d');
           var keepCtx = ctx, keepLayer = textLayer;
           ctx = g;
           textLayer = 'bg';
@@ -1295,7 +1317,7 @@
           try {
             drawBackground();
             drawPolishAmbientBack();
-            drawReactiveBack();
+            if (reactive !== false) drawReactiveBack();
           } catch (bgErr) {
             ctx = keepCtx;
             textLayer = keepLayer;
@@ -1303,11 +1325,14 @@
           }
           ctx = keepCtx;
           textLayer = keepLayer;
+          slot.key = key;
+          slot.frame = frameCounter;
           bgCacheKey = key;
           bgCacheFrame = frameCounter;
+          bgCacheCanvas = slot.canvas;
           bgCacheBakes++;
         }
-        ctx.drawImage(bgCacheCanvas, 0, 0, W, playH);
+        ctx.drawImage(slot.canvas, 0, 0, W, playH);
       }
       /* --- prerender obstacle --- */
       var obBakeBudget = 0, obBakes = 0, obBlits = 0;
@@ -3222,6 +3247,11 @@
          pas frame sehat, tanpa osilasi. */
       var perfTier = 0, perfTierSlowT = 0, perfTierFastT = 0;
       var perfFrameMs = 16.7, perfWorstMs = 0;
+      /* 1178: biaya kerja CPU update+draw terukur
+         (bukan interval rAF) — di layar 120Hz interval
+         8,3ms selalu kelihatan sehat walau draw 14ms. */
+      var perfWorkEma = 8, perfWorkWorst = 0;
+      var perfDrawIntervalEma = 16.7;
       var perfHitchCount = 0, perfHitchWindowT = 0;
       /* TAP LATENCY (build 1172, Kathleen "klik sekarang
          karakter naik sepersekian detik lebih lambat"):
@@ -3414,7 +3444,7 @@
           if (perfTierSlowT > 0.7 && perfTier < 1) {
             perfTier = 1; perfTierSlowT = 0;
           }
-        } else if (perfEma < 17.8) {
+        } else if (perfEma < 17.8 && perfWorkEma < 11) {
           perfTierFastT += dtMs / 1000; perfTierSlowT = 0;
           if (perfTierFastT > 3 && perfTier > 0) {
             perfTier -= 1; perfTierFastT = 0;
@@ -3424,6 +3454,16 @@
                                    dtMs / 2000);
           perfTierFastT = Math.max(0, perfTierFastT -
                                    dtMs / 2000);
+        }
+        /* 1178: kerja CPU mendekati budget 16,7ms =
+           tier naik walau interval gambar masih 60fps
+           (cache/cap kerja duluan sebelum frame drop) */
+        if (perfInGame() && perfWorkEma > 15 &&
+            perfTier < 2) {
+          perfTier = 2; perfTierFastT = 0;
+        } else if (perfInGame() && perfWorkEma > 12.5 &&
+                   perfTier < 1) {
+          perfTier = 1; perfTierFastT = 0;
         }
         if (typeof particles !== 'undefined' && particles &&
             particles.length > perfParticleCap()) {
@@ -3813,11 +3853,47 @@
          canvas offscreen ter-downscale; sesudah itu yg
          digambar canvas-nya, pikselnya nempel di memori
          canvas dan tidak ikut eviction decode gambar. */
+      var bakeQueue = [], bakeDraining = false;
+      function queueBake(im, maxDim) {
+        if (!im || im.__bakedCanvas || im.__bakeQueued) return;
+        im.__bakeQueued = true;
+        bakeQueue.push({ im: im, maxDim: maxDim || 512 });
+      }
+      function drainBakeQueue(n) {
+        var done = 0;
+        while (bakeQueue.length && done < (n || 1)) {
+          var job = bakeQueue.shift();
+          job.im.__bakeQueued = false;
+          if (job.im.__bakedCanvas) continue;
+          bakeDraining = true;
+          try { bakedFrame(job.im, job.maxDim); }
+          catch (e) { /* bake gagal: gambar asli tetap jalan */ }
+          bakeDraining = false;
+          done++;
+        }
+        return done;
+      }
+      function bakeDeferredNow() {
+        /* 1178: bake = drawImage + getImageData readback
+           sinkron; di tengah gameplay itu hitch/freeze
+           sesaat tiap frame sheet baru. Pas main beneran
+           (bukan countdown) bake ditunda ke antrean yg
+           dikuras di frame selang pacing/menu/death;
+           yg digambar sementara gambar aslinya. */
+        if (bakeDraining) return false;
+        if (typeof countdown !== 'undefined' && countdown)
+          return false;
+        return state === 'playing' || state === 'versus';
+      }
       function bakedFrame(im, maxDim) {
         if (!im) return null;
         if (im.__baked) return im;
         if (im.__bakedCanvas) return im.__bakedCanvas;
         if (!imgReady(im) || im.__bakeBlank) return null;
+        if (bakeDeferredNow()) {
+          queueBake(im, maxDim);
+          return null;
+        }
         var nw = im.naturalWidth, nh = im.naturalHeight;
         var k = Math.min(1, (maxDim || 512) /
                          Math.max(nw, nh));
@@ -3911,7 +3987,10 @@
              pas load: load != bitmap siap gambar */
           var done = function () {
             im.__bakeBlank = false;
-            bakedFrame(im, maxDim);
+            /* 1178: lewat antrean, bukan bake sinkron di
+               callback decode yg bisa mendarat tengah run */
+            queueBake(im, maxDim);
+            if (!bakeDeferredNow()) drainBakeQueue(1);
           };
           if (im.decode) {
             try {
@@ -8382,7 +8461,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-fix-gacha-tidur-apk-1177';
+      var BUILD_VERSION = '2026.12.16-fix-kapten-double-apk60-1178';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -16220,8 +16299,10 @@
         ctx.save();
         ctx.translate(0, laneTop);
         playH = laneH;
-        drawBackground();
-        drawPolishAmbientBack();
+        /* 1178: world lane versus lewat cache per lane
+           (dulu dua world live full-redraw tiap frame) */
+        drawGameplayBackground('lane' + (pl.lane || 0),
+                               false);
         drawMiniWorldEvent(pl.char, 0, laneH, true);
         /* ground shadow in lane space */
         var localY = pl.y - laneTop;
@@ -18700,6 +18781,7 @@
       var tongkangDeathStart = -99;
       var tongkangWasDead = false;
       var tongkangLastFrame = null;
+      var tongkangLastKind = ''; /* 1178: frame tahan cuma sejenis */
       function tongkangEquipped(c) {
         if (!c || c.id !== 'reza-kecap' ||
             typeof variantFor !== 'function') return false;
@@ -18886,15 +18968,27 @@
       }
       function tongkangFrameImg() {
         boostTongkangAssets();
+        var kind = tongkangFrameKind();
         var target = tongkangFrameTarget();
-        if (target) tongkangLastFrame = target;
-        if (tongkangLastFrame &&
+        if (target) {
+          tongkangLastFrame = target;
+          tongkangLastKind = kind;
+        }
+        /* 1178 SATU SCENE: frame tahan (target belum siap)
+           cuma boleh frame SEJENIS. Frame death tidak
+           pernah bocor ke gameplay run berikut, frame tap
+           tidak nempel pas idle, dst. Beda jenis = jatuh
+           ke idle siap di bawah. */
+        if (tongkangLastFrame && tongkangLastKind === kind &&
             imgReady(tongkangLastFrame)) {
           return bakedFrame(tongkangLastFrame, 512) ||
                  tongkangLastFrame;
         }
         var any = firstReadyImg(TONGKANG_IDLE_IMGS);
-        if (any) tongkangLastFrame = any;
+        if (any) {
+          tongkangLastFrame = any;
+          tongkangLastKind = 'idle';
+        }
         return any ? (bakedFrame(any, 512) || any) : null;
       }
       /* ===== PET EKSKLUSIF MYTHIC: BOTOL BANGO MINI =====
@@ -68908,9 +69002,18 @@
               drawSeatedSprite(kecapFrameImg(kecapIdx) || flySprite,
                                dw, dh, rideE, seatPose, 0, 0);
             }
-            drawSeatedSprite(kecapFrameImg(kecapIdx) || flySprite,
-                             dw, dh, rideE, seatPose, 0, 0);
+            /* 1178 DOUBLE SCENE KAPTEN (Kathleen: sheet tap +
+               death tampil bareng pas main): di sini dulu ada
+               drawSeatedSprite(kecapFrameImg) TANPA SYARAT
+               sesudah cabang Kapten/basic — Kapten jadi dua
+               figur numpuk (frame Kapten + frame basic, pas
+               tap dua-duanya sheet tap, pas mati dua-duanya
+               sheet death), basic Reza Kecap kegambar dobel
+               persis. Dihapus: tepat SATU frame aktif per
+               aktor. Hose prosedural juga cuma basic. */
             if (KECAP_BACKPACK_PROCEDURAL &&
+                !(typeof tongkangEquipped === 'function' &&
+                  tongkangEquipped(selectedChar)) &&
                 !inVersusDraw && ability.kecapT > 0 &&
                 state === 'playing') {
               drawKecapHose(dw, dh);
@@ -82884,9 +82987,16 @@
            Beranda/preview: frame cycle hidup, fallback
            frame siap se-set, terakhir sprite statis. */
         boostCharAnimResident(c, false);
-        if (c.id === 'reza-kecap')
+        if (c.id === 'reza-kecap') {
+          /* 1178: Kapten terpasang = frame Kapten di
+             Karakter, bukan cycle basic (satu scene) */
+          if (typeof tongkangEquipped === 'function' &&
+              tongkangEquipped(c)) {
+            return tongkangFrameImg() || charSprite(c);
+          }
           return kecapFrameImg(
             kecapFrameIdx(previewNow())) || charSprite(c);
+        }
         if (c.id === 'sepuh-sakti')
           return sepuhFrameImg(
             sepuhFrameIdx(previewNow())) || charSprite(c);
@@ -84215,8 +84325,11 @@
           } else if (c.id === 'reza-kecap') {
             /* preview Reza Kecap: cycle flex -> nunjuk ->
                meras botol Bango -> ngakak */
-            var kPvImg = kecapFrameImg(
-              kecapFrameIdx(previewNow()));
+            var kPvImg = (typeof tongkangEquipped ===
+                            'function' &&
+                          tongkangEquipped(c))
+              ? tongkangFrameImg()
+              : kecapFrameImg(kecapFrameIdx(previewNow()));
             ctx.drawImage(kPvImg || charSprite(c),
                           artCx - imgW / 2, artCy - imgH / 2,
                           imgW, imgH);
@@ -85678,6 +85791,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1178: Kapten Tongkang tidak double scene lagi — akar ketemu: sesudah frame Kapten digambar, frame Reza Kecap basic digambar lagi tanpa syarat di titik sama (tap/death numpuk dua figur). Sekarang tepat satu frame aktif: idle/tap pas tap/skill pas skill/entrance, death cuma pas mati + panel mati, berlaku Beranda/Karakter/gameplay/versus/ghost. APK lebih smooth: pacing gambar 60fps di layar 120Hz sekarang beneran terukur (governor dulu baca interval 8,3ms jadi ngerasa sehat terus, cache background tidak pernah nyala di APK), background world di-cache di WebView + versus per lane, bake frame digeser ke frame selang pacing bukan di tengah gambar, cek update tidak fetch pas lagi main. Visual/resolusi tidak diturunkan',
           '★ BUILD 1177: fix gacha 10x stuck (baris pity MYTHIC error bikin halaman gacha berhenti gambar di tengah — ISI GACHA, history, nav dan toast hilang, tombol kelihatan NGOCOK terus), hasil MYTHIC Kapten di tarik 10x sekarang beneran jadi reveal terbaik + masuk ringkasan, animasi ngocok selesai sendiri walau gambar error. Mode tidur (landscape): tinggi obstacle dipaksa bervariasi tiap celah (anti-rata lebih kuat, band celah lebih lebar, versus lane ikut), gap tetap adil hitbox sama. APK: governor sekarang bereaksi ke freeze/hitch berulang (dulu hitch >60ms diabaikan jadi tidak pernah adaptif), render WebView APK dibatasi lebih ringan dari browser biar tidak ngefreeze, visual menu tetap tajam',
           '★ BUILD 1176: optimasi root-cause in-game semua karakter/skin + Reza Kecap MYTHIC Kapten Tongkang Kedelai. Delay diperbaiki di sumbernya, bukan nurunin resolusi: background world di-cache adaptif, obstacle di-prerender per rintangan (dressing tetap hidup), tile gambar world cuma yg nutup layar, digit binary jadi sprite. Governor cuma pengaman terakhir: run mulai skala penuh, lantai 0,85, pulih cepat; menu/panel mati tetap tajam. Kapten Tongkang dari gacha MYTHIC 0,3% (soft pity 80, jaminan 120, duplikat 300 tempe): tap SEMPROT KAPTEN, skill BANJIR SUNGAI KECAP CD 11 detik repeatable, entrance/death/trail tutup emas, world Sungai Rongawi Malam obstacle krat + tiang lentera, pet Botol Bango Mini sepaket skill SIRAM MINI. Hitbox kapsul ngikutin badan, gap tetap adil',
           '★ BUILD 1175: update gede — shockwave Mythic baru mandala binary 0/1 tipis elegan (tap EXECUTE, skill WORLD REWRITE, Kursor Klik), pengganti aura: tap khas singkat tiap karakter/skin + mini event hidup tiap world, tanpa aura ring. Basic Ambalamuse tetap polos. Optimasi Reza common/epic + semua skin Suki (trail prerender, lebih ringan), obstacle King Eja bersih dari garis titik ungu.',
@@ -87029,6 +87143,9 @@
             ? tronIdleAspect(gc) *
               (tronHijauOn(gc) ? 1.06 : 1.24)
           : gc.id === 'mas-amba' ? AMBA_IDLE_ASPECT * 1.10
+          : (gc.id === 'reza-kecap' &&
+             typeof tongkangEquipped === 'function' &&
+             tongkangEquipped(gc)) ? TONGKANG_IDLE_ASPECT
           : gc.aspect);
         ctx.save();
         ctx.globalAlpha = 0.38;
@@ -87052,8 +87169,13 @@
             ? (milosFrameImg(milosDancePose().cycleIdx) ||
                charSprite(gc))
             : gc.id === 'reza-kecap'
-              ? (kecapFrameImg(kecapFrameIdx(previewNow())) ||
-                 charSprite(gc))
+              ? ((typeof tongkangEquipped === 'function' &&
+                  tongkangEquipped(gc))
+                 ? (firstReadyImg(TONGKANG_IDLE_IMGS) ||
+                    charSprite(gc))
+                 : (kecapFrameImg(
+                      kecapFrameIdx(previewNow())) ||
+                    charSprite(gc)))
             : gc.id === 'ambatron' && !accessoryActive(gc)
               ? (tronIdleImg(gc) || charSprite(gc))
               : gc.id === 'mas-amba'
@@ -87945,8 +88067,10 @@
            event-driven dan game tidak lompat. */
         var rawDt = (ts - lastTs) / 1000;
         var dt = qaFrozen ? 0 : Math.min(rawDt, 0.05);
-        if (!qaFrozen) perfTick(ts - lastTs);
         lastTs = ts;
+        var workStart = (typeof performance !== 'undefined' &&
+                         performance.now)
+          ? performance.now() : ts;
         /* Ambatron OVERCLOCK: the world slows, taps stay responsive */
         var timeScale = (state === 'playing' && power.kind === 'slow' &&
                          power.t > 0) ? 0.62
@@ -88005,9 +88129,38 @@
             refreshHighCount = Math.max(0,
               refreshHighCount - 2);
           }
+          /* 1178 PACING 60 YG BENER (Kathleen tanya
+             turunin ke 60Hz): panel 120Hz tetap 120,
+             gambar game di-pacing ke 60 stabil di WebView
+             — efek gambarnya sama kayak panel 60Hz tanpa
+             nurunin refresh HP. Governor sekarang dikasih
+             interval ANTAR GAMBAR + biaya kerja CPU,
+             bukan interval rAF 8,3ms yg dulu bikin dia
+             buta. Frame selang pacing dipakai nguras
+             antrean bake (kerja gratis, tidak ganggu
+             gambar). */
           if (!refreshHigh || ts - lastDrawTs >= 15.5) {
+            var drawInterval = lastDrawTs
+              ? ts - lastDrawTs : 16.7;
             lastDrawTs = ts;
             draw();
+            if (!qaFrozen) {
+              perfDrawIntervalEma +=
+                (Math.min(drawInterval, 100) -
+                 perfDrawIntervalEma) * 0.08;
+              perfTick(drawInterval);
+            }
+            if (!bakeDeferredNow()) drainBakeQueue(1);
+          } else {
+            drainBakeQueue(2);
+          }
+          var workMs = ((typeof performance !== 'undefined' &&
+                         performance.now)
+            ? performance.now() : ts) - workStart;
+          if (workMs >= 0 && workMs < 250) {
+            perfWorkEma += (workMs - perfWorkEma) * 0.08;
+            if (workMs > perfWorkWorst)
+              perfWorkWorst = workMs;
           }
         } catch (frameErr) {
           accumulator = 0;
@@ -89536,6 +89689,13 @@
             softCap: perfSoftCap(),
             staticLayers: Object.keys(staticLayerCache).length,
             bgCacheOn: bgCacheOn, bgCacheBakes: bgCacheBakes,
+            workEmaMs: Math.round(perfWorkEma * 10) / 10,
+            workWorstMs: Math.round(perfWorkWorst * 10) / 10,
+            drawIntervalEmaMs:
+              Math.round(perfDrawIntervalEma * 10) / 10,
+            refreshHigh: refreshHigh,
+            webView: frameIsWebView,
+            bakeQueued: bakeQueue.length,
             obBakes: obBakes, obBlits: obBlits,
             textMeasure: textMeasureCount,
             tap: { count: tapStats.count, fast: tapStats.fast,
@@ -91561,7 +91721,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1177; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1178; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
@@ -91862,6 +92022,11 @@
 
       function check() {
         if (mode !== 'idle') return;
+        /* 1178: cek berkala 60 dtk jangan fetch sama
+           sekali pas lagi main/versus (dulu fetch dulu
+           baru gameBusy dicek) — updater tidak boleh
+           ganggu sesi, ditunda ke menu berikutnya. */
+        if (gameBusy()) return;
         fetch(FEED_BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (v) {
