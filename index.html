@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1171 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1172 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -2997,6 +2997,66 @@
          pas frame sehat, tanpa osilasi. */
       var perfTier = 0, perfTierSlowT = 0, perfTierFastT = 0;
       var perfFrameMs = 16.7, perfWorstMs = 0;
+      /* TAP LATENCY (build 1172, Kathleen "klik sekarang
+         karakter naik sepersekian detik lebih lambat"):
+         akar = tap cuma set vy di handler, posisi baru
+         bergerak di step update frame berikutnya, jadi
+         naik visual selalu telat sisa frame + composite.
+         Fix satu sistem: (1) fast-path pointerdown pas
+         gameplay — flap/skill dulu, audio-unlock + egg
+         check ditunda sesudah paint; (2) timestamp
+         compensation — posisi naik SEKARANG di handler
+         sebesar vy x umur event sejak frame terakhir,
+         lalu update mengonsumsi "debt" waktu yg sama
+         biar total lintasan/apex/hitbox tidak berubah;
+         (3) gestureAudio tidak kerja dobel tiap tap pas
+         audio sehat. Physics, gap, skor tidak berubah. */
+      var lastFrameTs = 0;
+      var tapInputTs = 0; /* timestamp event tap yg diproses */
+      var tapDebtT = 0; /* kompensasi solo belum dikonsumsi */
+      var tapStats = { count: 0, fast: 0, deferred: 0,
+        ageMs: 0, compMs: 0, compPx: 0,
+        handlerMs: 0, maxHandlerMs: 0 };
+      function tapAgeSec(ts) {
+        if (!ts || !lastFrameTs) return 0;
+        /* umur tap = dari yg lebih dulu antara frame terakhir
+           ter-draw dan event-nya, sampai handler jalan:
+           - normal: event sesudah frame, umur = fase frame
+           - event antre di belakang frame (main thread sibuk,
+             frame keburu jalan tanpa flap): umur = lama antre
+           Dua-duanya waktu yg sudah dilewati pemain tanpa
+           lihat karakter naik. Cap 1 frame (17ms): pas lag
+           parah kompensasi tidak boleh jadi lompatan yg
+           nabrak tepi rintangan sebelum rintangannya gerak. */
+        var now = (typeof performance !== 'undefined' &&
+          performance.now) ? performance.now() : ts;
+        var age = (now - Math.min(ts, lastFrameTs)) / 1000;
+        return age < 0 ? 0 : (age > 0.017 ? 0.017 : age);
+      }
+      /* naik visual langsung di handler; return debt detik
+         yg harus dikonsumsi integrasi update berikutnya */
+      function tapCompensate(obj, ts) {
+        var age = tapAgeSec(ts);
+        tapStats.ageMs = Math.round(age * 10000) / 10;
+        if (age > 0 && obj.vy < 0) {
+          var dy = obj.vy * age;
+          obj.y += dy;
+          tapStats.compMs = tapStats.ageMs;
+          tapStats.compPx = Math.round(-dy * 10) / 10;
+          tapStats.count++;
+          return age;
+        }
+        tapStats.compMs = 0; tapStats.compPx = 0;
+        return 0;
+      }
+      /* kerja non-flap (audio unlock, egg, save, achievement)
+         jalan SESUDAH frame tap ter-paint, bukan di handler */
+      function deferAfterPaint(fn) {
+        tapStats.deferred++;
+        requestAnimationFrame(function () {
+          setTimeout(fn, 0);
+        });
+      }
       function perfParticleCap() {
         return perfTier >= 2 ? 130 : perfTier === 1 ? 200 : 300;
       }
@@ -8018,7 +8078,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-optimasi-delay-1171';
+      var BUILD_VERSION = '2026.12.16-tap-instan-1172';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -14838,7 +14898,7 @@
           return { char: char, lane: lane, x: clamp(W * 0.30, 84, 280),
                    y: lane * laneH + laneH * 0.48, vy: 0, angle: 0,
                    score: 0, alive: true, obstacles: [],
-                   squash: 0, squashV: 0, hopT: 9, hopScale: 1,
+                   squash: 0, squashV: 0, hopT: 9, hopScale: 1, tapDebtT: 0,
                    kecapAnim: kecapAnimNew(),
                    surgeT: 0, trailTimer: Math.random() * 0.05 };
         }
@@ -15111,6 +15171,7 @@
            flap — sama kayak solo, lintasan aman utuh */
         if (pl.char.id === 'mas-amba' && pl.rope) {
           pl.rope.tugT = 0.18;
+          tapInputTs = 0; /* tug bukan flap: tanpa kompensasi */
           if (!silent) tone(392, 523, 0.08, 'triangle', 0.05);
           return;
         }
@@ -15120,6 +15181,12 @@
           : pl.char.id === 'sepuh-sakti' && pl.gravT > 0 ? 0.82 : 1);
         if (pl.char.id === 'ambalanak') pl.surgeT = 0.22;
         pl.hopT = 0;
+        /* TAP 1172 versus: naik visual langsung di handler */
+        if (tapInputTs) {
+          pl.tapDebtT = tapCompensate(pl, tapInputTs);
+          if (pl.tapDebtT > 0) pl.hopT = pl.tapDebtT;
+          tapInputTs = 0;
+        }
         if (pl.char.id === 'mas-amba') {
           pl.ambaTapAlt = !pl.ambaTapAlt;
         }
@@ -15361,7 +15428,11 @@
             pl.vy = Math.min(pl.vy + plGrav * dt,
                              pl.gravT > 0 ? maxFall * 0.55 : maxFall);
           }
-          pl.y += pl.vy * dt;
+          if (pl.tapDebtT > 0) {
+            var plDebtUse = Math.min(dt, pl.tapDebtT);
+            pl.tapDebtT -= plDebtUse;
+            pl.y += pl.vy * (dt - plDebtUse);
+          } else pl.y += pl.vy * dt;
           /* TALI SANTOK versus: trajectory ayun lane sendiri */
           if (pl.ropeRel) {
             pl.ropeRel.t += dt;
@@ -35973,6 +36044,7 @@
         polishReset();
         lastGapCenter = -1; deadT = 0; panelT = 0; shakeT = 0; flashT = 0; popT = 0;
         bird.vy = 0; bird.angle = 0; bird.spin = 0; bird.landed = false;
+        tapDebtT = 0; tapInputTs = 0;
         bird.squash = 0; bird.squashV = 0;
         bird.y = playH * 0.48;
         kecapAnimReset(); /* urutan tap run lama tidak bocor */
@@ -36548,6 +36620,7 @@
             typeof ability !== 'undefined' && ability &&
             ability.rope && state === 'playing') {
           ability.rope.tugT = 0.18;
+          tapInputTs = 0; /* tug bukan flap: tanpa kompensasi */
           tone(392, 523, 0.08, 'triangle', 0.05);
           return;
         }
@@ -36575,6 +36648,16 @@
            Riding: hopT tidak di-reset (tidak ada ancang-ancang/
            flare kepakan karakter, naga yang kerja). */
         hopT = lerp(0, Math.max(hopT, 0.6), rideE);
+        /* TAP 1172: posisi naik SEKARANG di handler sebesar
+           vy x umur event sejak frame terakhir (visual rise
+           frame yg sama), debt-nya dikonsumsi update biar
+           apex/lintasan persis sama kayak sebelum fix */
+        if (tapInputTs) {
+          tapDebtT = tapCompensate(bird, tapInputTs);
+          if (rideE < 0.5 && tapDebtT > 0)
+            hopT = Math.max(hopT, tapDebtT);
+          tapInputTs = 0;
+        }
         if (selectedChar.id === 'mas-amba' && rideE < 0.5 &&
             typeof ambaTapAlt !== 'undefined') {
           ambaTapAlt = !ambaTapAlt;
@@ -36618,8 +36701,16 @@
         if (state === 'playing') {
           recTaps.push(Math.round(recT * 100) / 100);
           stats.flaps[selectedChar.id] = (stats.flaps[selectedChar.id] || 0) + 1;
-          if (stats.flaps[selectedChar.id] % 10 === 0) saveStats();
-          if (selectedChar.id === 'ambacong') checkAchievements();
+          /* TAP 1172: localStorage + achievement scan keluar
+             dari handler tap, jalan sesudah paint */
+          var tapNeedSave = stats.flaps[selectedChar.id] % 10 === 0;
+          var tapNeedAch = selectedChar.id === 'ambacong';
+          if (tapNeedSave || tapNeedAch) {
+            deferAfterPaint(function () {
+              if (tapNeedSave) saveStats();
+              if (tapNeedAch) checkAchievements();
+            });
+          }
         }
         /* flight identity (Kathleen): Ambacong hops — launch stretch,
            rigid upright bundle; Ambatron/Ambalanak barely squash;
@@ -50946,11 +51037,39 @@
         });
       }
 
-      function press(x, y, pointerId) {
+      function press(x, y, pointerId, eventTs) {
+        var pressT0 = (typeof performance !== 'undefined' &&
+          performance.now) ? performance.now() : 0;
         userGestured = true;
-        unlockCharacterAudio(); /* gesture: unlock clips + AudioContext */
         var hasXY = typeof x === 'number' && typeof y === 'number';
         var py = hasXY ? y - playTop : 0;
+        var tapTs = (typeof eventTs === 'number' && eventTs > 0)
+          ? eventTs : pressT0;
+        /* FAST PATH TAP (build 1172): pas gameplay, flap/skill
+           jalan DULU di handler ini juga — audio-unlock full
+           (decode scan semua karakter + bgmUpdate + alokasi)
+           dan egg-check TIDAK lagi di depan flap, ditunda
+           sesudah frame tap ter-paint. Tap di margin VM
+           (taskbar/titlebar, py di luar playH) dan goalSheet
+           tetap jalur lama persis. */
+        var gameplayFast = !goalSheet && bsodT <= 0 &&
+          (state === 'playing' || state === 'versus') &&
+          (!hasXY || (py >= 0 && py <= playH));
+        if (gameplayFast) {
+          tapStats.fast++;
+          var fastState = state, fastX = x, fastPy = py,
+              fastHasXY = hasXY;
+          deferAfterPaint(function () {
+            unlockCharacterAudio();
+            /* egg cuma solo playing (persis jalur lama);
+               state sudah ganti = tap ini bukan egg lagi */
+            if (fastHasXY && fastState === 'playing' &&
+                state === 'playing')
+              checkEggTap(fastX, fastPy);
+          });
+        } else {
+          unlockCharacterAudio(); /* gesture: unlock clips + AudioContext */
+        }
         if (hasXY) polishTap(x, y);
         var i, b;
 
@@ -50979,7 +51098,8 @@
           spawnRipple(x, y);
           return;
         }
-        if (hasXY && (state === 'title' || state === 'playing') &&
+        if (!gameplayFast && hasXY &&
+            (state === 'title' || state === 'playing') &&
             checkEggTap(x, py)) {
           spawnRipple(x, y);
           return;
@@ -51576,6 +51696,7 @@
           }
           ability.lastTapT = nowTap;
           if (runMode === 'ritme') ritmeJudgeTap();
+          tapInputTs = tapTs; /* kompensasi di doFlap */
           doFlap();
         }
         else if (state === 'duelsetup') {
@@ -52036,7 +52157,10 @@
               }
               startVersus();
             }
-            else if (versus) versusFlap(versus.p1);
+            else if (versus) {
+              tapInputTs = tapTs;
+              versusFlap(versus.p1);
+            }
           } else if (versus) {
             var vpage = versusLayout();
             if (versus.winner) {
@@ -52074,6 +52198,7 @@
                   versusUseAbility(versus.p1);
                 } else {
                   versus.p1.lastTapT = nowV;
+                  tapInputTs = tapTs;
                   versusFlap(versus.p1); /* tap di mana saja */
                 }
               }
@@ -52101,6 +52226,7 @@
                   versusUseAbility(vpl);
                 } else {
                   vpl.lastTapT = nowV2;
+                  tapInputTs = tapTs;
                   versusFlap(vpl);
                 }
               }
@@ -52771,7 +52897,11 @@
                                         -rideAccel, rideAccel);
             bird.vy = lerp(bird.vy, rideVy, rideE);
           }
-          bird.y += bird.vy * dt;
+          if (tapDebtT > 0) {
+            var tapDebtUse = Math.min(dt, tapDebtT);
+            tapDebtT -= tapDebtUse;
+            bird.y += bird.vy * (dt - tapDebtUse);
+          } else bird.y += bird.vy * dt;
           /* TALI SANTOK: trajectory ayun ngambil alih posisi
              vertikal selama nyantol (selesai di tengah celah
              sebelum rintangan sampai), lepas otomatis sesudah
@@ -80276,6 +80406,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1172: tap instan — klik sekarang karakter naik langsung, tidak nunggu sepersekian detik lagi. Akarnya: tap dulu cuma set kecepatan, posisi baru bergerak di frame berikutnya, plus audio-unlock dan egg-check jalan di depan flap. Sekarang pointerdown pas gameplay langsung flap di handler yang sama, posisi naik seketika sebesar kecepatan x umur tap sejak frame terakhir (timestamp compensation), kerja audio/save/achievement ditunda sesudah frame ter-paint, dan handler audio dobel tiap tap dimatikan pas audio sehat. Lintasan, apex, hitbox, gap, dan skor persis sama — yang berubah cuma naiknya terasa nempel di jari. Berlaku solo, versus, bot, dan keyboard',
           '★ BUILD 1171: optimasi delay semua aspek — akar ketemu: gate teks QA jalan di produksi tiap frame (alloc DOMMatrix + array di setiap tulisan/bentuk), sekarang matriks terlacak angka polos zero-alloc, aturan teks tabrakan tetap sama persis. Governor frame sekarang jalan di semua permukaan (menu, Karakter, gacha, gameplay), bukan cuma pas main: frame berat berkelanjutan nurunin beban partikel/ambient bertahap + resolusi run lebih cepat turun, pulih penuh pas sehat, menu tidak pernah burem. Layer statis full-screen (grade cahaya, shade menu, panggung violet) di-prerender sekali, tidak dihitung ulang per piksel tiap frame. Cap partikel adaptif ikut beban, overlay input tidak lagi nulis style tiap frame. Visual standar Mythic, animasi, physics, hitbox, harga, odds sama persis — yang berubah cuma biaya gambarnya',
           '★ BUILD 1170: batch world basic dari playtest — Ambalanak kuburan bambu bulan + hujan, Milos Disco, Sepuh Desa Kuno, Ambalamuse VM desktop hidup, Ambatron Server Cathedral, HambaTuhan Kerajaan Awan, Mas Amba Gunung + skill TALI SANTOK nyantol rintangan, Reza Ruang Stream hidup total, Suki Jalan Liar, Reza Kecap Warung Pabrik + logo Kecap Bango. Obstacle semua world hidup opaque. Aura dihapus total, pemilik refund tempe. Tag Suki dibenerin: Gerhana EPIK tidak bocor ke gacha. Animasi semua karakter/skin dicek gerak di Beranda, Karakter, gameplay, versus, panel mati',
           '★ BUILD 1169: rework world Iwak Tempe basic dari playtest — danau Rongawi berlapis parallax, bulan pucat ketutup awan kelabu, refleksi bulan, kabut, teratai, perahu Para Nelayan Nekat jauh berlentera, kunang pelan; obstacle rumpun alang-alang + dermaga bambu opaque tanpa shadow/glow, lantai air teratai. Leviathan LEGEND tidak berubah',
@@ -82451,6 +82582,7 @@
       var STEP = 1 / 120;
       function frame(ts) {
         requestAnimationFrame(frame);
+        lastFrameTs = ts; /* TAP 1172: acuan umur event tap */
         if (!lastTs) lastTs = ts;
         /* LOOP DT CAP adaptasi fixed-step AMBALAMUSE:
            frame hitch tidak mengejar simulasi sekaligus;
@@ -82676,7 +82808,12 @@
                        scroll: menuScrollGet(menuScrollKey()) };
           return;
         }
-        press(e.clientX, e.clientY, e.pointerId);
+        var tapT0 = performance.now();
+        press(e.clientX, e.clientY, e.pointerId, e.timeStamp);
+        tapStats.handlerMs =
+          Math.round((performance.now() - tapT0) * 100) / 100;
+        if (tapStats.handlerMs > tapStats.maxHandlerMs)
+          tapStats.maxHandlerMs = tapStats.handlerMs;
       });
       window.addEventListener('pointermove', function (e) {
         if (goalSheet && goalSheetDrag &&
@@ -82717,7 +82854,7 @@
           sfxSelect();
           return;
         }
-        if (!drag.moved) press(drag.x, drag.y, drag.id);
+        if (!drag.moved) press(drag.x, drag.y, drag.id, e.timeStamp);
       });
       window.addEventListener('pointercancel', function () {
         menuDrag = null;
@@ -82785,7 +82922,7 @@
                  state === 'story' || state === 'storylore') goTitle();
         } else if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') && !(state === 'changelog' && (e.code === 'ArrowUp' || e.code === 'KeyW')) && !(state === 'suara' && e.code === 'ArrowUp')) {
           e.preventDefault();
-          if (!e.repeat) press();
+          if (!e.repeat) press(undefined, undefined, undefined, e.timeStamp);
         } else if (state === 'versus' &&
                    (e.code === 'KeyS' || e.code === 'ArrowDown' ||
                     e.code === 'KeyA' || e.code === 'KeyL')) {
@@ -82796,6 +82933,7 @@
               versus.kind !== 'bot') {
             userGestured = true;
             unlockCharacterAudio();
+            tapInputTs = e.timeStamp;
             versusFlap(e.code === 'KeyA' ? versus.p1 : versus.p2);
           }
         } else if (e.code === 'KeyE' || e.code === 'Slash') {
@@ -82904,6 +83042,14 @@
          on the canvas */
       function gestureAudio() {
         if (!userGestured) return;
+        /* TAP 1172: handler dokumen ini dulu jalan sesudah
+           SETIAP pointerdown/touchend/click, termasuk tap
+           gameplay — decode scan + bgmUpdate dobel di jalur
+           sebelum paint. Pas gameplay + context running,
+           bgmTick per frame sudah cukup; audio suspended
+           tetap di-resume di sini persis kayak dulu. */
+        if ((state === 'playing' || state === 'versus') &&
+            audioCtx && audioCtx.state === 'running') return;
         ensureAudio();
         decodeAllClips();
         bgmUpdate();
@@ -84024,8 +84170,32 @@
             softParticles: softParticleActiveCount,
             softCap: perfSoftCap(),
             staticLayers: Object.keys(staticLayerCache).length,
-            textMeasure: textMeasureCount
+            textMeasure: textMeasureCount,
+            tap: { count: tapStats.count, fast: tapStats.fast,
+              deferred: tapStats.deferred,
+              ageMs: tapStats.ageMs, compMs: tapStats.compMs,
+              compPx: tapStats.compPx,
+              handlerMs: tapStats.handlerMs,
+              maxHandlerMs: tapStats.maxHandlerMs,
+              debtMs: Math.round(tapDebtT * 10000) / 10 }
           };
+        },
+        /* QA TAP LATENCY (build 1172): bukti ukur tap —
+           umur event, kompensasi px/ms, handler ms, debt */
+        qaTapLatency: function () {
+          return { state: state, charId: selectedChar.id,
+            birdY: Math.round(bird.y * 10) / 10,
+            vy: Math.round(bird.vy * 10) / 10,
+            count: tapStats.count, fast: tapStats.fast,
+            deferred: tapStats.deferred,
+            ageMs: tapStats.ageMs, compMs: tapStats.compMs,
+            compPx: tapStats.compPx,
+            handlerMs: tapStats.handlerMs,
+            maxHandlerMs: tapStats.maxHandlerMs,
+            debtMs: Math.round(tapDebtT * 10000) / 10,
+            lastFrameAgeMs: lastFrameTs
+              ? Math.round((performance.now() - lastFrameTs) * 10) / 10
+              : null };
         },
         /* QA RARITY/WORLD: skinData, profil terpasang, pet,
            world pack aktif, reaksi, gacha presentation, pool */
@@ -86019,7 +86189,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1171; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1172; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
