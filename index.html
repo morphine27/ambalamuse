@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1174 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1175 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8078,7 +8078,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-tap-skill-dial-1174';
+      var BUILD_VERSION = '2026.12.16-aura-replace-mandala-1175';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -10107,7 +10107,107 @@
          (drawTrailFx) and the live previews in Koleksi / Gacha /
          Trail Shop all draw through here, so a preview can never
          drift from what the trail actually looks like in flight. */
+      /* ===== OPTIMASI 1175: SPRITE TRAIL PRERENDER =====
+         Profil Kathleen (Reza common/epic, semua Suki berat):
+         trail hidup 70-120 partikel, tiap partikel gambar
+         vektor multi-bentuk + 1 gradient baru per frame =
+         ribuan draw call/frame (ukur headless: Suki basic
+         ~6300, Gerhana ~7800, King Eja ~7100 call/frame;
+         Reza common 179 fillText + 109 gradient/frame).
+         Kind trail terberat sekarang di-bake SEKALI per
+         varian fase (6 varian, art vektor yang sama persis
+         dari drawTrailParticle) lalu per frame cuma
+         drawImage skala+alpha: bentuk/warna/rasio tidak
+         berubah, flutter jalan lewat pergantian varian
+         fase, residual fade + ekspansi umur tetap.
+         Kind lain + prestige gold tetap vektor asli. */
+      var TRAIL_SPRITE_KINDS = {
+        'duit-mist': 1, 'duit-5000': 1, 'duit-koin': 1,
+        'duit-stempel': 1, 'eja-mist': 1, 'eja-5000': 1,
+        'eja-koin': 1, 'eja-segel': 1, 'eja-mawar': 1,
+        'gerhana-mist': 1, 'gerhana-bulu': 1,
+        'gerhana-bara': 1, 'gerhana-tulang': 1,
+        'suki-debu': 1, 'suki-percik': 1,
+        'rajasuki-api': 1, 'rajasuki-armor': 1
+      };
+      var trailSpriteCache = {};
+      var trailSpriteBaking = false;
+      var TRAIL_SPRITE_R = 44;
+      function trailSpriteFor(kind, variant) {
+        var byKind = trailSpriteCache[kind];
+        if (!byKind) byKind = trailSpriteCache[kind] = [];
+        if (byKind[variant]) return byKind[variant];
+        var W2 = 560, H2 = 400, cx = W2 / 2, cy = H2 / 2;
+        var cv = document.createElement('canvas');
+        cv.width = W2; cv.height = H2;
+        var g = cv.getContext('2d');
+        var keepCtx = ctx;
+        trailSpriteBaking = true;
+        ctx = g;
+        try {
+          drawTrailParticle({
+            x: cx, y: cy, vx: -120, vy: 0,
+            r: TRAIL_SPRITE_R, age: 0.225, maxLife: 1.5,
+            phase: variant * (Math.PI / 3),
+            kind: kind, gold: false, glyph: 'o'
+          });
+        } catch (e) { /* fallback vektor di bawah */ }
+        ctx = keepCtx;
+        trailSpriteBaking = false;
+        /* trim bbox alpha biar drawImage sekecil mungkin */
+        var minX = W2, minY = H2, maxX = -1, maxY = -1;
+        try {
+          var img = g.getImageData(0, 0, W2, H2).data;
+          for (var yy = 0; yy < H2; yy += 2) {
+            var row = yy * W2 * 4;
+            for (var xx = 0; xx < W2; xx += 2) {
+              if (img[row + xx * 4 + 3] > 4) {
+                if (xx < minX) minX = xx;
+                if (xx > maxX) maxX = xx;
+                if (yy < minY) minY = yy;
+                if (yy > maxY) maxY = yy;
+              }
+            }
+          }
+        } catch (e2) { minX = 0; minY = 0; maxX = W2 - 1; maxY = H2 - 1; }
+        if (maxX < 0) { byKind[variant] = null; return null; }
+        minX = Math.max(0, minX - 3); minY = Math.max(0, minY - 3);
+        maxX = Math.min(W2 - 1, maxX + 3);
+        maxY = Math.min(H2 - 1, maxY + 3);
+        var tw = maxX - minX + 1, th = maxY - minY + 1;
+        var tc = document.createElement('canvas');
+        tc.width = tw; tc.height = th;
+        tc.getContext('2d').drawImage(cv, minX, minY, tw, th,
+                                      0, 0, tw, th);
+        var spr = { cv: tc, ox: cx - minX, oy: cy - minY };
+        byKind[variant] = spr;
+        return spr;
+      }
+      function drawTrailSprite(p) {
+        var frac = p.age / p.maxLife;
+        var variant = Math.floor(
+          ((p.phase + p.age * 4.2) % (Math.PI * 2)) /
+          (Math.PI / 3)) % 6;
+        if (variant < 0) variant += 6;
+        var spr = trailSpriteFor(p.kind, variant);
+        if (!spr) return false;
+        var a = clamp(frac < 0.15 ? frac / 0.15
+                      : 1 - (frac - 0.15) / 0.85, 0, 1);
+        if (a <= 0.01) return true;
+        var grow = 0.92 + frac * 0.42;
+        var sc = p.r / TRAIL_SPRITE_R * grow;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(p.x, p.y);
+        ctx.scale(sc, sc);
+        ctx.drawImage(spr.cv, -spr.ox, -spr.oy);
+        ctx.restore();
+        return true;
+      }
       function drawTrailParticle(p) {
+          if (!trailSpriteBaking && !p.gold &&
+              TRAIL_SPRITE_KINDS[p.kind] &&
+              drawTrailSprite(p)) return;
           /* p.gold = bentuk PRESTIGE hasil fusion: evolusi unik
              sesuai tema trail-nya, BUKAN recolor emas generik
              (Kathleen: salju difusion jangan jadi emas).
@@ -15210,6 +15310,12 @@
           (1 + clamp(pl.vy / Math.max(1, maxFall), 0, 1) *
            charWeight(id).mass * 0.55);
         versusEmitTrail(pl, true);
+        /* tap khas versus: versi ramping per lane, basic
+           Ambalamuse tetap polos, dial/CD versus utuh */
+        spawnTapKhas(pl.char, pl.x, pl.y,
+                     charH * pl.char.drawH * PLAY_CHAR_SCALE *
+                       clamp(versusLaneH() / 430, 0.72, 0.90),
+                     pl.lane);
         if (!silent) {
           withVersusPlayer(pl, function () { playVoiceLine(); });
         }
@@ -15704,6 +15810,7 @@
         playH = laneH;
         drawBackground();
         drawPolishAmbientBack();
+        drawMiniWorldEvent(pl.char, 0, laneH, true);
         /* ground shadow in lane space */
         var localY = pl.y - laneTop;
         var heightFrac = clamp(1 - (laneH - 5 - localY) /
@@ -15749,6 +15856,7 @@
            Reza Kecap + partikel semburan kecapnya (dulu
            versus cuma binary/fx/bubble, trailFx hilang) */
         drawTrailFx();
+        drawTapKhas(pl.lane);
         drawVersusBird(pl);
         if (pl.char.id === 'mas-amba' && (pl.rope || pl.ropeRel)) {
           withVersusPlayer(pl, function () {
@@ -18859,16 +18967,16 @@
         /* FALLOFF core->luar: wavefront dalam paling
            tebal+terang, tengah bold, luar menipis+memudar */
         mythicFxRing(cx, cy, dh * 1.02, '#dffcff',
-                     Math.max(10, dh * 0.125), 0.46, 0.88);
-        mythicFxRing(cx, cy, dh * 1.44, '#5eead4',
-                     Math.max(8, dh * 0.095), 0.54, 0.80, true);
+                     Math.max(5, dh * 0.06), 0.46, 0.7);
+        mythicFxRing(cx, cy, dh * 1.28, '#5eead4',
+                     Math.max(5, dh * 0.055), 0.80, 0.80, true);
         mythicFxRing(cx, cy, dh * 1.92, '#f5c86b',
-                     Math.max(5, dh * 0.055), 0.60, 0.45);
+                     Math.max(3, dh * 0.032), 0.60, 0.38);
         if (mythicFx.beams.length >= 4) mythicFx.beams.shift();
         mythicFx.beams.push({ x: bird.x + dw * 0.30, y: cy,
           len: dw * 3.2, w: dh * 0.58, age: 0, maxLife: 0.36 });
-        mythicFxShards(cx, cy, 26, 350);
-        burst(cx, cy, 16, '#a5f3fc', 230, 0.55);
+        mythicFxShards(cx, cy, 15, 330);
+        burst(cx, cy, 10, '#a5f3fc', 220, 0.5);
         shakeT = Math.max(shakeT, 0.10);
         tone(180, 60, 0.16, 'sawtooth', 0.10);
         tone(1174, 1760, 0.14, 'triangle', 0.07, 0.02);
@@ -18885,13 +18993,13 @@
       function mythicSkillImpactFx() {
         var dh = charDrawH() * birdScale;
         mythicFxRing(bird.x, bird.y, dh * 1.10, '#ffffff',
-                     Math.max(10, dh * 0.12), 0.58, 0.95);
-        mythicFxRing(bird.x, bird.y, dh * 1.60, '#22d3ee',
-                     Math.max(8, dh * 0.09), 0.68, 0.82, true);
+                     Math.max(5, dh * 0.06), 0.58, 0.75);
+        mythicFxRing(bird.x, bird.y, dh * 1.42, '#22d3ee',
+                     Math.max(5, dh * 0.055), 0.92, 0.82, true);
         mythicFxRing(bird.x, bird.y, dh * 2.14, '#f5c86b',
-                     Math.max(5, dh * 0.055), 0.78, 0.45);
-        mythicFxShards(bird.x, bird.y, 38, 420);
-        burst(bird.x, bird.y, 22, '#5eead4', 290, 0.7);
+                     Math.max(3, dh * 0.032), 0.78, 0.38);
+        mythicFxShards(bird.x, bird.y, 24, 400);
+        burst(bird.x, bird.y, 14, '#5eead4', 280, 0.65);
         shakeT = Math.max(shakeT, 0.18);
         tone(220, 880, 0.28, 'sawtooth', 0.07);
         tone(1568, 2349, 0.30, 'triangle', 0.06, 0.10);
@@ -18951,8 +19059,8 @@
         mythicFxRing(cx, kursorPet.destY,
                      Math.max(76, ob.w * 1.2), '#ffffff',
                      10, 0.52, 0.95);
-        mythicFxRing(cx, gapC, Math.max(110, ob.w * 1.65),
-                     '#5eead4', 7, 0.66, 0.55, true);
+        mythicFxRing(cx, gapC, Math.max(96, ob.w * 1.45),
+                     '#5eead4', 4, 0.80, 0.55, true);
         mythicFxShards(cx, Math.max(12, ob.gapTop - 12),
                        18, 320);
         mythicFxShards(cx, Math.min(playH - 12,
@@ -19237,6 +19345,293 @@
         ctx.restore();
         ctx.globalAlpha = 1;
       }
+      /* ===== SHOCKWAVE MANDALA BINARY MYTHIC =====
+         Referensi Kathleen 2026-12-16 (4 frame): isi
+         shockwave BUKAN partikel biasa — digit 0/1 itu
+         sendiri yg menyusun gelombang mandala: cincin
+         binary berlapis membentuk kelopak bunga 8,
+         petir bercabang dari inti atom, mekar penuh
+         (frame 3 kontras navy-ungu-cyan) lalu buyar
+         jadi serpihan binary (frame 4). TIPIS ELEGAN:
+         linework + digit saja, cakram nyaris bening,
+         tengah kosong — hero/obstacle/gap tetap kebaca.
+         Sprite di-prerender sekali (640px), per frame
+         cuma drawImage skala+rotasi: murah di HP. */
+      var mythicMandalaCache = null;
+      function mythicMandalaSprite() {
+        if (mythicMandalaCache) return mythicMandalaCache;
+        var S = 640, c = S / 2, R = S * 0.47;
+        var cv = document.createElement('canvas');
+        cv.width = S; cv.height = S;
+        var g = cv.getContext('2d');
+        var seed = 1234567;
+        function rnd() {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          return seed / 0x7fffffff;
+        }
+        function petalPath(rad, amp, petals, rot) {
+          g.beginPath();
+          for (var i = 0; i <= 160; i++) {
+            var th = i / 160 * Math.PI * 2;
+            var rr = rad * (1 + amp *
+              Math.cos(th * petals + rot));
+            var px = c + Math.cos(th) * rr;
+            var py = c + Math.sin(th) * rr;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+        }
+        /* cakram biru nyaris bening, tepi bergelombang */
+        var disc = g.createRadialGradient(c, c, R * 0.05,
+                                          c, c, R);
+        disc.addColorStop(0, 'rgba(125,211,252,0.05)');
+        disc.addColorStop(0.55, 'rgba(59,130,246,0.08)');
+        disc.addColorStop(0.85, 'rgba(14,165,233,0.05)');
+        disc.addColorStop(1, 'rgba(14,165,233,0)');
+        petalPath(R * 0.97, 0.035, 9, 0.4);
+        g.fillStyle = disc; g.fill();
+        /* moire halus: cincin tipis berlapis di tepi */
+        for (var mi = 0; mi < 0; mi++) {
+          g.globalAlpha = 0.035 + 0.03 * (mi % 3);
+          g.strokeStyle = mi % 2 ? '#38bdf8' : '#a5f3fc';
+          g.lineWidth = 1.1;
+          petalPath(R * (0.80 + mi * 0.014), 0.03, 9,
+                    mi * 0.06);
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+        /* siluet kelopak navy TIPIS (kontras frame 3,
+           bukan blok opak): cuma garis gelap dobel */
+        [[0.72, 0.15, 'rgba(8,10,60,0.40)', 4]
+        ].forEach(function (L) {
+          petalPath(R * L[0], L[1], 8, 0);
+          g.strokeStyle = L[2]; g.lineWidth = L[3];
+          g.stroke();
+        });
+        /* PETIR bercabang dari inti ke tepi */
+        for (var b = 0; b < 6; b++) {
+          var ba = b / 6 * Math.PI * 2 + rnd() * 0.35;
+          var pts = [[c, c]];
+          var steps = 7;
+          for (var st = 1; st <= steps; st++) {
+            var fr = st / steps;
+            var rad2 = R * (0.14 + fr * 0.82);
+            var off = (rnd() - 0.5) * R * 0.13 *
+                      Math.sin(fr * Math.PI);
+            pts.push([c + Math.cos(ba) * rad2 -
+                      Math.sin(ba) * off,
+                      c + Math.sin(ba) * rad2 +
+                      Math.cos(ba) * off]);
+          }
+          [ ['rgba(56,189,248,0.42)', 3.4],
+            ['rgba(255,255,255,0.88)', 1.5] ].forEach(
+            function (pass) {
+              g.strokeStyle = pass[0];
+              g.lineWidth = pass[1];
+              g.lineJoin = 'round'; g.lineCap = 'round';
+              g.beginPath();
+              pts.forEach(function (pt, pi) {
+                if (pi === 0) g.moveTo(pt[0], pt[1]);
+                else g.lineTo(pt[0], pt[1]);
+              });
+              g.stroke();
+            });
+          /* cabang kecil di tengah bolt */
+          var mid = pts[4];
+          var bra = ba + (b % 2 ? 0.85 : -0.85);
+          g.strokeStyle = 'rgba(165,243,252,0.8)';
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(mid[0], mid[1]);
+          g.lineTo(mid[0] + Math.cos(bra) * R * 0.16,
+                   mid[1] + Math.sin(bra) * R * 0.16);
+          g.lineTo(mid[0] + Math.cos(bra + 0.4) * R * 0.24,
+                   mid[1] + Math.sin(bra + 0.4) * R * 0.24);
+          g.stroke();
+        }
+        /* CINCIN BINARY: digit 0/1 menyusun gelombang —
+           radius digit ikut modulasi kelopak mandala,
+           jadi 0/1-nya sendiri yg membentuk bunga */
+        var binCols = ['#67e8f9', '#2dd4bf', '#a5f3fc',
+                       '#38bdf8', '#e0faff'];
+        [[0.90, 0.09, 40], [0.72, 0.13, 36],
+         [0.55, 0.17, 32]].forEach(function (ring, ri) {
+          var rad3 = R * ring[0], amp = ring[1];
+          var fs = ring[2];
+          var count = Math.floor(Math.PI * 2 * rad3 /
+                                 (fs * 1.08));
+          g.font = '700 ' + fs + 'px "IBM Plex Mono", monospace';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          for (var i = 0; i < count; i++) {
+            var th = i / count * Math.PI * 2;
+            var rr3 = rad3 * (1 + amp *
+                      Math.cos(th * 8 + ri * 0.35));
+            var px = c + Math.cos(th) * rr3;
+            var py = c + Math.sin(th) * rr3;
+            g.save();
+            g.translate(px, py);
+            g.rotate(th + Math.PI / 2);
+            g.globalAlpha = 0.72 + rnd() * 0.28;
+            g.fillStyle = binCols[(i + ri) % binCols.length];
+            g.fillText(rnd() < 0.5 ? '0' : '1', 0, 0);
+            g.restore();
+          }
+        });
+        g.globalAlpha = 1;
+        /* garis kelopak terang tipis di atas binary */
+        [[0.82, 0.11, '#a5f3fc', 2.2],
+         [0.63, 0.15, '#a78bfa', 2.0]].forEach(
+          function (L) {
+            petalPath(R * L[0], L[1], 8, 0);
+            g.strokeStyle = L[2]; g.lineWidth = L[3];
+            g.globalAlpha = 0.7; g.stroke();
+          });
+        g.globalAlpha = 1;
+        /* loop kelopak kecil mengelilingi inti */
+        for (var lp = 0; lp < 0; lp++) {
+          var la = lp / 8 * Math.PI * 2;
+          g.save();
+          g.translate(c + Math.cos(la) * R * 0.30,
+                      c + Math.sin(la) * R * 0.30);
+          g.rotate(la);
+          g.strokeStyle = 'rgba(103,232,249,0.55)';
+          g.lineWidth = 1.8;
+          g.beginPath();
+          g.ellipse(0, 0, R * 0.11, R * 0.05, 0, 0,
+                    Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
+        /* jari-jari binary keluar tepi (frame 3) */
+        g.font = '700 30px "IBM Plex Mono", monospace';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (var sp = 0; sp < 8; sp++) {
+          var sa = sp / 8 * Math.PI * 2 + 0.19;
+          for (var k = 0; k < 2; k++) {
+            var sr = R * (0.94 + k * 0.045);
+            g.save();
+            g.translate(c + Math.cos(sa) * sr,
+                        c + Math.sin(sa) * sr);
+            g.rotate(sa + Math.PI / 2);
+            g.globalAlpha = 0.85 - k * 0.25;
+            g.fillStyle = k % 2 ? '#67e8f9' : '#e0faff';
+            g.fillText(rnd() < 0.5 ? '0' : '1', 0, 0);
+            g.restore();
+          }
+        }
+        g.globalAlpha = 1;
+        /* INTI ATOM: 3 orbit elips + core putih kecil */
+        [0, Math.PI / 3, -Math.PI / 3].forEach(
+          function (rot, oi) {
+            g.save();
+            g.translate(c, c); g.rotate(rot);
+            g.strokeStyle = oi === 0
+              ? 'rgba(255,255,255,0.95)'
+              : 'rgba(103,232,249,0.9)';
+            g.lineWidth = 2.2;
+            g.beginPath();
+            g.ellipse(0, 0, R * 0.17, R * 0.065, 0, 0,
+                      Math.PI * 2);
+            g.stroke();
+            g.restore();
+          });
+        var core = g.createRadialGradient(c, c, 0, c, c,
+                                          R * 0.085);
+        core.addColorStop(0, 'rgba(255,255,255,0.95)');
+        core.addColorStop(0.35, 'rgba(165,243,252,0.85)');
+        core.addColorStop(1, 'rgba(34,211,238,0)');
+        g.fillStyle = core;
+        g.beginPath(); g.arc(c, c, R * 0.085, 0,
+                             Math.PI * 2); g.fill();
+        /* flare salib ungu-cyan tipis (frame 3) */
+        [[0, 'rgba(167,139,250,0.75)'],
+         [Math.PI / 2, 'rgba(103,232,249,0.65)']].forEach(
+          function (fl) {
+            var fx = Math.cos(fl[0]) * R * 0.98;
+            var fy = Math.sin(fl[0]) * R * 0.98;
+            var lg = g.createLinearGradient(c - fx, c - fy,
+                                            c + fx, c + fy);
+            lg.addColorStop(0, 'rgba(0,0,0,0)');
+            lg.addColorStop(0.5, fl[1]);
+            lg.addColorStop(1, 'rgba(0,0,0,0)');
+            g.strokeStyle = lg; g.lineWidth = 2.4;
+            g.beginPath();
+            g.moveTo(c - fx, c - fy);
+            g.lineTo(c + fx, c + fy);
+            g.stroke();
+          });
+        mythicMandalaCache = cv;
+        return cv;
+      }
+      /* gambar mandala 4 fase referensi: lahir kecil
+         (f1) -> mekar (f2) -> puncak kontras (f3) ->
+         buyar serpihan (f4, slice bergeser + digit
+         lepas beterbangan keluar). Alpha ditahan tipis
+         elegan, tidak nutup hero/obstacle/gap. */
+      function drawMythicMandala(rg, rp, rr2) {
+        var spr = mythicMandalaSprite();
+        var size = rr2 * 1.52;
+        var alpha = rp < 0.10 ? rp / 0.10
+          : rp > 0.72 ? Math.max(0, 1 - (rp - 0.72) / 0.28)
+          : 1;
+        alpha *= 0.88;
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.translate(rg.x, rg.y);
+        ctx.rotate(rg.seed * 0.12 + rg.age * 0.5);
+        if (rp <= 0.72) {
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(spr, -size / 2, -size / 2,
+                        size, size);
+          /* kilau puncak frame 3: pass additive tipis */
+          if (rp > 0.38 && rp < 0.72) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = alpha * 0.20 *
+              Math.sin((rp - 0.38) / 0.34 * Math.PI);
+            var s2 = size * 0.94;
+            ctx.drawImage(spr, -s2 / 2, -s2 / 2, s2, s2);
+          }
+        } else {
+          /* frame 4 buyar: irisan horizontal bergeser
+             acak makin jauh + alpha per irisan beda */
+          var dp = (rp - 0.72) / 0.28;
+          var strips = 16;
+          var sh = spr.height / strips;
+          var dh2 = size / strips;
+          for (var i = 0; i < strips; i++) {
+            var jitter = Math.sin(i * 12.9898 +
+                                  rg.seed * 7.3);
+            var off = jitter * dp * size * 0.16;
+            ctx.globalAlpha = alpha *
+              (0.55 + 0.45 * Math.abs(
+                Math.sin(i * 3.7 + rg.seed)));
+            ctx.drawImage(spr, 0, i * sh, spr.width, sh + 1,
+              -size / 2 + off, -size / 2 + i * dh2,
+              size, dh2 + 1);
+          }
+          /* digit lepas beterbangan keluar dari mandala */
+          ctx.font = '700 ' + Math.max(10,
+            Math.round(size * 0.045)) +
+            'px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (var dgi = 0; dgi < 22; dgi++) {
+            var da = dgi / 22 * Math.PI * 2 +
+                     Math.sin(dgi * 7.1 + rg.seed) * 0.2;
+            var dr = size * (0.34 + dp * 0.30) *
+              (0.8 + 0.35 * Math.abs(
+                Math.sin(dgi * 3.3 + rg.seed)));
+            ctx.globalAlpha = alpha * 0.9;
+            ctx.fillStyle = dgi % 2 ? '#67e8f9' : '#e0faff';
+            ctx.fillText(dgi % 3 ? '0' : '1',
+              Math.cos(da) * dr, Math.sin(da) * dr);
+          }
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
       function drawMythicFx() {
         if (typeof mythicEquipped !== 'function' ||
             !mythicEquipped(selectedChar)) return;
@@ -19255,14 +19650,14 @@
              + arc radio menutup ke chest core, makin
              tebal makin dekat impact */
           drawMythicEmWave(bird.x + dw * 0.14, bird.y, ar,
-            4 + 7 * ap, '#5eead4', 0.45 + 0.55 * ap,
-            mythicTapElapsed() * 30, 7, (4 + 7 * ap) * 0.45);
+            2.2 + 3.6 * ap, '#5eead4', 0.32 + 0.42 * ap,
+            mythicTapElapsed() * 30, 7, (2.2 + 3.6 * ap) * 0.45);
           drawMythicRadioArcs(bird.x + dw * 0.14, bird.y,
-            ar * 1.05, 4 + 7 * ap, 0.35 + 0.6 * ap,
+            ar * 1.05, 2.2 + 3.6 * ap, 0.26 + 0.44 * ap,
             mythicTapElapsed() * 30);
           ctx.save();
-          ctx.globalAlpha = 0.4 + 0.6 * ap;
-          ctx.font = '700 ' + Math.round(dh * 0.34) +
+          ctx.globalAlpha = 0.30 + 0.45 * ap;
+          ctx.font = '700 ' + Math.round(dh * 0.26) +
             'px "IBM Plex Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -19296,22 +19691,22 @@
           var disc = ctx.createRadialGradient(bm.x, bm.y,
             0, bm.x, bm.y, bw2 * 0.58);
           disc.addColorStop(0, 'rgba(255,255,255,' +
-            (0.8 * bAlpha) + ')');
+            (0.55 * bAlpha) + ')');
           disc.addColorStop(0.45, 'rgba(94,234,212,' +
-            (0.5 * bAlpha) + ')');
+            (0.34 * bAlpha) + ')');
           disc.addColorStop(1, 'rgba(245,200,107,0)');
           ctx.fillStyle = disc;
           ctx.beginPath();
           ctx.arc(bm.x, bm.y, bw2 * 0.58, 0, Math.PI * 2);
           ctx.fill();
           var strands = [
-            { col: '#04202e', w: 0.46, a: 0.40, ph: 0,
+            { col: '#04202e', w: 0.30, a: 0.32, ph: 0,
               amp: 0.50 },
-            { col: '#5eead4', w: 0.32, a: 1, ph: 0,
+            { col: '#5eead4', w: 0.20, a: 0.92, ph: 0,
               amp: 0.50 },
-            { col: '#22d3ee', w: 0.25, a: 0.9,
+            { col: '#22d3ee', w: 0.16, a: 0.85,
               ph: Math.PI, amp: 0.50 },
-            { col: '#f5c86b', w: 0.17, a: 0.85,
+            { col: '#f5c86b', w: 0.11, a: 0.8,
               ph: Math.PI / 2, amp: 0.30 }];
           for (var st = 0; st < strands.length; st++) {
             var sd = strands[st];
@@ -19351,13 +19746,13 @@
           bg.addColorStop(1, 'rgba(245,200,107,0)');
           ctx.globalAlpha = 1;
           ctx.strokeStyle = bg;
-          ctx.lineWidth = Math.max(2.5, bw2 * 0.15);
+          ctx.lineWidth = Math.max(1.8, bw2 * 0.09);
           ctx.beginPath();
           ctx.moveTo(bm.x, bm.y);
           ctx.lineTo(bm.x + bl, bm.y);
           ctx.stroke();
           /* partikel data nempel puncak gelombang */
-          ctx.font = '700 ' + Math.round(bw2 * 0.34) +
+          ctx.font = '700 ' + Math.round(bw2 * 0.26) +
             'px "IBM Plex Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -19375,7 +19770,7 @@
               Math.pow(1 - dt2, 0.8));
           }
           ctx.globalAlpha = bAlpha * 0.9;
-          ctx.font = '700 ' + Math.round(bw2 * 0.46) +
+          ctx.font = '700 ' + Math.round(bw2 * 0.30) +
             'px "IBM Plex Mono", monospace';
           ctx.fillStyle = '#f5c86b';
           ctx.fillText('{>}', bm.x + bl * 0.97, bm.y);
@@ -19416,60 +19811,21 @@
              ring main biar gelombang kebaca, bukan sarang
              garis nutupin hero. */
           var rAmp = rWidth * 0.42 * (0.45 + 0.55 * tFall);
+          if (rg.main) {
+            /* shockwave utama = MANDALA BINARY referensi
+               Kathleen, tipis elegan (drawMythicMandala);
+               echo EM/radio tebal lama mati di ring ini
+               biar tidak nutup hero/obstacle/gap */
+            drawMythicMandala(rg, rp, rr2);
+            continue;
+          }
           drawMythicEmWave(rg.x, rg.y, rr2 * 1.16,
-            Math.max(2, rWidth * 0.42), rg.col,
-            rAlpha * rg.alpha * 0.38, phase - 1.4, 7,
+            Math.max(1.6, rWidth * 0.34), rg.col,
+            rAlpha * rg.alpha * 0.30, phase - 1.4, 7,
             rAmp * 0.45);
           drawMythicEmWave(rg.x, rg.y, rr2,
-            Math.max(2.5, rWidth), rg.col,
-            rAlpha * rg.alpha, phase, 7, rAmp);
-          if (!rg.main) continue;
-          /* echo interferensi: frekuensi 11, fase jalan
-             berlawanan, moire halus lawan wavefront utama */
-          drawMythicEmWave(rg.x, rg.y, rr2 * 0.84,
-            Math.max(2, rWidth * 0.42), '#a5f3fc',
-            rAlpha * 0.4, -phase * 1.3, 11, rAmp * 0.55);
-          /* arc radio bertingkat menghadap depan */
-          drawMythicRadioArcs(rg.x, rg.y, rr2 * 1.04,
-            rWidth, rAlpha * 0.9, phase);
-          /* garis medan EM radial di puncak sine:
-             vektor pendek bergantian arah */
-          ctx.save();
-          ctx.lineCap = 'round';
-          for (var fk = 0; fk < 10; fk++) {
-            var fth = fk / 10 * Math.PI * 2;
-            var fr = rr2 + Math.sin(fth * 7 - phase) * rAmp;
-            var fx = rg.x + Math.cos(fth) * fr;
-            var fy = rg.y + Math.sin(fth) * fr * 0.84;
-            var fDir = fk % 2 ? 1 : -1;
-            var fLen = rWidth * 1.05 * (0.5 + 0.5 * tFall);
-            ctx.globalAlpha = rAlpha * 0.75;
-            ctx.strokeStyle = fk % 2 ? '#f5c86b' : '#ffffff';
-            ctx.lineWidth = Math.max(2, rWidth * 0.28);
-            ctx.beginPath();
-            ctx.moveTo(fx - Math.sin(fth) * fLen * 0.5 * fDir,
-                       fy + Math.cos(fth) * fLen * 0.5 * fDir);
-            ctx.lineTo(fx + Math.sin(fth) * fLen * 0.5 * fDir,
-                       fy - Math.cos(fth) * fLen * 0.5 * fDir);
-            ctx.stroke();
-          }
-          /* partikel data nempel wavefront, ikut merambat */
-          ctx.font = '700 ' + Math.round(Math.max(11,
-            rWidth * 1.05)) + 'px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          var wGlyphs = ['1', '0', '{', '>', '}', '1'];
-          for (var wg = 0; wg < wGlyphs.length; wg++) {
-            var wth = phase * 0.12 + wg * Math.PI / 3;
-            var wr = rr2 + Math.sin(wth * 7 - phase) * rAmp;
-            ctx.globalAlpha = rAlpha * 0.9;
-            ctx.fillStyle = wg % 2 ? '#f5c86b' : '#ffffff';
-            ctx.fillText(wGlyphs[wg],
-              rg.x + Math.cos(wth) * wr,
-              rg.y + Math.sin(wth) * wr * 0.84);
-          }
-          ctx.restore();
-          ctx.globalAlpha = 1;
+            Math.max(2, rWidth * 0.8), rg.col,
+            rAlpha * rg.alpha * 0.85, phase, 7, rAmp);
         }
         /* scanline WORLD REWRITE menyapu ke depan +
            obstacle depan retak prismatic */
@@ -29559,16 +29915,26 @@
         } else if (id === 'lord-reza') {
           var ob = nextObstacleAhead();
           if (ob) {
-            ctx.strokeStyle = hexA(def.color, pulse);
-            ctx.lineWidth = 2;
-            ctx.setLineDash([7, 6]);
-            [true, false].forEach(function (isTop) {
-              silhouettePath(ob, isTop,
-                obstacleProfile('stream', obstacleVariantOf(ob, isTop),
-                                isTop, obstacleSeedOf(ob, isTop)), 4);
-              ctx.stroke();
-            });
-            ctx.setLineDash([]);
+            /* AKAR garis titik potong ungu King Eja (1175):
+               preview MUTE menggambar silhouette putus-putus
+               profil 'stream' (kotak alert) di atas pilar
+               istana berprofil legend — garis potong ungu di
+               tiap obstacle. Profil sekarang ikut tema asli,
+               dan buat King Eja garisnya dimatikan total
+               (label DIMUTE di celah tetap jadi telegraph). */
+            if (!kingEjaEquipped(selectedChar)) {
+              ctx.strokeStyle = hexA(def.color, pulse);
+              ctx.lineWidth = 2;
+              ctx.setLineDash([7, 6]);
+              [true, false].forEach(function (isTop) {
+                silhouettePath(ob, isTop,
+                  obstacleProfile(obstacleThemeNow(),
+                                  obstacleVariantOf(ob, isTop),
+                                  isTop, obstacleSeedOf(ob, isTop)), 4);
+                ctx.stroke();
+              });
+              ctx.setLineDash([]);
+            }
             drawGhostLabel('✕ DIMUTE', ob.x + ob.w / 2,
                            (ob.gapTop + ob.gapBottom) / 2,
                            def.color, 0.95);
@@ -31787,7 +32153,7 @@
               (bi * 5 + Math.floor(uiTime / 4)) %
               CHAT_WORDS.length];
             ctx.font = '600 10.5px "IBM Plex Mono", monospace';
-            var bw2 = ctx.measureText(bWord).width + 22;
+            var bw2 = textMeasure(bWord).w + 22;
             /* bubble utuh di dalam layar, tidak kepotong
                tepi walau username+chat panjang */
             bx = clamp(bx, bw2 / 2 + 6, W - bw2 / 2 - 6);
@@ -31954,11 +32320,11 @@
                biar tidak pernah kepotong tepi panel */
             var nameTxt = (cName.length > 11
               ? cName.slice(0, 11) : cName) + ': ';
-            var nameW = ctx.measureText(nameTxt).width;
+            var nameW = textMeasure(nameTxt).w;
             var wordMax = chatW - 34 - nameW;
             var wordTxt = cWord;
             while (wordTxt.length > 3 &&
-                   ctx.measureText(wordTxt).width > wordMax) {
+                   textMeasure(wordTxt).w > wordMax) {
               wordTxt = wordTxt.slice(0, -1);
             }
             if (wordTxt !== cWord) wordTxt += '…';
@@ -32029,7 +32395,7 @@
         ctx.font = '700 ' + msFont +
           'px "Plus Jakarta Sans", system-ui, sans-serif';
         while (msFont > 8.5 &&
-               ctx.measureText(msTitle).width >
+               textMeasure(msTitle).w >
                  msW - 122) { /* EQ selalu tampil: judul tidak nabrak bar EQ */
           msFont -= 0.5;
           ctx.font = '700 ' + msFont +
@@ -32038,7 +32404,7 @@
         /* judul dipotong … kalau font minimum pun masih
            nabrak bar EQ di kanan */
         while (msTitle.length > 4 &&
-               ctx.measureText(msTitle).width > msW - 122) {
+               textMeasure(msTitle).w > msW - 122) {
           msTitle = msTitle.slice(0, -1);
         }
         if (msTitle.length <
@@ -32077,7 +32443,7 @@
           'TEMPE GORENG UNTUK SEMUA  •  ' +
           'LORD SANTAI, CHAT SPAM  •  ';
         ctx.font = '700 11.5px "IBM Plex Mono", monospace';
-        var tickW = ctx.measureText(tickTxt).width;
+        var tickW = textMeasure(tickTxt).w;
         var tickOff = -wrapSpan(uiTime * 92, tickW);
         ctx.fillStyle = '#e9d5ff';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -37255,6 +37621,810 @@
         ctx.restore();
       }
 
+      /* ============================================================
+         PENGGANTI AURA (build 1175, port persis dari playtest
+         bareng shockwave Mythic binary mandala)
+         Spesifikasi koreksi 2026-12-16: TIDAK ada aura ring
+         persisten. Yang hidup cuma (a) tap khas per karakter/skin
+         0,35-0,6 detik dari socket logisnya, lalu hilang bersih,
+         dan (b) mini world event ambient 2,5-5 detik di BELAKANG
+         gameplay (opacity rendah, hitbox/skor/kecepatan utuh,
+         tidak spawn mengganggu jalur gap).
+         Basic Ambalamuse POLOS TOTAL: tanpa tap effect apa pun.
+         Mythic: shockwave binary mandala existing saja, tap khas
+         tidak didobel. Ukuran semua elemen turunan satu rumus
+         dari tinggi hero tampil (tapKhasUnit). Particle cap
+         adaptif portrait/landscape/versus/reduced-motion.
+         Tap instan 1172 / cooldown repeat 1173 / dial kaca 1174
+         tidak disentuh: spawn dipanggil SESUDAH vy tap diset,
+         efek digambar di belakang hero + di belakang HUD/dial. */
+      var tapKhasFx = [];
+      var miniWorldEv = { key: '', next: 4.2, t: 0, dur: 4,
+                          seed: 1, count: 0 };
+      function tapKhasUnit(heroH) {
+        return clamp(heroH / 110, 0.5, 1.35);
+      }
+      function tapKhasCap(versusLane) {
+        var cap = versusLane ? 40 : (W > playH ? 72 : 60);
+        if (typeof polishReducedMotion !== 'undefined' &&
+            polishReducedMotion) cap = Math.floor(cap / 2);
+        return cap;
+      }
+      function tapKhasVariantId(c) {
+        if (!c || typeof variantFor !== 'function') return '';
+        var v = variantFor(c);
+        return v ? v.id : '';
+      }
+      /* profil tap khas: kind glyph + socket (fraksi tinggi hero,
+         x+ = depan arah terbang, y+ = bawah) + warna sumber.
+         null = polos (basic Ambalamuse, Mythic existing). */
+      function tapKhasProfile(c) {
+        if (!c) return null;
+        var vid = tapKhasVariantId(c);
+        var id = c.id;
+        if (id === 'ambalamuse') {
+          if (vid === 'mythic-ambalamuse') return null;
+          if (vid === 'legend-ambalamuse') {
+            return { kind: 'cursor', sx: 0.34, sy: -0.20,
+                     col: '#5eead4', col2: '#f5c86b',
+                     label: 'klik cursor crystal + binary kecil' };
+          }
+          return null; /* basic polos total */
+        }
+        if (id === 'iwak-tempe') {
+          return vid === 'legend-iwak-tempe'
+            ? { kind: 'splash-deep', sx: -0.16, sy: 0.34,
+                col: '#22d3ee', col2: '#f5c86b',
+                label: 'splash navy-teal + foam + sisik emas' }
+            : { kind: 'splash', sx: -0.10, sy: 0.32,
+                col: '#7dd3fc', col2: '#f5d90a',
+                label: 'splash danau + bubble + remah tempe' };
+        }
+        if (id === 'ambacong') {
+          return vid === 'legend-ambacong'
+            ? { kind: 'kuburan-mist', sx: -0.06, sy: 0.36,
+                col: '#2dd4bf', col2: '#f5c86b',
+                label: 'mist teal-hitam + serpih nisan + api lilin' }
+            : { kind: 'bamboo-leaf', sx: -0.06, sy: 0.34,
+                col: '#a3b18a', col2: '#d8e2c8',
+                label: 'daun bambu kering + mist hijau-abu' };
+        }
+        if (id === 'ambalanak') {
+          if (vid === 'legend-ambalanak-ratu') {
+            return { kind: 'ratu-petal', sx: 0.10, sy: 0.30,
+                     col: '#fef3c7', col2: '#fde68a',
+                     label: 'kelopak kamboja + kunang pucat' };
+          }
+          if (vid === 'legend-ambalanak-putri') {
+            return { kind: 'putri-mist', sx: -0.12, sy: 0.28,
+                     col: '#bfdbfe', col2: '#f8fafc',
+                     label: 'mist silver-biru + melati + sabit kecil' };
+          }
+          if (vid === 'season-ambalanak-naga-iblis') {
+            return { kind: 'gerhana-feather', sx: -0.14, sy: 0.28,
+                     col: '#f87171', col2: '#7f1d1d',
+                     label: 'bara naga iblis + mist kuburan' };
+          }
+          return { kind: 'kamboja', sx: -0.10, sy: 0.30,
+                   col: vid === 'var-ambalanak' ? '#fca5a5' : '#f8fafc',
+                   col2: '#fde68a',
+                   label: 'mist putih tipis + kelopak kamboja' };
+        }
+        if (id === 'ambatron') {
+          return { kind: 'packet', sx: -0.30, sy: -0.02,
+                   col: vid === 'var-ambatron' ? '#3ddc84' : '#38bdf8',
+                   col2: '#a5f3fc',
+                   label: 'packet/circuit spark + hex bolt mini' };
+        }
+        if (id === 'hambatuhan') {
+          return { kind: 'cloud-feather', sx: -0.08, sy: 0.36,
+                   col: '#ffffff', col2: '#f5c86b',
+                   label: 'kepulan awan putih-emas + bulu ujung emas' };
+        }
+        if (id === 'mas-amba') {
+          return { kind: 'mountain', sx: -0.24, sy: 0.30,
+                   col: '#a5d66d', col2: '#e0f2fe',
+                   label: 'mist gunung + daun + kristal salju' };
+        }
+        if (id === 'lord-reza') {
+          if (vid === 'legend-lord-reza') {
+            return { kind: 'chat-royal', sx: 0.30, sy: -0.34,
+                     col: '#f5c86b', col2: '#f43f5e',
+                     label: 'chat W royal + stempel AUDIT + koin' };
+          }
+          return { kind: 'chat-w', sx: 0.30, sy: -0.34,
+                   col: vid === 'var-lord-reza' ? '#e879f9' : '#c084fc',
+                   col2: '#ffffff',
+                   label: 'chat bubble W + alert stream kecil' };
+        }
+        if (id === 'milos') {
+          return { kind: 'disco', sx: -0.20, sy: 0.34,
+                   col: '#ff8fa3', col2: '#ffd166',
+                   label: 'disco light pulse + bintang + confetti' };
+        }
+        if (id === 'suki-liar') {
+          if (vid === 'legend-suki-gerhana') {
+            return { kind: 'gerhana-feather', sx: -0.22, sy: 0.30,
+                     col: '#f87171', col2: '#1f2937',
+                     label: 'bulu gagak terbakar + ember merah-hitam' };
+          }
+          if (vid === 'legend-suki-liar') {
+            return { kind: 'raja-api', sx: -0.22, sy: 0.34,
+                     col: '#38bdf8', col2: '#ffd166',
+                     label: 'api biru-emas tipis + serpih armor' };
+          }
+          return { kind: 'dust-hoof', sx: -0.26, sy: 0.36,
+                   col: '#d6b48a', col2: '#fde68a',
+                   label: 'debu jalan + spark tapal kuda' };
+        }
+        if (id === 'sepuh-sakti') {
+          return { kind: 'dupa', sx: 0.22, sy: 0.30,
+                   col: vid ? '#f5c86b' : '#cbd5e1', col2: '#a3b18a',
+                   label: 'asap dupa melingkar + daun kering + debu' };
+        }
+        if (id === 'reza-kecap') {
+          return { kind: 'kecap-drop', sx: -0.32, sy: -0.28,
+                   col: '#3b1d0e', col2: '#8a5a2b',
+                   label: 'tetes kecap glossy dari hose backpack + kedelai' };
+        }
+        if (id === 'bang-laso' || id === 'bang-laso-clone') {
+          return { kind: 'weld-spark', sx: 0.34, sy: 0.10,
+                   col: vid === 'var-bang-laso-antariksa'
+                     ? '#c084fc' : '#ffb347', col2: '#fff7ed',
+                   label: 'percik las dari ujung stang' };
+        }
+        if (id === 'mang-ketel' || id === 'mang-ketel-clone') {
+          return { kind: 'steam', sx: 0.30, sy: -0.16,
+                   col: '#f8fafc', col2: '#f5c86b',
+                   label: 'uap dari corong ketel' };
+        }
+        if (id === 'king-fuad') {
+          return { kind: 'steam', sx: -0.34, sy: 0.16,
+                   col: '#e2e8f0', col2: '#f5c86b',
+                   label: 'hembusan jetpack' };
+        }
+        return { kind: 'mote', sx: -0.20, sy: 0.28,
+                 col: c.accent || '#f5c86b', col2: '#ffffff',
+                 label: 'residual tematik singkat' };
+      }
+      function spawnTapKhas(c, x, y, heroH, lane) {
+        var prof = tapKhasProfile(c);
+        if (!prof) return 0; /* basic polos / Mythic existing */
+        var u = tapKhasUnit(heroH);
+        var versusLane = lane != null && lane >= 0;
+        var cap = tapKhasCap(versusLane);
+        var n = versusLane ? 5 : 8;
+        if (typeof polishReducedMotion !== 'undefined' &&
+            polishReducedMotion) n = Math.max(3, n >> 1);
+        var ox = x + prof.sx * heroH, oy = y + prof.sy * heroH;
+        var made = 0;
+        for (var i = 0; i < n; i++) {
+          if (tapKhasFx.length >= cap) tapKhasFx.shift();
+          var a = Math.PI * (0.72 + Math.random() * 0.72);
+          var sp = heroH * (0.55 + Math.random() * 0.85);
+          var kind = prof.kind;
+          /* variasi glyph per kind: sumber logis tetap sama,
+             unsur kedua/ketiga spesifikasi ikut muncul */
+          if (kind === 'cursor' && i >= n - 2) kind = 'binary';
+          else if (kind === 'splash' && i === n - 1) kind = 'crumb';
+          else if (kind === 'splash-deep' && i === n - 1) kind = 'scale-gold';
+          else if (kind === 'bamboo-leaf' && i >= n - 2) kind = 'mist';
+          else if (kind === 'kuburan-mist' && i === n - 2) kind = 'nisan-chip';
+          else if (kind === 'kuburan-mist' && i === n - 1) kind = 'candle';
+          else if (kind === 'kamboja' && i >= n - 2) kind = 'mist';
+          else if (kind === 'putri-mist' && i === n - 2) kind = 'jasmine';
+          else if (kind === 'putri-mist' && i === n - 1) kind = 'crescent';
+          else if (kind === 'ratu-petal' && i >= n - 2) kind = 'firefly';
+          else if (kind === 'packet' && i === n - 1) kind = 'hexbolt';
+          else if (kind === 'cloud-feather' && i >= n - 2) kind = 'feather';
+          else if (kind === 'mountain' && i === n - 3) kind = 'leaf';
+          else if (kind === 'mountain' && i === n - 2) kind = 'snow';
+          else if (kind === 'mountain' && i === n - 1 &&
+                   Math.random() < 0.22) kind = 'apple';
+          else if (kind === 'chat-w' && i > 0) kind = 'alert-dot';
+          else if (kind === 'chat-royal' && i === 1) kind = 'audit-stamp';
+          else if (kind === 'chat-royal' && i > 1) kind = 'coin';
+          else if (kind === 'disco' && i >= n - 3) kind = 'confetti';
+          else if (kind === 'dust-hoof' && i >= n - 2) kind = 'spark';
+          else if (kind === 'raja-api' && i === n - 1) kind = 'armor-chip';
+          else if (kind === 'dupa' && i === n - 2) kind = 'leaf-dry';
+          else if (kind === 'dupa' && i === n - 1) kind = 'dust';
+          else if (kind === 'kecap-drop' && i >= n - 2) kind = 'soy';
+          var big = (kind === 'chat-w' || kind === 'chat-royal' ||
+                     kind === 'cursor' || kind === 'audit-stamp');
+          tapKhasFx.push({
+            x: ox + (Math.random() - 0.5) * heroH * 0.16,
+            y: oy + (Math.random() - 0.5) * heroH * 0.14,
+            vx: Math.cos(a) * sp - heroH * 0.55,
+            vy: Math.sin(a) * sp * 0.55 - heroH * 0.30,
+            age: 0, life: 0.38 + Math.random() * 0.22,
+            r: (big ? 13 : 4.5 + Math.random() * 4.5) * u,
+            kind: kind, col: prof.col, col2: prof.col2,
+            rot: (Math.random() - 0.5) * 1.4,
+            vr: (Math.random() - 0.5) * 5,
+            seed: Math.random() * Math.PI * 2,
+            glyph: Math.random() < 0.5 ? '0' : '1',
+            lane: versusLane ? lane : -1, u: u });
+          made++;
+        }
+        return made;
+      }
+      function updateTapKhas(dt) {
+        for (var i = tapKhasFx.length - 1; i >= 0; i--) {
+          var p = tapKhasFx[i];
+          p.age += dt;
+          if (p.age >= p.life) { tapKhasFx.splice(i, 1); continue; }
+          var fall = (p.kind === 'kecap-drop' || p.kind === 'soy' ||
+                      p.kind === 'splash' || p.kind === 'splash-deep' ||
+                      p.kind === 'dust' || p.kind === 'crumb' ||
+                      p.kind === 'coin' || p.kind === 'apple' ||
+                      p.kind === 'armor-chip' || p.kind === 'nisan-chip')
+            ? 340 * p.u : (p.kind === 'mist' || p.kind === 'kuburan-mist' ||
+                      p.kind === 'putri-mist' || p.kind === 'cloud-feather' ||
+                      p.kind === 'dupa' || p.kind === 'steam' ||
+                      p.kind === 'chat-w' || p.kind === 'chat-royal')
+            ? -46 * p.u : 60 * p.u;
+          p.vy += fall * dt;
+          p.vx *= (1 - 1.6 * dt);
+          p.x += p.vx * dt;
+          p.y += p.vy * dt + Math.sin(p.age * 9 + p.seed) * 10 * p.u * dt;
+          p.rot += p.vr * dt;
+        }
+        /* mini world event: timer cuma jalan pas main; ganti
+           karakter/skin = reset jadwal biar event world baru
+           yang muncul, bukan sisa world lama */
+        var evKey = (typeof selectedChar !== 'undefined' && selectedChar)
+          ? selectedChar.id + '|' + tapKhasVariantId(selectedChar) : '';
+        if (evKey !== miniWorldEv.key) {
+          miniWorldEv.key = evKey;
+          miniWorldEv.t = 0;
+          miniWorldEv.next = 4.2;
+        }
+        if (state === 'playing' || state === 'versus') {
+          if (miniWorldEv.t > 0) {
+            miniWorldEv.t -= dt;
+            if (miniWorldEv.t <= 0) {
+              miniWorldEv.next = 9 + Math.random() * 5;
+            }
+          } else {
+            miniWorldEv.next -= dt;
+            if (miniWorldEv.next <= 0) {
+              miniWorldEv.dur = 3 + Math.random() * 1.6;
+              miniWorldEv.t = miniWorldEv.dur;
+              miniWorldEv.seed = Math.random() * 100;
+              miniWorldEv.count++;
+            }
+          }
+        }
+      }
+      function tapKhasPetal(r, col, col2) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(r * 0.85, -r * 0.2, 0, r);
+        ctx.quadraticCurveTo(-r * 0.85, -r * 0.2, 0, -r);
+        ctx.fill();
+        ctx.fillStyle = col2;
+        ctx.beginPath(); ctx.arc(0, r * 0.35, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      function drawTapKhas(lane) {
+        var want = (lane == null ? -1 : lane);
+        for (var i = 0; i < tapKhasFx.length; i++) {
+          var p = tapKhasFx[i];
+          if (p.lane !== want) continue;
+          var f = clamp(p.age / p.life, 0, 1);
+          var alpha = Math.sin(Math.min(1, f * 1.15) * Math.PI) * 0.92;
+          if (alpha <= 0.01) continue;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = alpha;
+          var r = p.r * (0.75 + f * 0.45);
+          ctx.fillStyle = p.col;
+          ctx.strokeStyle = p.col;
+          if (p.kind === 'cursor') {
+            /* klik cursor crystal + click-ring TIPIS (bukan aura) */
+            ctx.globalAlpha = alpha * (1 - f) * 0.8;
+            ctx.lineWidth = Math.max(1, 1.6 * p.u);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * (0.7 + f * 1.5), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = p.col;
+            ctx.lineWidth = Math.max(1, 1.4 * p.u);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.35, -r * 0.75);
+            ctx.lineTo(r * 0.65, r * 0.25);
+            ctx.lineTo(r * 0.12, r * 0.32);
+            ctx.lineTo(r * 0.42, r * 0.85);
+            ctx.lineTo(r * 0.08, r * 0.98);
+            ctx.lineTo(-r * 0.18, r * 0.48);
+            ctx.lineTo(-r * 0.55, r * 0.80);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          } else if (p.kind === 'binary') {
+            ctx.font = '700 ' + Math.max(8, r * 1.7) +
+              'px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(p.glyph, 0, 0);
+          } else if (p.kind === 'chat-w' || p.kind === 'chat-royal') {
+            var bw = r * 2.1, bh = r * 1.55;
+            ctx.fillStyle = p.kind === 'chat-royal'
+              ? 'rgba(43,16,8,0.92)' : 'rgba(24,12,44,0.92)';
+            ctx.strokeStyle = p.col;
+            ctx.lineWidth = Math.max(1, 1.6 * p.u);
+            rr(-bw / 2, -bh / 2, bw, bh, r * 0.42);
+            ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-bw * 0.18, bh / 2 - 1);
+            ctx.lineTo(-bw * 0.34, bh / 2 + r * 0.42);
+            ctx.lineTo(bw * 0.08, bh / 2 - 1);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = p.kind === 'chat-royal' ? '#ffd166' : '#ffffff';
+            ctx.font = '800 ' + r * 1.05 +
+              'px "Plus Jakarta Sans", system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('W', 0, 1);
+          } else if (p.kind === 'audit-stamp') {
+            ctx.strokeStyle = p.col2;
+            ctx.lineWidth = Math.max(1, 1.5 * p.u);
+            rr(-r * 1.45, -r * 0.62, r * 2.9, r * 1.24, r * 0.2);
+            ctx.stroke();
+            ctx.fillStyle = p.col2;
+            ctx.font = '800 ' + r * 0.72 +
+              'px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('AUDIT', 0, 1);
+          } else if (p.kind === 'packet' || p.kind === 'hexbolt') {
+            if (p.kind === 'hexbolt') {
+              ctx.beginPath();
+              for (var hx = 0; hx < 6; hx++) {
+                var ha = hx * Math.PI / 3;
+                var hxp = Math.cos(ha) * r, hyp = Math.sin(ha) * r;
+                if (hx === 0) ctx.moveTo(hxp, hyp);
+                else ctx.lineTo(hxp, hyp);
+              }
+              ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#082f3f';
+              ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              rr(-r * 1.15, -r * 0.72, r * 2.3, r * 1.44, r * 0.3);
+              ctx.fill();
+              ctx.strokeStyle = p.col2;
+              ctx.lineWidth = Math.max(1, 1.3 * p.u);
+              ctx.beginPath();
+              ctx.moveTo(-r * 0.8, 0); ctx.lineTo(-r * 0.2, 0);
+              ctx.lineTo(r * 0.25, -r * 0.35); ctx.lineTo(r * 0.8, -r * 0.35);
+              ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(r * 0.8, -r * 0.35, r * 0.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (p.kind === 'mist' || p.kind === 'kuburan-mist' ||
+                     p.kind === 'putri-mist' || p.kind === 'cloud-feather' ||
+                     p.kind === 'dupa' || p.kind === 'steam' ||
+                     p.kind === 'dust' || p.kind === 'dust-hoof') {
+            ctx.globalAlpha = alpha * 0.34;
+            for (var mi = -1; mi <= 1; mi++) {
+              ctx.beginPath();
+              ctx.ellipse(mi * r * 0.85, (mi % 2) * r * 0.22,
+                          r * (1.15 - Math.abs(mi) * 0.22),
+                          r * 0.62, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (p.kind === 'dupa') {
+              ctx.globalAlpha = alpha * 0.75;
+              ctx.strokeStyle = p.col;
+              ctx.lineWidth = Math.max(1, 1.4 * p.u);
+              ctx.beginPath();
+              ctx.arc(0, -r * 0.4, r * 0.85, Math.PI * 0.15,
+                      Math.PI * 1.55);
+              ctx.stroke();
+            }
+          } else if (p.kind === 'kamboja' || p.kind === 'ratu-petal' ||
+                     p.kind === 'jasmine') {
+            tapKhasPetal(r, p.col, p.col2);
+          } else if (p.kind === 'bamboo-leaf' || p.kind === 'leaf' ||
+                     p.kind === 'leaf-dry' || p.kind === 'feather' ||
+                     p.kind === 'gerhana-feather') {
+            tapKhasPetal(r * 1.15, p.col, p.col2);
+            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+            ctx.lineWidth = Math.max(0.8, p.u);
+            ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, r);
+            ctx.stroke();
+            if (p.kind === 'gerhana-feather') {
+              ctx.fillStyle = '#ff7a3c';
+              ctx.beginPath(); ctx.arc(0, r * 0.8, r * 0.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (p.kind === 'splash' || p.kind === 'splash-deep' ||
+                     p.kind === 'kecap-drop') {
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.25);
+            ctx.quadraticCurveTo(r * 0.95, r * 0.15, r * 0.62, r * 0.72);
+            ctx.quadraticCurveTo(0, r * 1.25, -r * 0.62, r * 0.72);
+            ctx.quadraticCurveTo(-r * 0.95, r * 0.15, 0, -r * 1.25);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.28, r * 0.18, r * 0.16, r * 0.34,
+                        0.4, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'mountain' || p.kind === 'snow') {
+            ctx.strokeStyle = p.col2;
+            ctx.lineWidth = Math.max(1, 1.4 * p.u);
+            for (var sn = 0; sn < 3; sn++) {
+              var sa = sn * Math.PI / 3 + p.seed;
+              ctx.beginPath();
+              ctx.moveTo(-Math.cos(sa) * r, -Math.sin(sa) * r);
+              ctx.lineTo(Math.cos(sa) * r, Math.sin(sa) * r);
+              ctx.stroke();
+            }
+          } else if (p.kind === 'disco' || p.kind === 'firefly' ||
+                     p.kind === 'spark' || p.kind === 'weld-spark' ||
+                     p.kind === 'alert-dot' || p.kind === 'candle') {
+            ctx.beginPath();
+            for (var st = 0; st < 8; st++) {
+              var sta = st * Math.PI / 4;
+              var str2 = st % 2 ? r * 0.38 : r * 1.15;
+              var stx = Math.cos(sta) * str2, sty = Math.sin(sta) * str2;
+              if (st === 0) ctx.moveTo(stx, sty);
+              else ctx.lineTo(stx, sty);
+            }
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'confetti') {
+            ctx.fillStyle = p.seed > 3 ? p.col : p.col2;
+            ctx.fillRect(-r * 0.9, -r * 0.32, r * 1.8, r * 0.64);
+          } else if (p.kind === 'raja-api') {
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.3);
+            ctx.quadraticCurveTo(r, -r * 0.1, r * 0.55, r * 0.8);
+            ctx.quadraticCurveTo(0, r * 1.25, -r * 0.55, r * 0.8);
+            ctx.quadraticCurveTo(-r, -r * 0.1, 0, -r * 1.3);
+            ctx.fill();
+            ctx.fillStyle = p.col2;
+            ctx.beginPath(); ctx.arc(0, r * 0.45, r * 0.38, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'crescent') {
+            ctx.beginPath();
+            ctx.arc(0, 0, r, Math.PI * 0.32, Math.PI * 1.68);
+            ctx.arc(r * 0.48, -r * 0.18, r * 0.8,
+                    Math.PI * 1.55, Math.PI * 0.45, true);
+            ctx.closePath(); ctx.fill();
+          } else if (p.kind === 'apple') {
+            ctx.fillStyle = '#7ac74f';
+            ctx.beginPath(); ctx.arc(0, r * 0.15, r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#5b3a1e';
+            ctx.lineWidth = Math.max(1, 1.6 * p.u);
+            ctx.beginPath(); ctx.moveTo(0, -r * 0.55);
+            ctx.quadraticCurveTo(r * 0.2, -r * 1.05, r * 0.45, -r * 1.1);
+            ctx.stroke();
+            tapKhasPetal(r * 0.45, '#a5d66d', '#7ac74f');
+          } else if (p.kind === 'coin' || p.kind === 'scale-gold') {
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.82, r, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#b8860b';
+            ctx.lineWidth = Math.max(1, 1.2 * p.u);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.5, r * 0.66, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (p.kind === 'nisan-chip' || p.kind === 'armor-chip') {
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.8, r * 0.7);
+            ctx.lineTo(-r * 0.55, -r * 0.8);
+            ctx.lineTo(r * 0.35, -r);
+            ctx.lineTo(r * 0.85, r * 0.45);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = p.col2;
+            ctx.lineWidth = Math.max(1, 1.2 * p.u);
+            ctx.stroke();
+          } else { /* crumb / soy / mote */
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.72, r, 0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath(); ctx.arc(-r * 0.22, -r * 0.3, r * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+      /* ---- mini world event per world (belakang gameplay) ---- */
+      function miniWorldKind(c) {
+        if (!c) return '';
+        var vid = tapKhasVariantId(c);
+        if (c.id === 'ambalamuse') {
+          return vid === 'mythic-ambalamuse' ? 'reality-crack'
+            : 'compile-window';
+        }
+        if (c.id === 'iwak-tempe') return 'lake-boat';
+        if (c.id === 'ambacong') return 'bamboo-spirit';
+        if (c.id === 'ambalanak') {
+          return vid === 'legend-ambalanak-ratu' ? 'ratu-spirit'
+            : 'graveyard-rain';
+        }
+        if (c.id === 'ambatron') return 'packet-surge';
+        if (c.id === 'hambatuhan') return 'dove-formation';
+        if (c.id === 'mas-amba') return 'mountain-birds';
+        if (c.id === 'lord-reza') return 'mediashare-surge';
+        if (c.id === 'milos') return 'beat-drop';
+        if (c.id === 'suki-liar') return 'crow-flee';
+        if (c.id === 'sepuh-sakti') return 'dupa-lantern';
+        if (c.id === 'reza-kecap') return 'kecap-conveyor';
+        if (c.id === 'bang-laso' || c.id === 'bang-laso-clone') {
+          return 'packet-surge';
+        }
+        if (c.id === 'mang-ketel' || c.id === 'mang-ketel-clone') {
+          return 'dupa-lantern';
+        }
+        return 'compile-window';
+      }
+      function miniBird(x, y, s, col, flap) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1.2, s * 0.16);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - s, y + Math.sin(flap) * s * 0.45);
+        ctx.quadraticCurveTo(x - s * 0.35, y - s * 0.5, x, y);
+        ctx.quadraticCurveTo(x + s * 0.35, y - s * 0.5,
+                             x + s, y + Math.sin(flap + 0.6) * s * 0.45);
+        ctx.stroke();
+      }
+      function drawMiniWorldEvent(c, topY, laneH, versusLane) {
+        if (miniWorldEv.t <= 0) return;
+        if (state !== 'playing' && state !== 'versus') return;
+        var prog = clamp(1 - miniWorldEv.t / miniWorldEv.dur, 0, 1);
+        var env = Math.sin(prog * Math.PI);
+        var baseA = env * (versusLane ? 0.34 : 0.5);
+        if (typeof polishReducedMotion !== 'undefined' &&
+            polishReducedMotion) baseA *= 0.55;
+        if (baseA <= 0.01) return;
+        var kind = miniWorldKind(c);
+        var u = clamp(laneH / 520, 0.55, 1.25);
+        var seed = miniWorldEv.seed;
+        ctx.save();
+        ctx.translate(0, topY);
+        ctx.globalAlpha = baseA;
+        if (kind === 'compile-window' || kind === 'reality-crack') {
+          /* window compile berkedip di pojok atas-kiri, jauh
+             dari skor tengah + dial kanan-bawah */
+          var wx = 16 * u, wy = 52 * u, ww = 150 * u, wh = 62 * u;
+          ctx.fillStyle = 'rgba(6,24,32,0.72)';
+          ctx.strokeStyle = kind === 'reality-crack'
+            ? '#5eead4' : '#2dd4bf';
+          ctx.lineWidth = 1.4;
+          rr(wx, wy, ww, wh, 8 * u); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#99f6e4';
+          ctx.font = '600 ' + Math.max(9, 11 * u) +
+            'px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          var blink = Math.floor(time * 2.4 + seed) % 2 === 0;
+          ctx.fillText(kind === 'reality-crack'
+            ? '> reality.patch' : '> compile rongawi', wx + 10 * u,
+            wy + 18 * u);
+          ctx.fillStyle = blink ? '#f5c86b' : '#5eead4';
+          ctx.fillText(kind === 'reality-crack'
+            ? 'retak menyala…' : 'ok · 0 error', wx + 10 * u,
+            wy + 40 * u);
+          if (kind === 'reality-crack') {
+            ctx.strokeStyle = 'rgba(94,234,212,0.8)';
+            ctx.beginPath();
+            ctx.moveTo(W - 30 * u, 40 * u);
+            ctx.lineTo(W - 74 * u, 96 * u);
+            ctx.lineTo(W - 48 * u, 118 * u);
+            ctx.lineTo(W - 96 * u, 178 * u);
+            ctx.stroke();
+          }
+        } else if (kind === 'lake-boat') {
+          var bx = W + 90 - prog * (W + 260);
+          var by = laneH - 58 * u + Math.sin(time * 1.6 + seed) * 3 * u;
+          ctx.fillStyle = 'rgba(30,41,59,0.85)';
+          ctx.beginPath();
+          ctx.moveTo(bx - 62 * u, by);
+          ctx.lineTo(bx + 62 * u, by);
+          ctx.lineTo(bx + 40 * u, by + 18 * u);
+          ctx.lineTo(bx - 40 * u, by + 18 * u);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(226,232,240,0.8)';
+          ctx.lineWidth = 2 * u;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 52 * u);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(248,250,252,0.75)';
+          ctx.beginPath();
+          ctx.moveTo(bx + 3 * u, by - 50 * u);
+          ctx.lineTo(bx + 38 * u, by - 8 * u);
+          ctx.lineTo(bx + 3 * u, by - 8 * u);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(125,211,252,0.55)';
+          for (var ri = 0; ri < 3; ri++) {
+            ctx.beginPath();
+            ctx.ellipse(bx, by + 24 * u + ri * 7 * u,
+                        (46 + ri * 26 + prog * 30) * u, 5 * u,
+                        0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (kind === 'bamboo-spirit' ||
+                   kind === 'ratu-spirit' ||
+                   kind === 'graveyard-rain') {
+          if (kind === 'graveyard-rain') {
+            ctx.strokeStyle = 'rgba(191,219,254,0.5)';
+            ctx.lineWidth = 1.2;
+            for (var rn = 0; rn < 42; rn++) {
+              var rx = ((rn * 97 + seed * 31 +
+                         time * 260) % (W + 80)) - 40;
+              var ry = ((rn * 61 + time * 420) % laneH);
+              ctx.beginPath();
+              ctx.moveTo(rx, ry);
+              ctx.lineTo(rx - 5 * u, ry + 16 * u);
+              ctx.stroke();
+            }
+          }
+          /* arwah ngintip dari tepi bawah kiri/kanan, hening;
+             Ratu tanpa ring merah/ungu legacy */
+          for (var si = 0; si < 2; si++) {
+            var sx2 = si === 0 ? 54 * u : W - 54 * u;
+            var sy2 = laneH - 96 * u +
+              Math.sin(time * 0.9 + seed + si * 2) * 7 * u;
+            var peek = Math.sin(prog * Math.PI);
+            ctx.fillStyle = kind === 'ratu-spirit'
+              ? 'rgba(226,238,232,0.55)' : 'rgba(203,225,210,0.5)';
+            ctx.beginPath();
+            ctx.ellipse(sx2 + (si === 0 ? 1 : -1) * (1 - peek) * 26 * u,
+                        sy2, 17 * u, 30 * u, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(10,18,24,0.65)';
+            ctx.beginPath();
+            ctx.arc(sx2 - 6 * u, sy2 - 8 * u, 2.6 * u, 0, Math.PI * 2);
+            ctx.arc(sx2 + 6 * u, sy2 - 8 * u, 2.6 * u, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (kind === 'ratu-spirit') {
+            ctx.fillStyle = 'rgba(226,238,232,0.20)';
+            for (var fi = 0; fi < 4; fi++) {
+              ctx.beginPath();
+              ctx.ellipse(W * (0.18 + fi * 0.21),
+                          laneH - 34 * u - fi * 6 * u,
+                          120 * u, 20 * u, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (kind === 'packet-surge') {
+          for (var pi2 = 0; pi2 < 3; pi2++) {
+            var py2 = (54 + pi2 * 34) * u +
+              (pi2 === 2 ? laneH - 150 * u : 0);
+            ctx.strokeStyle = 'rgba(56,189,248,0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(0, py2); ctx.lineTo(W, py2);
+            ctx.stroke();
+            for (var pk = 0; pk < 4; pk++) {
+              var px2 = ((prog * 1.3 + pk * 0.27 + pi2 * 0.11) % 1.15) *
+                (W + 120) - 60;
+              ctx.fillStyle = pk % 2 ? '#38bdf8' : '#5eead4';
+              rr(px2, py2 - 6 * u, 26 * u, 12 * u, 4 * u);
+              ctx.fill();
+            }
+          }
+        } else if (kind === 'dove-formation' ||
+                   kind === 'mountain-birds' ||
+                   kind === 'crow-flee') {
+          var nBird = kind === 'crow-flee' ? 5 : 7;
+          for (var bi = 0; bi < nBird; bi++) {
+            var bProg = clamp(prog * 1.25 - bi * 0.035, 0, 1);
+            var bx2 = kind === 'crow-flee'
+              ? W * 0.78 - bProg * W * 0.85
+              : -60 + bProg * (W + 160);
+            var by2 = (64 + (bi % 3) * 30) * u +
+              Math.sin(time * 2 + bi + seed) * 6 * u -
+              (kind === 'mountain-birds' ? bProg * 36 * u : 0);
+            miniBird(bx2 + (bi % 2) * 34 * u, by2,
+                     (kind === 'crow-flee' ? 15 : 12) * u,
+                     kind === 'crow-flee' ? 'rgba(15,23,42,0.85)'
+                       : kind === 'dove-formation'
+                         ? 'rgba(255,255,255,0.9)'
+                         : 'rgba(30,41,59,0.8)',
+                     time * 9 + bi * 1.3 + seed);
+          }
+        } else if (kind === 'mediashare-surge') {
+          for (var ms = 0; ms < 3; ms++) {
+            var mx = W + 40 - clamp(prog * 1.35 - ms * 0.16, 0, 1) *
+              (W + 320);
+            var my = (56 + ms * 40) * u;
+            ctx.fillStyle = ms === 1
+              ? 'rgba(245,197,66,0.88)' : 'rgba(88,28,135,0.82)';
+            rr(mx, my, 168 * u, 30 * u, 9 * u); ctx.fill();
+            ctx.fillStyle = ms === 1 ? '#2a1602' : '#ffffff';
+            ctx.font = '800 ' + Math.max(9, 11.5 * u) +
+              'px "Plus Jakarta Sans", system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(ms === 1 ? 'HYPE TRAIN ▸▸▸'
+              : ms === 0 ? 'MEDIA SHARE!' : 'CHAT W W W',
+              mx + 84 * u, my + 16 * u);
+          }
+        } else if (kind === 'beat-drop') {
+          var sweep = Math.sin(prog * Math.PI * 2 + seed) * 0.35;
+          var cols = ['rgba(255,71,87,0.20)', 'rgba(255,209,102,0.20)',
+                      'rgba(56,189,248,0.20)'];
+          for (var bm = 0; bm < 3; bm++) {
+            var ox2 = W * (0.22 + bm * 0.28);
+            ctx.fillStyle = cols[bm];
+            ctx.beginPath();
+            ctx.moveTo(ox2, 0);
+            ctx.lineTo(ox2 + (sweep + (bm - 1) * 0.22) * W * 0.4,
+                       laneH * 0.72);
+            ctx.lineTo(ox2 + (sweep + (bm - 1) * 0.22) * W * 0.4 +
+                       74 * u, laneH * 0.72);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(255,209,102,0.85)';
+          ctx.beginPath();
+          ctx.arc(W / 2, 44 * u, (13 + Math.sin(time * 11) * 2.5) * u,
+                  0, Math.PI * 2);
+          ctx.fill();
+        } else if (kind === 'dupa-lantern') {
+          for (var di2 = 0; di2 < 3; di2++) {
+            var dx2 = W * (0.14 + di2 * 0.30);
+            var flick = 0.75 + Math.sin(time * 7 + di2 * 2 + seed) * 0.25;
+            ctx.fillStyle = 'rgba(245,197,66,' + (0.30 * flick) + ')';
+            ctx.beginPath();
+            ctx.arc(dx2, 74 * u, 34 * u * flick, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(120,53,15,0.9)';
+            rr(dx2 - 11 * u, 56 * u, 22 * u, 34 * u, 7 * u);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,214,120,0.95)';
+            ctx.beginPath(); ctx.arc(dx2, 73 * u, 6 * u, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(203,213,225,0.45)';
+          ctx.lineWidth = 2 * u;
+          for (var sm = 0; sm < 3; sm++) {
+            ctx.beginPath();
+            var smx = W * (0.20 + sm * 0.26);
+            ctx.moveTo(smx, laneH - 26 * u);
+            ctx.bezierCurveTo(smx - 26 * u, laneH - 90 * u,
+                              smx + 30 * u, laneH - 140 * u,
+                              smx + Math.sin(time + sm) * 14 * u,
+                              laneH - 210 * u);
+            ctx.stroke();
+          }
+        } else if (kind === 'kecap-conveyor') {
+          /* conveyor botol di lantai kiri-tengah; kuadran
+             kanan-bawah (dial skill) tidak disentuh */
+          var cy2 = laneH - 44 * u;
+          ctx.fillStyle = 'rgba(41,24,12,0.85)';
+          rr(0, cy2, W * 0.62, 16 * u, 6 * u); ctx.fill();
+          for (var bt = 0; bt < 6; bt++) {
+            var btx = ((bt * 0.17 + prog * 0.55) % 1.05) * W * 0.62;
+            ctx.fillStyle = 'rgba(59,29,14,0.95)';
+            rr(btx, cy2 - 38 * u, 17 * u, 38 * u, 5 * u); ctx.fill();
+            ctx.fillStyle = 'rgba(20,184,166,0.95)';
+            ctx.fillRect(btx + 2 * u, cy2 - 26 * u, 13 * u, 13 * u);
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.font = '800 ' + Math.max(6, 7 * u) +
+              'px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('B', btx + 8.5 * u, cy2 - 19 * u);
+          }
+          ctx.fillStyle = 'rgba(59,29,14,0.8)';
+          for (var dr = 0; dr < 5; dr++) {
+            ctx.beginPath();
+            ctx.arc(W * (0.10 + dr * 0.11),
+                    cy2 + 24 * u + Math.sin(time * 3 + dr) * 2 * u,
+                    4.5 * u, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
       function doFlap() {
         /* TALI SANTOK lagi nyantol: tap flap = narik tali
            (tug visual + bunyi), BUKAN flap — lintasan ayun
@@ -37290,6 +38460,12 @@
         /* Milos: tap cuma flap — urutan dance 1-8 tidak disela.
            Riding: hopT tidak di-reset (tidak ada ancang-ancang/
            flare kepakan karakter, naga yang kerja). */
+        /* tap khas pengganti aura: SESUDAH vy diset (tap instan
+           1172 utuh), visual saja, basic polos/Mythic = no-op */
+        if (state === 'playing' && rideE < 0.5) {
+          spawnTapKhas(selectedChar, bird.x, bird.y,
+                       charDrawH() * birdScale, -1);
+        }
         hopT = lerp(0, Math.max(hopT, 0.6), rideE);
         /* TAP 1172: posisi naik SEKARANG di handler sebesar
            vy x umur event sejak frame terakhir (visual rise
@@ -42161,15 +43337,11 @@
               var fr = Math.min(7, Math.floor(frac * 8));
               var fdw = p.r * 2 * (1 - frac * 0.16);
               ctx.globalCompositeOperation = 'lighter';
-              var fg = ctx.createRadialGradient(
-                0, 0, 0, 0, 0, fdw * 0.52);
-              fg.addColorStop(0, 'rgba(255,74,34,' +
-                              ((1 - frac) * 0.16) + ')');
-              fg.addColorStop(1, 'rgba(0,0,0,0)');
-              ctx.fillStyle = fg;
-              ctx.beginPath();
-              ctx.arc(0, 0, fdw * 0.52, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.globalAlpha = (1 - frac) * 0.20;
+              ctx.drawImage(glowSprite('#ff4a22'),
+                            -fdw * 0.52, -fdw * 0.52,
+                            fdw * 1.04, fdw * 1.04);
+              ctx.globalAlpha = 1;
               ctx.globalCompositeOperation = 'source-over';
               ctx.globalAlpha = frac < 0.72 ? 1
                 : Math.max(0, 1 - (frac - 0.72) / 0.28);
@@ -42584,6 +43756,28 @@
          = hitbox; api + ujung rantai di luar siluet
          pemaaf. Palette blueprint: hitam legam, merah
          darah, putih tulang. */
+      /* OPTIMASI 1175: sendi tulang Gerhana di-bake sekali
+         (dulu radial gradient baru per knob: ~180/frame) */
+      var gerhanaKnobImg = null;
+      function gerhanaKnobSprite() {
+        if (gerhanaKnobImg) return gerhanaKnobImg;
+        var cv = document.createElement('canvas');
+        cv.width = 96; cv.height = 96;
+        var g = cv.getContext('2d');
+        var kg = g.createRadialGradient(48 - 14, 48 - 14, 8,
+                                        48, 48, 46);
+        kg.addColorStop(0, '#fbf4e2');
+        kg.addColorStop(0.65, '#ece0c4');
+        kg.addColorStop(1, '#c4ab7f');
+        g.fillStyle = kg;
+        g.strokeStyle = '#1d0a12';
+        g.lineWidth = 3.6;
+        g.beginPath();
+        g.arc(48, 48, 40, 0, Math.PI * 2);
+        g.fill(); g.stroke();
+        gerhanaKnobImg = cv;
+        return cv;
+      }
       function drawGerhanaObstacle(ob, isTop) {
         var x = ob.x, w = ob.w;
         var edgeY = obstacleEdgeY(ob, isTop);
@@ -42692,18 +43886,9 @@
           ctx.lineCap = 'butt';
         }
         function knob(kx, ky, r) {
-          var kg = ctx.createRadialGradient(
-            kx - r * 0.35, ky - r * 0.35, r * 0.2,
-            kx, ky, r * 1.15);
-          kg.addColorStop(0, BONE_HI);
-          kg.addColorStop(0.65, BONE);
-          kg.addColorStop(1, BONE_LO);
-          ctx.fillStyle = kg;
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 1.8 * u;
-          ctx.beginPath();
-          ctx.arc(kx, ky, r, 0, Math.PI * 2);
-          ctx.fill(); ctx.stroke();
+          var ks = r * 2.4;
+          ctx.drawImage(gerhanaKnobSprite(),
+                        kx - ks / 2, ky - ks / 2, ks, ks);
         }
         function femur(x1, y1, x2, y2, thick) {
           bonePath(function () {
@@ -42767,15 +43952,12 @@
             ctx.ellipse(ex, ey, s * 0.21, s * 0.27,
                         sd * 0.18, 0, Math.PI * 2);
             ctx.fill();
-            var eg = ctx.createRadialGradient(
-              ex, ey, 1, ex, ey, s * 0.44);
-            eg.addColorStop(0, 'rgba(255,46,46,' +
-              (0.55 * eyePulse * eyeOpen) + ')');
-            eg.addColorStop(1, 'rgba(255,46,46,0)');
-            ctx.fillStyle = eg;
-            ctx.beginPath();
-            ctx.arc(ex, ey, s * 0.44, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = clamp(0.67 * eyePulse * eyeOpen,
+                                    0, 1);
+            ctx.drawImage(glowSprite('#ff2e2e'),
+                          ex - s * 0.44, ey - s * 0.44,
+                          s * 0.88, s * 0.88);
+            ctx.globalAlpha = 1;
             var pr = s * (mini ? 0.13 : 0.15) *
                      (0.8 + prox * 0.45);
             ctx.fillStyle = '#ff2e2e';
@@ -48015,7 +49197,12 @@
                       5 + gemPulse * 3, '#ffd166',
                       gemPulse * 0.85);
         ctx.restore();
-        drawObstacleOverhang('legend', ob, isTop, prof, prox);
+        /* TANPA overhang 'legend': shard kristal ungu-cyan +
+           ring rune putus-putus itu ornamen Ambalamuse LEGEND,
+           bukan istana (Kathleen 1175: obstacle King Eja
+           bersih total dari garis titik ungu). Pilar sudah
+           hidup dari banner goyang + mawar merambat + gem
+           kapital berdenyut + sparkle emas. */
         ctx.strokeStyle = 'rgba(255,209,102,0.55)';
         ctx.lineWidth = 1.6;
         silhouettePath(ob, isTop, prof, 0);
@@ -52987,6 +54174,7 @@
           return;
         }
         time += dt;
+        updateTapKhas(dt);
         updateLegendFx(dt);
         updateCharShow(dt);
         var counting = !!countdown && !countdown.go &&
@@ -56793,6 +57981,28 @@
           }
           ctx.globalAlpha = 1;
           reactiveSeen.move_tebing = true;
+        } else if (theme === 'istana') {
+          /* kelopak mawar + debu emas naik menyusuri pilar
+             istana (ganti percikan rune kristal LEGEND yang
+             bocor ke King Eja — Kathleen: ornamen ungu di
+             obstacle istana dibersihkan total) */
+          for (var sp3 = 0; sp3 < 5; sp3++) {
+            var riseT3 = (time * 0.26 + sp3 / 5 + ph * 0.07) % 1;
+            var spX3 = x + w * (0.24 + hash1(sp3 * 11 + ph) * 0.52) +
+                       Math.sin(time * 1.7 + sp3 * 2.1) * 4;
+            var spY3 = at(10 + riseT3 * Math.min(h - 16, 220));
+            ctx.globalAlpha = 0.75 * (1 - riseT3);
+            ctx.fillStyle = sp3 % 2 ? '#ffd166' : '#fb7185';
+            ctx.save();
+            ctx.translate(spX3, spY3);
+            ctx.rotate(time * 1.9 + sp3 * 1.3);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 4.6, 2.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.globalAlpha = 1;
+          reactiveSeen.move_istana = true;
         } else if (theme === 'legend') {
           /* percikan rune naik menyusuri kristal */
           for (var sp2 = 0; sp2 < 5; sp2++) {
@@ -57012,7 +58222,7 @@
                          [330, 0.86, 0], [900, 0.92, 0]]);
         }
         if (theme === 'legend' || theme === 'putribulan' ||
-            theme === 'kuburan') {
+            theme === 'kuburan' || theme === 'istana') {
           return smooth([[0, 0.30, 0], [36, 0.70, 0], [92, 0.90, j(1, 0.04)],
                          [160, 0.76, 0], [240, 0.86, j(2, 0.03)],
                          [900, 0.94, 0]]);
@@ -57105,6 +58315,7 @@
           : putriBulanEquipped(selectedChar) ? 'putribulan'
           : rajaKuburanEquipped(selectedChar) ? 'kuburan'
           : leviathanEquipped(selectedChar) ? 'leviathan'
+          : kingEjaEquipped(selectedChar) ? 'istana'
           : legendWorldOn() ? 'legend' : selectedChar.theme;
       }
       function obstacleSeedOf(ob, isTop) {
@@ -57241,6 +58452,8 @@
                     grav: -20, sway: 24, tone: 660 },
         legend:   { cols: ['#c084fc', '#ffd166', '#f0abfc'], shape: 'glow',
                     grav: -24, sway: 14, tone: 1420 },
+        istana:   { cols: ['#fb7185', '#ffd166', '#fff3c4'], shape: 'petal',
+                    grav: 20, sway: 26, tone: 1180 },
         tebing:   { cols: ['#c084fc', '#e9d5ff', '#ffb347'], shape: 'glow',
                     grav: -18, sway: 20, tone: 587 },
         leviathan:{ cols: ['#7dd3fc', '#a5f3fc', '#fbbf24'], shape: 'drop',
@@ -81052,7 +82265,8 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
-          '★ BUILD 1174: tombol tap skill baru dari playtest — dial kaca tipis transparan kanan bawah, ikon vektor khas tiap karakter (Mythic/Ratu Kliwon/Gerhana ikut skill spesialnya), label nama skill tanpa kotak, feedback tekan dial menyusut + ripple hairline, arc progres + angka detik saat cooldown, ring SIAP bernapas + flash pas siap. Chip skill versus dan kartu SKILL TAP di KARAKTER pakai ikon yang sama. Mekanik, zona tap, dan cooldown repeat build 1173 tidak berubah: semua skill tetap bisa dipakai berulang tiap cooldown selesai',
+          '★ BUILD 1175: update gede — shockwave Mythic baru mandala binary 0/1 tipis elegan (tap EXECUTE, skill WORLD REWRITE, Kursor Klik), pengganti aura: tap khas singkat tiap karakter/skin + mini event hidup tiap world, tanpa aura ring. Basic Ambalamuse tetap polos. Optimasi Reza common/epic + semua skin Suki (trail prerender, lebih ringan), obstacle King Eja bersih dari garis titik ungu.',
+        '★ BUILD 1174: tombol tap skill baru dari playtest — dial kaca tipis transparan kanan bawah, ikon vektor khas tiap karakter (Mythic/Ratu Kliwon/Gerhana ikut skill spesialnya), label nama skill tanpa kotak, feedback tekan dial menyusut + ripple hairline, arc progres + angka detik saat cooldown, ring SIAP bernapas + flash pas siap. Chip skill versus dan kartu SKILL TAP di KARAKTER pakai ikon yang sama. Mekanik, zona tap, dan cooldown repeat build 1173 tidak berubah: semua skill tetap bisa dipakai berulang tiap cooldown selesai',
           '★ BUILD 1173: tap skill tidak sekali pakai lagi — semua karakter/skin sekarang cooldown-based, cooldown selesai tombol SIAP dan bisa dipakai lagi berulang dalam satu run (solo + versus). Ctrl+Z cooldown 12 detik, Tali Santok 8 detik, karakter lain dipangkas dari 14-20 jadi 9-12 detik biar siklusnya kerasa. Tap lagi pas tali Mas Amba nyantol sekarang beneran narik tali',
           '★ BUILD 1172: tap instan — klik sekarang karakter naik langsung, tidak nunggu sepersekian detik lagi. Akarnya: tap dulu cuma set kecepatan, posisi baru bergerak di frame berikutnya, plus audio-unlock dan egg-check jalan di depan flap. Sekarang pointerdown pas gameplay langsung flap di handler yang sama, posisi naik seketika sebesar kecepatan x umur tap sejak frame terakhir (timestamp compensation), kerja audio/save/achievement ditunda sesudah frame ter-paint, dan handler audio dobel tiap tap dimatikan pas audio sehat. Lintasan, apex, hitbox, gap, dan skor persis sama — yang berubah cuma naiknya terasa nempel di jari. Berlaku solo, versus, bot, dan keyboard',
           '★ BUILD 1171: optimasi delay semua aspek — akar ketemu: gate teks QA jalan di produksi tiap frame (alloc DOMMatrix + array di setiap tulisan/bentuk), sekarang matriks terlacak angka polos zero-alloc, aturan teks tabrakan tetap sama persis. Governor frame sekarang jalan di semua permukaan (menu, Karakter, gacha, gameplay), bukan cuma pas main: frame berat berkelanjutan nurunin beban partikel/ambient bertahap + resolusi run lebih cepat turun, pulih penuh pas sehat, menu tidak pernah burem. Layer statis full-screen (grade cahaya, shade menu, panggung violet) di-prerender sekali, tidak dihitung ulang per piksel tiap frame. Cap partikel adaptif ikut beban, overlay input tidak lagi nulis style tiap frame. Visual standar Mythic, animasi, physics, hitbox, harga, odds sama persis — yang berubah cuma biaya gambarnya',
@@ -82992,6 +84206,7 @@
           drawPolishAmbientBack();
           drawReactiveBack();
           drawCharWorldLife(); /* aktor ambient world */
+          drawMiniWorldEvent(selectedChar, 0, playH, false);
           drawCharShadow();
         }
 
@@ -83096,6 +84311,7 @@
         if (heroFxOn) {
           drawFxTrail();
           drawTrailFx();
+          drawTapKhas(-1); /* di belakang hero, HUD/dial di atas */
         }
         if (legendPetEquipped()) drawPet(); /* naga di belakang karakter: riding tanpa pop layer */
           if (state !== 'characters' && state !== 'leaderboard' &&
@@ -86842,7 +88058,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1174; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1175; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
