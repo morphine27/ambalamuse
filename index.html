@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1168 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1169 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -7731,7 +7731,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-rework-world-ambacong-basic-1168';
+      var BUILD_VERSION = '2026.12.16-rework-world-iwak-basic-1169';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -53787,23 +53787,41 @@
           ctx.stroke();
           reactiveSeen.move_disco = true;
         } else if (theme === 'lake') {
-          /* net being hauled: floats bob, rope + pulley rise/fall */
-          var lift = Math.sin(time * 1.15 + ph) * 7;
-          ctx.strokeStyle = 'rgba(232,226,208,0.85)';
-          ctx.lineWidth = 2;
-          for (var i = 0; i < 5; i++) {
-            var fx = x + w * (0.12 + i * 0.19);
-            var fy = at(24 + lift + Math.sin(time * 2 + i * 1.3 + ph) * 3);
-            ctx.beginPath(); ctx.moveTo(fx, at(16)); ctx.lineTo(fx, fy); ctx.stroke();
-            ctx.fillStyle = i % 2 ? '#e8e2d0' : '#ff8c42';
-            ctx.beginPath(); ctx.arc(fx, fy + dir * 4, 4.4, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.strokeStyle = 'rgba(190,220,205,0.4)';
-          ctx.lineWidth = 1.2;
-          for (i = -2; i < 7; i++) {
+          /* rework Iwak basic: alang-alang menekuk ngikutin
+             drift celah, dermaga bambu riak air + tali
+             bergoyang di tepi celah */
+          if (obstacleVariantOf(ob, isTop) === 0) {
+            var bend2 = Math.sin(time * 0.8 + ph) * 6 + driftV * 4;
+            ctx.lineCap = 'round';
+            for (var bi = 0; bi < 6; bi++) {
+              var bx5 = x + w * (0.12 + bi * 0.15);
+              ctx.strokeStyle = 'rgba(150,220,160,0.34)';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(bx5, at(120));
+              ctx.quadraticCurveTo(bx5 + bend2 * 0.5, at(60),
+                                   bx5 + bend2, at(14));
+              ctx.stroke();
+            }
+            ctx.lineCap = 'butt';
+          } else {
+            for (var ri2 = 0; ri2 < 3; ri2++) {
+              var rph = (time * 0.5 + ph * 0.15 + ri2 / 3) % 1;
+              ctx.strokeStyle = 'rgba(170,225,250,' +
+                                (0.45 * (1 - rph)) + ')';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(x + w / 2, at(26), 8 + rph * w * 0.42,
+                          3 + rph * 9, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(220,190,130,0.7)';
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.moveTo(x + i * 16, at(30 + lift));
-            ctx.lineTo(x + i * 16 + 26, at(86 + lift));
+            ctx.moveTo(x + w * 0.2, at(10));
+            ctx.quadraticCurveTo(x + w / 2,
+                                 at(10) + dir * (14 + driftV * 5),
+                                 x + w * 0.8, at(10));
             ctx.stroke();
           }
           reactiveSeen.move_lake = true;
@@ -54115,7 +54133,7 @@
          gap edge) with a solid backing and a bright cap band on the
          gap edge, so the gap boundary reads unambiguously and
          collision / NYARIS fairness is identical in every world:
-           lake     — dock posts + fishing net / lashed plank pier
+           lake     — rumpun alang-alang / dermaga bambu (rework Iwak basic 1169)
            disco    — speaker stack menghentak / menara lampu truss
            bamboo   — bamboo stalk cluster / tombstone pillar
            ceremony — ceremony gate pillar + banner / flag watchtower
@@ -54216,10 +54234,15 @@
                            [0.80, 0.03]]);
         }
         if (theme === 'lake') {
+          /* rework Iwak basic: varian 0 rumpun alang-alang
+             (ujung celah lebih ramping, melebar ke pangkal),
+             varian 1 dermaga bambu bertingkat */
           return variant === 0
-            ? smooth([[0, 0.98, 0], [26, 0.86, 0], [90, 0.80, j(1, 0.04)],
-                      [170, 0.88, 0], [900, 0.90, 0]])
-            : step(60, [[0.97, 0], [0.85, 0.04], [0.94, -0.03], [0.86, 0]]);
+            ? smooth([[0, 0.68, 0], [30, 0.88, j(1, 0.03)],
+                      [92, 0.97, 0], [180, 0.92, j(2, 0.02)],
+                      [900, 0.95, 0]])
+            : step(56, [[0.97, 0], [0.86, 0.03], [0.95, -0.02],
+                        [0.87, 0]]);
         }
         if (theme === 'ceremony') {
           return variant === 0
@@ -54857,26 +54880,34 @@
           ctx.globalAlpha = 1;
         } else if (theme === 'lake') {
           if (variant === 0) {
-            /* pelampung bergoyang di tepi jaring + tali melengkung */
-            for (i = 0; i < 5; i++) {
-              var fx3 = cxAt(8) - halfAt(8) + (i / 4) * halfAt(8) * 2;
-              var fy3 = at(6) + Math.sin(time * 3.2 + i * 1.4 + seed) *
-                        (2 + prox * 2.5);
-              ctx.fillStyle = i % 2 ? '#e8e2d0' : '#ff8c42';
-              ctx.beginPath(); ctx.arc(fx3, fy3, 5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = 'rgba(255,255,255,0.65)';
-              ctx.beginPath(); ctx.arc(fx3 - 1.6, fy3 - 1.6, 1.7, 0,
-                                       Math.PI * 2);
-              ctx.fill();
+            /* helai alang-alang menjorok keluar sisi rumpun,
+               menekuk pelan; makin dekat pemain makin goyang */
+            for (i = 0; i < 8; i++) {
+              d = 26 + rnd(i * 3 + 2) * Math.min(210, h - 24);
+              side = i % 2 ? 1 : -1;
+              var ax = cxAt(d) + side * halfAt(d) * 0.92;
+              var ay = at(d);
+              var bend = side * (16 + rnd(i * 7) * 18) +
+                         Math.sin(time * 1.1 + seed + i * 1.6) *
+                         (3 + prox * 6);
+              ctx.fillStyle = i % 2 ? 'rgba(26,92,54,0.95)'
+                                    : 'rgba(18,69,42,0.95)';
+              ctx.beginPath();
+              ctx.moveTo(ax, ay + dir * 16);
+              ctx.quadraticCurveTo(ax + bend * 0.5, ay - dir * 8,
+                                   ax + bend, ay - dir * (22 + rnd(i * 11) * 18));
+              ctx.quadraticCurveTo(ax + bend * 0.55 + side * 3,
+                                   ay - dir * 2, ax + side * 4,
+                                   ay + dir * 16);
+              ctx.closePath(); ctx.fill();
+              if (i % 3 === 0) {
+                ctx.fillStyle = 'rgba(232,238,205,0.8)';
+                ctx.beginPath();
+                ctx.ellipse(ax + bend, ay - dir * 30, 3.4, 8.5,
+                            side * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
-            ctx.strokeStyle = 'rgba(232,226,208,0.75)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(cxAt(30) - halfAt(30), at(30));
-            ctx.quadraticCurveTo(cxAt(30), at(30) + dir * (16 + prox * 8),
-                                 cxAt(30) + halfAt(30), at(30));
-            ctx.stroke();
           } else {
             /* lentera nelayan tergantung di sisi dermaga */
             side = rnd(7) < 0.5 ? -1 : 1;
@@ -55375,7 +55406,7 @@
         var capHalf = p0.half * w / 2;
         var capH = 15;
         var capY = isTop ? edgeY - capH : edgeY;
-        var capColors = { lake: '#8a5a33', disco: '#2a0a4a',
+        var capColors = { lake: variant === 0 ? '#1a5c36' : '#a8844c', disco: '#2a0a4a',
                           bamboo: variant === 0 ? '#a9c98a' : '#7e948a', ceremony: '#c0392b',
                           graveyard: '#6b7280', hall: '#8a6d2f',
                           mountain: variant === 0 ? '#5d8a3c' : '#8a6a48',
@@ -55438,10 +55469,45 @@
             ctx.arc(ledx, capY + capH / 2, 3.6, 0, Math.PI * 2);
             ctx.fill();
           }
+        } else if (theme === 'lake' && variant === 0) {
+          /* ujung alang-alang: rim pucat + bulu biji/cattail */
+          ctx.fillStyle = 'rgba(220,240,200,0.8)';
+          ctx.fillRect(capCx - capHalf,
+                       capY + (isTop ? capH - 3.2 : 0.6),
+                       capHalf * 2, 2.6);
+          for (i = 0; i < 5; i++) {
+            var acx = capCx + (i - 2) * capHalf * 0.38;
+            if (i % 2) {
+              ctx.fillStyle = '#5b3a1e';
+              rr(acx - 2.6, capY + 1.5, 5.2, capH - 3, 2.6); ctx.fill();
+            } else {
+              ctx.fillStyle = 'rgba(238,242,215,0.9)';
+              ctx.beginPath();
+              ctx.ellipse(acx, capY + capH / 2, 3.2, 6.4, 0.15,
+                          0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
         } else if (theme === 'lake') {
-          ctx.fillStyle = 'rgba(255,225,180,0.5)';
-          ctx.fillRect(capCx - capHalf, capY + (isTop ? capH - 4 : 1),
-                       capHalf * 2, 3);
+          /* ujung batang bambu dermaga: lingkaran ruas pucat */
+          for (i = 0; i < 4; i++) {
+            var bcx2 = capCx + (i - 1.5) * capHalf * 0.46;
+            ctx.fillStyle = '#e8d9ae';
+            ctx.beginPath();
+            ctx.ellipse(bcx2, capY + capH / 2, capHalf * 0.19, 5.8,
+                        0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#8a6b3a'; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.fillStyle = '#b99a5e';
+            ctx.beginPath();
+            ctx.ellipse(bcx2, capY + capH / 2, capHalf * 0.10, 3.2,
+                        0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(255,244,205,0.55)';
+          ctx.fillRect(capCx - capHalf,
+                       capY + (isTop ? capH - 3.2 : 0.6),
+                       capHalf * 2, 2.6);
         } else if (theme === 'ceremony' || theme === 'hall') {
           ctx.fillStyle = theme === 'hall' ? '#e3b341' : '#f5c86b';
           ctx.fillRect(capCx - capHalf, capY + (isTop ? capH - 4 : 1),
@@ -55559,10 +55625,10 @@
                          mountain: '#7ac74f', hutan: '#38bdf8',
                          cyber: '#38bdf8', tebing: '#a855f7',
                          kecap: '#14b8a6', bengkel: '#ff8c42' };
-        /* Ambacong basic (bamboo): TANPA glow + TANPA
-           shadow siluet — nisan/bambu opaque berdiri
-           sendiri di kabut (blueprint rework world) */
-        if (theme !== 'bamboo') {
+        /* Ambacong basic (bamboo) + Iwak basic (lake):
+           TANPA glow + TANPA shadow siluet — obstacle
+           opaque berdiri sendiri (blueprint rework world) */
+        if (theme !== 'bamboo' && theme !== 'lake') {
           ctx.save();
           ctx.globalAlpha = 0.05 + prox * 0.09;
           ctx.fillStyle = glowCols[theme] || '#ffffff';
@@ -55594,75 +55660,174 @@
         var i, yy;
         if (theme === 'lake') {
           if (variant === 0) {
-            /* fishing net stretched between dock posts, waist-shaped */
-            ctx.fillStyle = 'rgba(10,34,44,0.85)';
+            /* RUMPUN ALANG-ALANG RAPAT opaque: helai daun
+               runcing berlapis 3 kedalaman hijau, batang
+               cattail + bulu biji pucat di tepi celah, rim
+               cahaya bulan di ujung. TANPA jaring lama. */
+            ctx.fillStyle = '#0a2a1a';
             ctx.fillRect(x - 14, y0, w + 28, h);
-            ctx.strokeStyle = 'rgba(190,220,205,0.38)';
-            ctx.lineWidth = 1.1;
-            for (i = -h; i < w + h; i += 13) {
-              ctx.beginPath(); ctx.moveTo(x + i, y0); ctx.lineTo(x + i + h, y1); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(x + i, y0); ctx.lineTo(x + i - h, y1); ctx.stroke();
+            for (var layer = 0; layer < 3; layer++) {
+              var cols = ['#0d3520', '#12452a', '#1a5c36'];
+              var nBlade = 9 + layer * 3;
+              for (i = 0; i < nBlade; i++) {
+                var bx4 = x + w * (0.04 + 0.92 * (i + rnd(layer * 31 + i * 3)) / nBlade);
+                var sway4 = Math.sin(time * 0.9 + seed + i * 1.4 + layer) *
+                            (2 + layer * 1.6 + prox * 3);
+                var tipD = 4 + rnd(layer * 41 + i * 7) * 26;
+                ctx.fillStyle = cols[layer];
+                ctx.beginPath();
+                ctx.moveTo(bx4 - 3.4, at(h + 10));
+                ctx.quadraticCurveTo(bx4 + sway4 * 0.4 - 2,
+                                     at(h * 0.55),
+                                     bx4 + sway4, at(tipD));
+                ctx.quadraticCurveTo(bx4 + sway4 * 0.5 + 3,
+                                     at(h * 0.5),
+                                     bx4 + 3.4, at(h + 10));
+                ctx.closePath(); ctx.fill();
+                /* tulang daun pucat */
+                ctx.strokeStyle = 'rgba(190,230,180,0.20)';
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.moveTo(bx4, at(h));
+                ctx.quadraticCurveTo(bx4 + sway4 * 0.45, at(h * 0.55),
+                                     bx4 + sway4, at(tipD + 4));
+                ctx.stroke();
+              }
             }
-            /* bayangan ikan di balik jaring, berenang pelan */
-            var fishY = at(70 + rnd(3) * Math.max(30, h - 140));
-            var fishX = cxAt(90) + Math.sin(time * 0.8 + seed) * w * 0.22;
-            ctx.fillStyle = 'rgba(6,20,28,0.8)';
-            ctx.beginPath();
-            ctx.ellipse(fishX, fishY, 17, 6.5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(fishX - 16, fishY);
-            ctx.lineTo(fishX - 25, fishY - 6);
-            ctx.lineTo(fishX - 25, fishY + 6);
-            ctx.closePath(); ctx.fill();
-            /* net floats + sinkers along the cap */
+            /* cattail + bulu biji di dekat tepi celah */
             for (i = 0; i < 5; i++) {
-              ctx.fillStyle = i % 2 ? '#e8e2d0' : '#ff8c42';
+              var cx4 = x + w * (0.14 + i * 0.18) +
+                        Math.sin(time * 0.9 + seed + i * 2.1) * 2.4;
+              var cd = 34 + rnd(i * 13 + 5) * 54;
+              ctx.strokeStyle = '#2a6b40';
+              ctx.lineWidth = 2.6;
+              ctx.lineCap = 'round';
               ctx.beginPath();
-              ctx.arc(x + w * (0.12 + i * 0.19), at(20), 4.2, 0, Math.PI * 2);
+              ctx.moveTo(cx4, at(cd + 90));
+              ctx.quadraticCurveTo(cx4 + 3, at(cd + 40), cx4, at(cd));
+              ctx.stroke();
+              ctx.lineCap = 'butt';
+              if (i % 2) {
+                ctx.fillStyle = '#5b3a1e';
+                rr(cx4 - 3.4, at(cd) - (dir > 0 ? 0 : 17), 6.8, 17, 3.4);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,220,170,0.35)';
+                ctx.fillRect(cx4 - 1.6, at(cd) - (dir > 0 ? -2 : 15),
+                             2.2, 12);
+              } else {
+                ctx.fillStyle = 'rgba(232,238,205,0.85)';
+                ctx.beginPath();
+                ctx.ellipse(cx4, at(cd - 6), 4, 10,
+                            Math.sin(time + i) * 0.12, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            /* lumut basah + tetes air di pangkal */
+            for (i = 0; i < 7; i++) {
+              ctx.fillStyle = 'rgba(70,140,84,0.4)';
+              ctx.beginPath();
+              ctx.ellipse(x + rnd(i * 17 + 2) * w,
+                          at(60 + rnd(i * 19) * Math.max(30, h - 110)),
+                          9 + rnd(i * 23) * 8, 4.5, 0.2, 0, Math.PI * 2);
               ctx.fill();
             }
           } else {
-            /* lashed plank pier: papan bertumpuk beda lebar (profil) */
-            for (yy = 0; yy < h + 30; yy += 30) {
-              var py = isTop ? edgeY - yy - 30 : edgeY + yy;
-              ctx.fillStyle = (Math.floor(yy / 30) % 2) ? '#4a3420' : '#573d26';
-              ctx.fillRect(x - 14, py, w + 28, 30);
-              ctx.fillStyle = 'rgba(255,220,170,0.16)';
-              ctx.fillRect(x - 14, py, w + 28, 3);
-              ctx.fillStyle = 'rgba(0,0,0,0.45)';
-              ctx.fillRect(x - 14, py + 27, w + 28, 3);
-              ctx.fillStyle = '#c9b48a';
-              ctx.beginPath(); ctx.arc(cxAt(yy + 15) - halfAt(yy + 15) + 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(cxAt(yy + 15) + halfAt(yy + 15) - 9, py + 15, 2, 0, Math.PI * 2); ctx.fill();
+            /* DERMAGA BAMBU opaque: batang bambu horizontal
+               beruas ditumpuk, tiang vertikal, ikatan tali
+               silang di pertemuan, lumut di sisi basah.
+               TANPA papan/jaring lama. */
+            ctx.fillStyle = '#241a10';
+            ctx.fillRect(x - 14, y0, w + 28, h);
+            for (yy = 0; yy < h + 36; yy += 36) {
+              var py = isTop ? edgeY - yy - 36 : edgeY + yy;
+              var rowIdx = Math.floor(yy / 36);
+              var bgrad = ctx.createLinearGradient(0, py, 0, py + 36);
+              if (rowIdx % 2) {
+                bgrad.addColorStop(0, '#8a6b3a');
+                bgrad.addColorStop(0.35, '#a8844c');
+                bgrad.addColorStop(0.8, '#6e5329');
+                bgrad.addColorStop(1, '#4c381a');
+              } else {
+                bgrad.addColorStop(0, '#7d7a3e');
+                bgrad.addColorStop(0.35, '#98934e');
+                bgrad.addColorStop(0.8, '#5f5c2c');
+                bgrad.addColorStop(1, '#3f3d1c');
+              }
+              ctx.fillStyle = bgrad;
+              rr(x - 14, py + 1.5, w + 28, 33, 9); ctx.fill();
+              /* ruas bambu vertikal + kilau atas batang */
+              ctx.fillStyle = 'rgba(46,34,14,0.65)';
+              var nodeOff = (rowIdx % 2) * 26 + rnd(rowIdx * 7) * 14;
+              for (var nx = x - 14 + nodeOff; nx < x + w + 14; nx += 52) {
+                ctx.fillRect(nx, py + 2, 3.4, 32);
+                ctx.fillStyle = 'rgba(255,240,200,0.28)';
+                ctx.fillRect(nx + 3.4, py + 2, 1.8, 32);
+                ctx.fillStyle = 'rgba(46,34,14,0.65)';
+              }
+              ctx.fillStyle = 'rgba(255,244,205,0.30)';
+              ctx.fillRect(x - 14, py + 4, w + 28, 3.2);
+              ctx.fillStyle = 'rgba(0,0,0,0.42)';
+              ctx.fillRect(x - 14, py + 32, w + 28, 3.4);
             }
-          }
-          /* three dock posts over everything, rope-lashed */
-          for (i = 0; i < 3; i++) {
-            var px = x + w * (0.16 + i * 0.34) - w * 0.10;
-            var pw2 = w * 0.20;
-            ctx.fillStyle = '#6e4a2a';
-            rr(px, y0, pw2, h, pw2 * 0.4); ctx.fill();
-            ctx.fillStyle = '#8a5f36';
-            ctx.fillRect(px + pw2 * 0.18, y0, pw2 * 0.30, h);
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.fillRect(px + pw2 * 0.78, y0, pw2 * 0.22, h);
-            for (var k = 0; k < 4; k++) {
-              var ky = y0 + rnd(i * 7 + k) * h;
-              ctx.strokeStyle = 'rgba(40,24,12,0.7)'; ctx.lineWidth = 1.4;
-              ctx.beginPath(); ctx.arc(px + pw2 / 2, ky, pw2 * 0.20, 0, Math.PI * 2); ctx.stroke();
+            /* tiang bambu vertikal di atas tumpukan */
+            for (i = 0; i < 3; i++) {
+              var px = x + w * (0.16 + i * 0.34) - w * 0.10;
+              var pw2 = w * 0.20;
+              var pgrad = ctx.createLinearGradient(px, 0, px + pw2, 0);
+              pgrad.addColorStop(0, '#5c4522');
+              pgrad.addColorStop(0.35, '#96743e');
+              pgrad.addColorStop(0.62, '#7d5f30');
+              pgrad.addColorStop(1, '#453218');
+              ctx.fillStyle = pgrad;
+              rr(px, y0, pw2, h, pw2 * 0.4); ctx.fill();
+              /* ruas tiang */
+              ctx.fillStyle = 'rgba(46,34,14,0.6)';
+              for (yy = 30; yy < h; yy += 58) {
+                ctx.fillRect(px + 1, at(yy) - 2, pw2 - 2, 4);
+                ctx.fillStyle = 'rgba(255,240,200,0.25)';
+                ctx.fillRect(px + 1, at(yy) + 2, pw2 - 2, 1.8);
+                ctx.fillStyle = 'rgba(46,34,14,0.6)';
+              }
+              /* ujung tiang membulat di tepi celah */
+              ctx.fillStyle = '#c9a86a';
+              ctx.beginPath();
+              ctx.ellipse(px + pw2 / 2, at(4), pw2 * 0.5, 5.5,
+                          0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#8a6b3a';
+              ctx.beginPath();
+              ctx.ellipse(px + pw2 / 2, at(4), pw2 * 0.3, 3.2,
+                          0, 0, Math.PI * 2);
+              ctx.fill();
             }
-            /* ujung tiang membulat di tepi celah */
-            ctx.fillStyle = '#7d5636';
-            ctx.beginPath();
-            ctx.ellipse(px + pw2 / 2, at(4), pw2 * 0.5, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          for (yy = 44; yy < h; yy += 92) {
-            ctx.fillStyle = '#c9a86a';
-            ctx.fillRect(x - 14, at(yy) - 3, w + 28, 6);
-            ctx.fillStyle = 'rgba(90,64,32,0.8)';
-            for (i = 0; i < w + 28; i += 7) ctx.fillRect(x - 14 + i, at(yy) - 3, 2, 6);
+            /* ikatan tali silang di tiap pertemuan tiang-batang */
+            for (yy = 52; yy < h; yy += 108) {
+              for (i = 0; i < 3; i++) {
+                var tx5 = x + w * (0.16 + i * 0.34);
+                ctx.strokeStyle = '#c9a86a';
+                ctx.lineWidth = 3.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(tx5 - w * 0.11, at(yy - 11));
+                ctx.lineTo(tx5 + w * 0.11, at(yy + 11));
+                ctx.moveTo(tx5 + w * 0.11, at(yy - 11));
+                ctx.lineTo(tx5 - w * 0.11, at(yy + 11));
+                ctx.stroke();
+                ctx.lineCap = 'butt';
+              }
+              ctx.fillStyle = 'rgba(90,64,32,0.85)';
+              ctx.fillRect(x - 14, at(yy) - 2.4, w + 28, 4.8);
+            }
+            /* lumut + tetes air sisi basah dermaga */
+            for (i = 0; i < 6; i++) {
+              ctx.fillStyle = 'rgba(80,150,90,0.38)';
+              ctx.beginPath();
+              ctx.ellipse(x + rnd(i * 29 + 4) * w,
+                          at(70 + rnd(i * 31) * Math.max(30, h - 130)),
+                          10 + rnd(i * 37) * 9, 4.2, 0.15, 0,
+                          Math.PI * 2);
+              ctx.fill();
+            }
           }
         } else if (theme === 'disco') {
           var dpulse = discoPulse();
@@ -60207,7 +60372,7 @@
          fried-tempe offerings drifting by. All of it is background —
          drawn behind the character, obstacles and HUD, in parallax
          layers, pixel style matching his sprite. His obstacles are
-         lake-themed dock posts and fishing nets. */
+         rumpun alang-alang / dermaga bambu opaque (rework 1169). */
       function hash1(n) {
         var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
         return x - Math.floor(x);
@@ -60625,34 +60790,174 @@
                     playH * 0.17, 0, Math.PI, Math.PI * 2);
         ctx.fill();
       }
-
+      /* REWORK WORLD IWAK TEMPE BASIC — DANAU RONGAWI
+         (blueprint disetujui Kathleen 2026-12-16, port dari playtest build 1169)
+         Standar Mythic: danau berlapis parallax (bukit jauh ->
+         bambu tepi jauh -> alang-alang tengah -> air refleksi
+         bulan -> teratai 2 kedalaman -> alang-alang dekat),
+         bulan PUCAT ketutup awan kelabu, kabut berlapis,
+         perahu Para Nelayan Nekat JAUH berlentera (siluet,
+         bukan muka tebakan lore), kunang pelan. Obstacle
+         dermaga bambu / rumpun alang-alang opaque paling
+         kebaca TANPA shadow/glow. Khusus Iwak BASIC:
+         Leviathan LEGEND lewat legendWorldOn() duluan di
+         drawBackground/drawObstacle, tidak lewat sini. */
+      function drawAlangCluster(cx, baseY, h, seed, alpha, colA, colB) {
+        /* rumpun alang-alang: helai daun runcing melengkung
+           (bentuk daun beneran, bukan coretan garis), batang
+           cattail + bulu biji pucat, goyang pelan */
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        for (var i = 0; i < 11; i++) {
+          var off = (hash1(seed * 13 + i * 7) - 0.5) * h * 0.55;
+          var bh = h * (0.62 + hash1(seed * 17 + i * 11) * 0.5);
+          var lean = (hash1(seed * 19 + i * 3) - 0.5) * h * 0.34 +
+                     Math.sin(time * 0.8 + seed + i * 1.3) * 3.2;
+          var bx = cx + off;
+          ctx.fillStyle = i % 2 ? colA : colB;
+          ctx.beginPath();
+          ctx.moveTo(bx - 2.2, baseY);
+          ctx.quadraticCurveTo(bx + lean * 0.35, baseY - bh * 0.6,
+                               bx + lean, baseY - bh);
+          ctx.quadraticCurveTo(bx + lean * 0.5 + 2.6, baseY - bh * 0.55,
+                               bx + 2.2, baseY);
+          ctx.closePath(); ctx.fill();
+          if (hash1(seed * 29 + i * 5) < 0.34) {
+            /* cattail coklat di ujung batang */
+            ctx.fillStyle = '#4a2f18';
+            ctx.save();
+            ctx.translate(bx + lean, baseY - bh);
+            ctx.rotate(lean * 0.012);
+            rr(-2.6, -13, 5.2, 15, 2.6); ctx.fill();
+            ctx.fillStyle = 'rgba(230,220,190,0.8)';
+            ctx.fillRect(-0.8, -19, 1.6, 7);
+            ctx.restore();
+          } else if (hash1(seed * 31 + i * 7) < 0.3) {
+            /* bulu biji alang-alang pucat */
+            ctx.fillStyle = 'rgba(226,232,200,0.55)';
+            ctx.beginPath();
+            ctx.ellipse(bx + lean, baseY - bh - 4, 3.2, 8,
+                        lean * 0.014, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+      function drawNelayanBoat(x, y, sc, phase, alpha) {
+        /* perahu Para Nelayan Nekat JAUH: siluet perahu kayu,
+           nelayan duduk + joran miring, lentera hangat +
+           refleksinya putus-putus di air. Kecil & jauh —
+           lore terasa, muka tidak ditebak. */
+        var bob = Math.sin(time * 0.9 + phase) * 1.6 * sc;
+        ctx.save();
+        ctx.translate(x, y + bob);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = alpha;
+        /* refleksi lentera + lambung di air */
+        ctx.fillStyle = 'rgba(255,190,100,0.30)';
+        for (var ri = 0; ri < 4; ri++) {
+          var rw = 10 - ri * 1.8 +
+                   Math.sin(time * 2.4 + phase + ri * 1.7) * 2.4;
+          ctx.fillRect(14 - rw / 2, 8 + ri * 5, rw, 1.8);
+        }
+        ctx.fillStyle = 'rgba(6,18,30,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(0, 7, 34, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        /* lambung perahu melengkung */
+        ctx.fillStyle = '#0a1a26';
+        ctx.beginPath();
+        ctx.moveTo(-38, -4);
+        ctx.quadraticCurveTo(-30, 5, -12, 7);
+        ctx.lineTo(24, 7);
+        ctx.quadraticCurveTo(36, 4, 40, -6);
+        ctx.lineTo(30, -3);
+        ctx.quadraticCurveTo(0, 1, -28, -2);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(170,210,225,0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-38, -4);
+        ctx.quadraticCurveTo(0, 2, 40, -6);
+        ctx.stroke();
+        /* tiang lentera di haluan */
+        ctx.strokeStyle = '#0a1a26';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(26, -3); ctx.lineTo(28, -20); ctx.stroke();
+        var lg = ctx.createRadialGradient(28, -22, 1, 28, -22, 17);
+        lg.addColorStop(0, 'rgba(255,205,120,0.75)');
+        lg.addColorStop(1, 'rgba(255,205,120,0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(28, -22, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd98a';
+        ctx.fillRect(25.6, -25, 4.8, 6);
+        ctx.fillStyle = '#0a1a26';
+        ctx.fillRect(24.8, -27, 6.4, 2.2);
+        /* nelayan duduk: badan + kepala siluet, joran + senar */
+        ctx.fillStyle = '#08141f';
+        ctx.beginPath();
+        ctx.ellipse(-8, -9, 6.5, 8.5, 0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-6, -20, 4.4, 0, Math.PI * 2); ctx.fill();
+        /* caping lebar */
+        ctx.beginPath();
+        ctx.ellipse(-6, -22.5, 8.5, 2.4, -0.08, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#08141f';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4, -12);
+        ctx.quadraticCurveTo(10, -26, 30, -34 +
+          Math.sin(time * 0.7 + phase) * 1.6);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(210,230,240,0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(30, -34 + Math.sin(time * 0.7 + phase) * 1.6);
+        ctx.lineTo(33, 4);
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+        /* riak kecil di ujung senar */
+        var rip = (time * 0.55 + phase * 0.2) % 1;
+        ctx.strokeStyle = 'rgba(180,220,240,' + (0.4 * (1 - rip)) + ')';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(33, 5, 3 + rip * 9, 1.2 + rip * 2.6,
+                    0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
       function drawLakeBackground() {
-        var horizon = playH * 0.72;
-        var waterTop = horizon + 12;
-        var waterDepth = Math.max(30, playH - waterTop);
-        var sky = ctx.createLinearGradient(0, 0, 0, horizon);
-        sky.addColorStop(0, '#040b20');
-        sky.addColorStop(0.55, '#0a2144');
-        sky.addColorStop(1, '#123a5e');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, horizon + 2);
-
-        /* pixel stars, chunky squares with a slow twinkle */
         var i;
-        for (i = 0; i < 90; i++) {
+        var calm = menuCalm() ? 0.62 : 1;
+        var lite = (typeof perfScale !== 'undefined' &&
+                    perfScale < 0.9);
+        var horizon = playH * 0.70;
+        var waterTop = horizon + 10;
+        var waterDepth = Math.max(30, playH - waterTop);
+        /* langit malam danau: navy-teal pekat, horizon pucat */
+        var sky = ctx.createLinearGradient(0, 0, 0, horizon + 4);
+        sky.addColorStop(0, '#02081a');
+        sky.addColorStop(0.5, '#071a36');
+        sky.addColorStop(0.85, '#0e2f4e');
+        sky.addColorStop(1, '#16405e');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, horizon + 6);
+        /* bintang redup jarang, kedip pelan */
+        var starN = lite ? 34 : 64;
+        for (i = 0; i < starN; i++) {
           var sx = hash1(i * 3 + 1) * W;
-          var sy = hash1(i * 3 + 2) * horizon * 0.82;
-          var tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.7 + i * 1.7));
-          ctx.globalAlpha = (0.25 + hash1(i * 3 + 3) * 0.6) * tw;
-          ctx.fillStyle = i % 5 === 0 ? '#ffe9a8' : '#dbeafe';
-          var ss = hash1(i * 7) < 0.18 ? 3 : 2;
+          var sy = hash1(i * 3 + 2) * horizon * 0.8;
+          var tw = 0.4 + 0.6 * Math.abs(Math.sin(time * 0.6 + i * 1.7));
+          ctx.globalAlpha = (0.18 + hash1(i * 3 + 3) * 0.5) * tw * calm;
+          ctx.fillStyle = i % 6 === 0 ? '#ffe9a8' : '#dbeafe';
+          var ss = hash1(i * 7) < 0.16 ? 3 : 2;
           ctx.fillRect(Math.round(sx), Math.round(sy), ss, ss);
         }
         ctx.globalAlpha = 1;
-
-        /* pixel moon, top right, stepped edges; di menu
-           landscape pindah ke pojok kolom hero (bukan di
-           belakang kartu) */
+        /* bulan PUCAT ketutup awan kelabu (standar Mythic):
+           cahaya perak bocor di tepi awan. Anchor menu tetap
+           zona aman lama. */
         var moonX = W * 0.80, moonY = playH * 0.15;
         var moonR = clamp(Math.min(W, playH) * 0.075, 19, 34);
         if (menuCalm() && menuLayout().landscape) {
@@ -60660,212 +60965,292 @@
           var ma = menuSkyAnchor(1, moonR);
           moonX = ma.x; moonY = ma.y;
         } else if (menuCalm()) {
-          /* menu portrait: bulan kecil di kanan quote, di bawah
-             kolom trofi, di atas baris hangout — tidak nabrak
-             ikon/karakter base/judul */
-          var mg = menuLayout();
+          var mg0 = menuLayout();
           moonR *= 0.78;
-          moonX = W * 0.865; moonY = mg.quoteY + 58;
+          moonX = W * 0.865; moonY = mg0.quoteY + 58;
         }
-        var glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 3.2);
-        glow.addColorStop(0, 'rgba(245,238,200,0.20)');
-        glow.addColorStop(1, 'rgba(245,238,200,0)');
+        var glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4,
+                                            moonX, moonY, moonR * 3.4);
+        glow.addColorStop(0, 'rgba(232,238,224,0.20)');
+        glow.addColorStop(1, 'rgba(232,238,224,0)');
         ctx.fillStyle = glow;
-        ctx.fillRect(moonX - moonR * 3.2, moonY - moonR * 3.2, moonR * 6.4, moonR * 6.4);
-        var step = 4;
-        ctx.fillStyle = '#f5eeda';
-        for (var gy = -moonR; gy < moonR; gy += step) {
-          for (var gx = -moonR; gx < moonR; gx += step) {
-            if (gx * gx + gy * gy <= moonR * moonR) {
-              ctx.fillRect(Math.round(moonX + gx), Math.round(moonY + gy), step, step);
-            }
-          }
-        }
-        ctx.fillStyle = 'rgba(196,184,150,0.65)';
-        var craters = [[-0.35, -0.2, 0.16], [0.25, 0.3, 0.20], [0.4, -0.35, 0.12], [-0.1, 0.45, 0.13]];
+        ctx.fillRect(moonX - moonR * 3.4, moonY - moonR * 3.4,
+                     moonR * 6.8, moonR * 6.8);
+        var mg2 = ctx.createRadialGradient(
+          moonX - moonR * 0.3, moonY - moonR * 0.35, moonR * 0.2,
+          moonX, moonY, moonR * 1.05);
+        mg2.addColorStop(0, '#f4f2e4');
+        mg2.addColorStop(0.75, '#dde3d2');
+        mg2.addColorStop(1, '#b9c4b4');
+        ctx.fillStyle = mg2;
+        ctx.beginPath(); ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(150,162,150,0.4)';
+        var craters = [[-0.35, -0.2, 0.16], [0.25, 0.3, 0.2],
+                       [0.4, -0.35, 0.12], [-0.1, 0.45, 0.13]];
         for (i = 0; i < craters.length; i++) {
-          var cr = moonR * craters[i][2];
-          ctx.fillRect(Math.round(moonX + craters[i][0] * moonR - cr / 2),
-                       Math.round(moonY + craters[i][1] * moonR - cr / 2), cr, cr * 0.8);
+          ctx.beginPath();
+          ctx.ellipse(moonX + craters[i][0] * moonR,
+                      moonY + craters[i][1] * moonR,
+                      moonR * craters[i][2],
+                      moonR * craters[i][2] * 0.8, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
-
-        /* silhouetted pine layers, parallax with the scroll */
-        var layers = [
-          { par: 0.12, color: '#14365a', base: horizon + 4,
-            hMax: Math.min(playH * 0.13, W * 0.30), stepW: 30 },
-          { par: 0.26, color: '#071a30', base: horizon + 14,
-            hMax: Math.min(playH * 0.16, W * 0.36), stepW: 40 }
-        ];
-        for (var li = 0; li < layers.length; li++) {
-          var L = layers[li];
-          ctx.fillStyle = L.color;
-          ctx.fillRect(0, L.base - 2, W, horizon + 16 - L.base + 2);
-          var off = -(bgScroll * L.par % L.stepW);
-          for (var tx = -L.stepW + off; tx < W + L.stepW; tx += L.stepW) {
-            var idx = Math.round((tx + bgScroll * L.par) / L.stepW);
-            var th = L.hMax * (0.45 + hash1(idx * 3 + li * 17) * 0.55);
-            var cx = tx + L.stepW / 2;
-            ctx.fillRect(Math.round(cx - 2), Math.round(L.base - th * 0.16), 4, th * 0.16);
-            /* stepped pine: four tiers narrowing to a point */
-            var tiers = [0.30, 0.52, 0.74, 0.96];
-            for (var s2 = 0; s2 < 4; s2++) {
-              var ww = L.stepW * tiers[s2];
-              var yy = L.base - th + s2 * th * 0.21;
-              ctx.fillRect(Math.round(cx - ww / 2), Math.round(yy), Math.round(ww), Math.ceil(th * 0.30));
-            }
+        /* pita awan kelabu melintas depan bulan, pelan */
+        for (i = 0; i < 3; i++) {
+          var clY = moonY + moonR * (-0.55 + i * 0.5);
+          var clX = moonX + Math.sin(time * 0.05 + i * 2.1) * moonR * 0.8 +
+                    (i - 1) * moonR * 0.35;
+          ctx.fillStyle = 'rgba(96,112,128,' + (0.34 + i * 0.1) + ')';
+          for (var ci = 0; ci < 4; ci++) {
+            ctx.beginPath();
+            ctx.ellipse(clX + (ci - 1.5) * moonR * 0.62,
+                        clY + Math.sin(ci * 2.3 + i) * 3,
+                        moonR * (0.55 + hash1(i * 7 + ci) * 0.3),
+                        moonR * 0.17, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          /* rim perak di tepi atas awan */
+          ctx.strokeStyle = 'rgba(226,238,228,0.35)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(clX, clY - moonR * 0.1, moonR * 1.25,
+                      moonR * 0.2, 0, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.stroke();
+        }
+        /* LAPIS 1: bukit jauh siluet parallax paling pelan */
+        ctx.fillStyle = '#0c2742';
+        ctx.beginPath();
+        ctx.moveTo(0, horizon + 4);
+        for (var hx = 0; hx <= W; hx += 24) {
+          var hw = hx + bgScroll * 0.06;
+          var hy = horizon - playH * 0.045 -
+                   Math.sin(hw * 0.006) * playH * 0.035 -
+                   Math.sin(hw * 0.017 + 2) * playH * 0.016;
+          ctx.lineTo(hx, hy);
+        }
+        ctx.lineTo(W, horizon + 4);
+        ctx.closePath(); ctx.fill();
+        /* LAPIS 2: hutan bambu tepi jauh */
+        var bamSpacing = 46;
+        var bamOff = -wrapSpan(bgScroll * 0.14, bamSpacing);
+        for (var bx2 = bamOff - bamSpacing; bx2 < W + bamSpacing;
+             bx2 += bamSpacing) {
+          var bidx = Math.round((bx2 + bgScroll * 0.14) / bamSpacing);
+          var bh2 = clamp(playH * 0.13, 34, 92) *
+                    (0.7 + hash1(bidx * 3 + 1) * 0.55);
+          ctx.fillStyle = '#0a2438';
+          ctx.fillRect(bx2, horizon + 2 - bh2, 4.5, bh2);
+          ctx.fillStyle = 'rgba(140,190,200,0.20)';
+          for (var seg = 1; seg < 4; seg++) {
+            ctx.fillRect(bx2, horizon + 2 - bh2 * seg / 4, 4.5, 1.6);
+          }
+          /* kanopi daun bambu menjuntai */
+          ctx.fillStyle = '#0d2c40';
+          for (var lf = 0; lf < 3; lf++) {
+            var ldir = lf % 2 ? 1 : -1;
+            ctx.save();
+            ctx.translate(bx2 + 2, horizon + 2 - bh2 + lf * bh2 * 0.14);
+            ctx.rotate(ldir * (0.5 + lf * 0.16) +
+                       Math.sin(time * 0.6 + bidx + lf) * 0.04);
+            ctx.beginPath();
+            ctx.ellipse(ldir * 13, 0, 14, 3.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
           }
         }
-
-        /* mist bands drifting over the shore */
+        ctx.fillStyle = '#0a2438';
+        ctx.fillRect(0, horizon - 2, W, 8);
+        /* LAPIS 3: alang-alang tengah di garis tepi */
+        var midSpacing = 118;
+        var midOff = -wrapSpan(bgScroll * 0.30, midSpacing);
+        for (var mx = midOff - midSpacing; mx < W + midSpacing;
+             mx += midSpacing) {
+          var midx = Math.round((mx + bgScroll * 0.30) / midSpacing);
+          if (hash1(midx * 59 + 3) < 0.18) continue;
+          drawAlangCluster(mx + hash1(midx * 67) * 44, horizon + 14,
+                           clamp(playH * 0.13, 32, 84) *
+                             (0.8 + hash1(midx * 61) * 0.45),
+                           midx * 3.1 + 40, 0.9, '#0e3524', '#123f2a');
+        }
+        /* kabut tipis di atas tepi danau */
         for (i = 0; i < 3; i++) {
-          var mistY = horizon - 10 - i * Math.max(14, playH * 0.045);
-          var mistX = ((time * (5 + i * 3) + i * W * 0.45) % (W + 340)) - 170;
-          var mg = ctx.createRadialGradient(mistX, mistY, 4, mistX, mistY, W * 0.42);
-          mg.addColorStop(0, 'rgba(190,220,245,' + (0.10 - i * 0.025) + ')');
-          mg.addColorStop(1, 'rgba(190,220,245,0)');
+          var mistY = horizon - 8 - i * Math.max(13, playH * 0.04);
+          var mistX = wrapSpan(time * (5 + i * 3) + i * W * 0.45,
+                               W + 380) - 190;
+          var mg3 = ctx.createRadialGradient(mistX, mistY, 4,
+                                             mistX, mistY, W * 0.42);
+          mg3.addColorStop(0, 'rgba(190,220,238,' +
+                           ((0.11 - i * 0.026) * calm) + ')');
+          mg3.addColorStop(1, 'rgba(190,220,238,0)');
           ctx.save();
           ctx.translate(mistX, mistY);
-          ctx.scale(1, 0.16);
+          ctx.scale(1, 0.15);
           ctx.translate(-mistX, -mistY);
-          ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(mistX, mistY, W * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = mg3;
+          ctx.beginPath();
+          ctx.arc(mistX, mistY, W * 0.42, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
-
-        /* the lake itself: deep water from the shore to the floor line */
+        /* AIR: danau dalam dari tepi ke garis lantai */
         var water = ctx.createLinearGradient(0, waterTop, 0, playH);
-        water.addColorStop(0, '#0e3860');
-        water.addColorStop(0.45, '#0a2c4e');
-        water.addColorStop(1, '#051a30');
+        water.addColorStop(0, '#12406a');
+        water.addColorStop(0.4, '#0b2f52');
+        water.addColorStop(1, '#041a30');
         ctx.fillStyle = water;
         ctx.fillRect(0, waterTop, W, waterDepth);
-        /* soft moonlight shaft under the moon */
+        /* berkas cahaya bulan di air */
         var shaft = ctx.createLinearGradient(0, waterTop, 0, playH);
-        shaft.addColorStop(0, 'rgba(245,238,200,0.07)');
-        shaft.addColorStop(1, 'rgba(245,238,200,0)');
+        shaft.addColorStop(0, 'rgba(238,242,220,0.10)');
+        shaft.addColorStop(1, 'rgba(238,242,220,0)');
         ctx.fillStyle = shaft;
         ctx.beginPath();
         ctx.moveTo(moonX - moonR * 0.7, waterTop);
         ctx.lineTo(moonX + moonR * 0.7, waterTop);
-        ctx.lineTo(moonX + moonR * 1.7, playH);
-        ctx.lineTo(moonX - moonR * 1.7, playH);
+        ctx.lineTo(moonX + moonR * 1.9, playH);
+        ctx.lineTo(moonX - moonR * 1.9, playH);
         ctx.closePath(); ctx.fill();
-
-
-        /* seaweed silhouettes swaying off the lake bed */
-        var weedSpacing = 52;
-        var weedOff = -(wrapSpan(bgScroll * 0.30, weedSpacing));
-        for (var wx = weedOff - weedSpacing; wx < W + weedSpacing; wx += weedSpacing) {
+        /* perahu Para Nelayan Nekat jauh (2, beda kedalaman):
+           drift pelan tetap di area terlihat danau, tidak
+           hilang setengah waktu di luar layar */
+        var boatX1 = W * 0.30 + Math.sin(time * 0.07 + 1.7) * W * 0.11 -
+                     wrapSpan(bgScroll * 0.03, 60) + 30;
+        drawNelayanBoat(boatX1, waterTop + waterDepth * 0.20,
+                        clamp(W / 560, 0.62, 1.0), 1.7, 0.96);
+        var boatX2 = W * 0.74 + Math.sin(time * 0.055 + 4.9) * W * 0.09 -
+                     wrapSpan(bgScroll * 0.02, 44) + 22;
+        drawNelayanBoat(boatX2, waterTop + waterDepth * 0.08,
+                        clamp(W / 560, 0.62, 1.0) * 0.66, 4.9, 0.78);
+        /* rumput air di dasar, goyang pelan */
+        var weedSpacing = 56;
+        var weedOff = -wrapSpan(bgScroll * 0.30, weedSpacing);
+        for (var wx = weedOff - weedSpacing; wx < W + weedSpacing;
+             wx += weedSpacing) {
           var widx = Math.round((wx + bgScroll * 0.30) / weedSpacing);
-          if (hash1(widx * 7 + 2) < 0.25) continue;
-          var wh = clamp(waterDepth * (0.32 + hash1(widx * 11) * 0.42), 14, 78);
-          drawSeaweed(wx + hash1(widx * 5) * 22, playH + 2, wh, widx * 1.7);
+          if (hash1(widx * 7 + 2) < 0.3) continue;
+          var wh = clamp(waterDepth * (0.3 + hash1(widx * 11) * 0.4),
+                         13, 72);
+          drawSeaweed(wx + hash1(widx * 5) * 22, playH + 2, wh,
+                      widx * 1.7);
         }
-
-        /* fish silhouettes swimming in the background water */
+        /* siluet ikan jauh di air */
         var fishSpan = W + 240;
-        for (i = 0; i < 8; i++) {
+        var fishN = lite ? 4 : 7;
+        for (i = 0; i < fishN; i++) {
           var fh = hash1(i * 13 + 4);
           var fdir = i % 2 ? -1 : 1;
-          var fspeed = 15 + hash1(i * 17) * 24;
-          var fx = wrapSpan(fh * fishSpan + fdir * (time * fspeed + bgScroll * 0.16),
+          var fspeed = 13 + hash1(i * 17) * 20;
+          var fx = wrapSpan(fh * fishSpan +
+                            fdir * (time * fspeed + bgScroll * 0.14),
                             fishSpan) - 120;
-          var fdepth = 0.12 + hash1(i * 19 + 6) * 0.76;
-          var fy = waterTop + 14 + fdepth * Math.max(10, waterDepth - 30) +
-                   Math.sin(time * 1.4 + i * 2.1) * 3;
-          var fwidth = clamp((36 + hash1(i * 23) * 42) *
-                             clamp(waterDepth / 130 + 0.42, 0.62, 1.12), 28, 84);
-          drawPixelFish(fx, fy, fwidth, fdir, 0.52 + fdepth * 0.26,
+          var fdepth = 0.15 + hash1(i * 19 + 6) * 0.72;
+          var fy = waterTop + 16 + fdepth * Math.max(10, waterDepth - 34) +
+                   Math.sin(time * 1.3 + i * 2.1) * 3;
+          var fwidth = clamp((34 + hash1(i * 23) * 38) *
+                             clamp(waterDepth / 130 + 0.42, 0.62, 1.1),
+                             26, 78);
+          drawPixelFish(fx, fy, fwidth, fdir, 0.42 + fdepth * 0.24,
                         i % 3 ? '#0d4266' : '#14557f', i * 1.9);
         }
-
-        /* bubbles rising through the water column */
-        for (i = 0; i < 26; i++) {
-          var bh2 = hash1(i * 29 + 8);
-          var bx = wrapSpan(bh2 * (W + 40) - bgScroll * 0.12, W + 40) - 20 +
-                   Math.sin(time * 0.8 + i * 1.7) * 4;
-          var rise = wrapSpan(time * (13 + hash1(i * 31) * 19) + bh2 * waterDepth,
-                              Math.max(20, waterDepth));
+        /* gelembung naik pelan */
+        var bubN = lite ? 12 : 22;
+        for (i = 0; i < bubN; i++) {
+          var bh3 = hash1(i * 29 + 8);
+          var bx3 = wrapSpan(bh3 * (W + 40) - bgScroll * 0.12, W + 40) -
+                    20 + Math.sin(time * 0.8 + i * 1.7) * 4;
+          var rise = wrapSpan(time * (11 + hash1(i * 31) * 16) +
+                              bh3 * waterDepth, Math.max(20, waterDepth));
           var by = playH - 5 - rise;
-          var br = 1.6 + hash1(i * 37) * 3.4;
-          ctx.globalAlpha = 0.30;
+          var br = 1.5 + hash1(i * 37) * 3.1;
+          ctx.globalAlpha = 0.28;
           ctx.fillStyle = 'rgba(165,220,255,0.14)';
-          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = 'rgba(205,238,255,0.55)';
+          ctx.beginPath(); ctx.arc(bx3, by, br, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(205,238,255,0.5)';
           ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
-          ctx.globalAlpha = 0.7;
+          ctx.beginPath(); ctx.arc(bx3, by, br, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.65;
           ctx.fillStyle = 'rgba(255,255,255,0.8)';
-          ctx.fillRect(Math.round(bx - br * 0.4), Math.round(by - br * 0.45), 2, 2);
+          ctx.fillRect(Math.round(bx3 - br * 0.4),
+                       Math.round(by - br * 0.45), 2, 2);
         }
         ctx.globalAlpha = 1;
-
-        /* surface ripples + the moon's shimmering reflection */
+        /* riak permukaan + REFLEKSI BULAN bergetar */
         drawRipplesOnWater(waterTop + 5, playH, moonX, moonR);
-
-        /* water-lily pads drifting on the surface */
-        var padSpan = W + 280;
-        for (i = 0; i < 6; i++) {
+        /* teratai 2 kedalaman: daun + bunga pink */
+        var padSpan = W + 300;
+        var padN = lite ? 5 : 8;
+        for (i = 0; i < padN; i++) {
           var ph = hash1(i * 41 + 9);
-          var px2 = wrapSpan(ph * padSpan - time * 6 - bgScroll * 0.38, padSpan) - 140;
-          var pdepth = 0.14 + hash1(i * 43) * 0.74;
+          var px2 = wrapSpan(ph * padSpan - time * 5 -
+                             bgScroll * 0.36, padSpan) - 150;
+          var pdepth = 0.10 + hash1(i * 43) * 0.82;
           var py2 = waterTop + 10 + pdepth * Math.max(8, waterDepth - 22);
-          var pw2 = (30 + pdepth * 38) * clamp(W / 520, 0.70, 1.0);
-          drawLilyPad(px2, py2, pw2, hash1(i * 47) < 0.42, i * 2.3);
+          var pw2 = (28 + pdepth * 44) * clamp(W / 520, 0.7, 1.05);
+          drawLilyPad(px2, py2, pw2, hash1(i * 47) < 0.5, i * 2.3);
         }
-
-        /* floating fried-tempe offerings, his lore on the water */
+        /* sesaji tempe goreng terapung (lore Iwak) */
         var offSpan = W + 320;
-        var offDepths = [0.30, 0.56, 0.86];
+        var offDepths = [0.34, 0.62, 0.88];
         for (i = 0; i < 3; i++) {
           var oh = hash1(i * 53 + 12);
-          var ox = wrapSpan(oh * offSpan - time * (4 + i * 1.6) - bgScroll * 0.30,
-                            offSpan) - 160;
-          var oy = waterTop + 12 + offDepths[i] * Math.max(8, waterDepth - 26);
-          var oscale = (0.72 + offDepths[i] * 0.55) * (playH < 340 ? 0.78 : 1);
+          var ox = wrapSpan(oh * offSpan - time * (4 + i * 1.6) -
+                            bgScroll * 0.30, offSpan) - 160;
+          var oy = waterTop + 12 + offDepths[i] *
+                   Math.max(8, waterDepth - 26);
+          var oscale = (0.7 + offDepths[i] * 0.55) *
+                       (playH < 340 ? 0.78 : 1);
           drawTempeOffering(ox, oy, oscale, i * 2.7 + 1);
         }
-
-        /* reed clusters along the shore, parallax with the scroll */
-        var reedSpacing = 150;
-        var reedOff = -(wrapSpan(bgScroll * 0.45, reedSpacing));
-        for (var rx2 = reedOff - reedSpacing; rx2 < W + reedSpacing; rx2 += reedSpacing) {
-          var ridx = Math.round((rx2 + bgScroll * 0.45) / reedSpacing);
-          if (hash1(ridx * 59 + 3) < 0.28) continue;
-          var rh = clamp(playH * 0.15, 34, 96) * (0.8 + hash1(ridx * 61) * 0.45);
-          drawReedCluster(rx2 + hash1(ridx * 67) * 50, horizon + 18, rh,
-                          ridx * 3.1 + 40, 0.82);
+        /* LAPIS DEKAT: alang-alang foreground parallax cepat,
+           membingkai bawah tanpa menutup gameplay */
+        var fgSpacing = 210;
+        var fgOff = -wrapSpan(bgScroll * 0.55, fgSpacing);
+        for (var gx = fgOff - fgSpacing; gx < W + fgSpacing;
+             gx += fgSpacing) {
+          var gidx = Math.round((gx + bgScroll * 0.55) / fgSpacing);
+          if (hash1(gidx * 71 + 5) < 0.35) continue;
+          drawAlangCluster(gx + hash1(gidx * 73) * 60, playH + 6,
+                           clamp(playH * 0.17, 42, 116) *
+                             (0.85 + hash1(gidx * 79) * 0.4),
+                           gidx * 5.3 + 90, 0.62, '#081f16', '#0b2a1c');
         }
-        /* tall foreground reeds framing the corners, behind the action */
-        drawReedCluster(12, playH + 4, clamp(playH * 0.21, 44, 130), 7.3, 0.5);
-        drawReedCluster(W - 12, playH + 4, clamp(playH * 0.19, 40, 118), 11.9, 0.5);
-
-        /* low mist crawling over the water */
+        drawAlangCluster(10, playH + 4, clamp(playH * 0.22, 48, 136),
+                         7.3, 0.55, '#071c13', '#0a2619');
+        drawAlangCluster(W - 10, playH + 4, clamp(playH * 0.20, 44, 124),
+                         11.9, 0.55, '#071c13', '#0a2619');
+        /* kabut rendah merayap di atas air */
         for (i = 0; i < 2; i++) {
-          var lmY = waterTop + waterDepth * (0.24 + i * 0.38);
-          var lmX = wrapSpan(time * (7 + i * 4) + i * W * 0.55, W + 380) - 190;
-          var lg = ctx.createRadialGradient(lmX, lmY, 4, lmX, lmY, W * 0.40);
-          lg.addColorStop(0, 'rgba(190,220,245,0.07)');
-          lg.addColorStop(1, 'rgba(190,220,245,0)');
+          var lmY = waterTop + waterDepth * (0.26 + i * 0.4);
+          var lmX = wrapSpan(time * (6 + i * 4) + i * W * 0.55,
+                             W + 400) - 200;
+          var lg2 = ctx.createRadialGradient(lmX, lmY, 4,
+                                             lmX, lmY, W * 0.4);
+          lg2.addColorStop(0, 'rgba(190,220,238,' + (0.075 * calm) + ')');
+          lg2.addColorStop(1, 'rgba(190,220,238,0)');
           ctx.save();
           ctx.translate(lmX, lmY);
           ctx.scale(1, 0.13);
           ctx.translate(-lmX, -lmY);
-          ctx.fillStyle = lg;
-          ctx.beginPath(); ctx.arc(lmX, lmY, W * 0.40, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = lg2;
+          ctx.beginPath();
+          ctx.arc(lmX, lmY, W * 0.4, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
-
-        /* fireflies over the shore */
-        for (i = 0; i < 14; i++) {
+        /* kunang pelan di atas alang-alang tepi */
+        var ffN = lite ? 8 : 15;
+        for (i = 0; i < ffN; i++) {
           var ffh = hash1(i * 71 + 15);
-          var ffx = ffh * W + Math.sin(time * 0.42 + i * 2.2) * 20;
-          var ffy = horizon - 24 + hash1(i * 73) * 52 +
-                    Math.cos(time * 0.6 + i * 1.6) * 6;
-          var pulse = Math.max(0, Math.sin(time * 1.8 + i * 2.7));
-          ctx.globalAlpha = pulse * 0.75;
+          var ffx = ffh * W + Math.sin(time * 0.4 + i * 2.2) * 20;
+          var ffy = horizon - 26 + hash1(i * 73) * 54 +
+                    Math.cos(time * 0.55 + i * 1.6) * 6;
+          var pulse = Math.max(0, Math.sin(time * 1.5 + i * 2.7));
+          ctx.globalAlpha = pulse * 0.7 * calm;
           ctx.fillStyle = '#d9f99d';
-          ctx.fillRect(Math.round(ffx), Math.round(ffy), 3, 3);
+          ctx.beginPath(); ctx.arc(ffx, ffy, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = pulse * 0.16 * calm;
+          ctx.beginPath(); ctx.arc(ffx, ffy, 5.5, 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.globalAlpha = 1;
       }
@@ -60911,6 +61296,29 @@
         drawRipplesOnWater(playH + 7, playH + groundH - bottomInset - 2, W * 0.80,
                            clamp(Math.min(W, playH) * 0.075, 19, 34));
         ctx.restore();
+        /* teratai kecil + refleksi alang-alang lanjut di lantai air */
+        var padOff = -wrapSpan(groundScroll * 0.8, 260);
+        for (var fpx = padOff - 260; fpx < W + 260; fpx += 260) {
+          var fpIdx = Math.round((fpx + groundScroll * 0.8) / 260);
+          drawLilyPad(fpx + 60 + hash1(fpIdx * 7) * 90,
+                      y + 12 + hash1(fpIdx * 11) * 8,
+                      40 + hash1(fpIdx * 13) * 22,
+                      hash1(fpIdx * 17) < 0.45, fpIdx * 2.9);
+        }
+        ctx.strokeStyle = 'rgba(90,160,110,0.30)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        var refOff = -wrapSpan(groundScroll, 64);
+        for (var rfx = refOff - 64; rfx < W + 64; rfx += 64) {
+          var rfIdx = Math.round((rfx + groundScroll) / 64);
+          var rfx2 = rfx + hash1(rfIdx * 19) * 30;
+          ctx.beginPath();
+          ctx.moveTo(rfx2, y + 4);
+          ctx.quadraticCurveTo(rfx2 + Math.sin(time + rfIdx) * 3,
+                               y + 12, rfx2 - 2, y + 20);
+          ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
       }
 
 
@@ -69771,6 +70179,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1169: rework world Iwak Tempe basic dari playtest — danau Rongawi berlapis parallax, bulan pucat ketutup awan kelabu, refleksi bulan, kabut, teratai, perahu Para Nelayan Nekat jauh berlentera, kunang pelan; obstacle rumpun alang-alang + dermaga bambu opaque tanpa shadow/glow, lantai air teratai. Leviathan LEGEND tidak berubah',
           '★ BUILD 1168: rework world Ambacong basic dari playtest — kuburan bambu berlapis parallax, bulan pucat ketutup awan kelabu, kabut, lilin redup, arwah ngintip, kunang pelan; obstacle rumpun bambu + pilar nisan opaque tanpa shadow/glow, lantai tanah basah berlumut. Ambacong tetap side profile hadap kanan semua permukaan, Raja Kuburan + Ambalanak tidak berubah, Jumat Kliwon tetap langit merah',
           '★ BUILD 1167: semua trail blueprint masuk build real (Mythic, Raja Prompt, Reza duit 5 ribuan, King Eja duit kerajaan, Ratu Kliwon, Suki Gerhana, Ambacong+Raja Kuburan, Iwak+Leviathan, Ambalanak, Milos disco, Suki, Sepuh, Reza Kecap, Ambatron sirkuit, HambaTuhan, Mas Amba) rapat residual panjang di Beranda/Karakter/gameplay/tap/versus, basic Ambalamuse tetap polos, trail Putri tetap versi penuhnya. Animasi semua karakter+skin dibenerin: dance Milos jalan semua permukaan, kuda Suki LEGEND balik (Beranda/Karakter/gameplay/versus/preview), frame sheet semua skin resident tidak freeze lagi. Landscape: tinggi obstacle bervariasi lagi + gap adil, trail adaptif anti-lag',
           '★ BUILD 1166: Ambacong basic sekarang side profile hadap kanan di semua permukaan (tidak ngadep kita lagi), death-nya scene pocong jatuh di kabut kuburan + daun bambu gugur + lilin padam berasap — bug lingkaran hijau pas mati dibenerin',
@@ -73218,6 +73627,25 @@
             })
           };
         },
+        qaIwakWorldState: function () {
+          return {
+            char: selectedChar.id, theme: selectedChar.theme,
+            state: state,
+            obstacleTheme: obstacleThemeNow(),
+            legendWorld: legendWorldOn(),
+            leviathan: leviathanEquipped(selectedChar),
+            basicWorld: isIwak() && !legendWorldOn(),
+            obstacles: obstacles.length,
+            bird: { x: Math.round(bird.x), y: Math.round(bird.y) },
+            obstacleList: obstacles.map(function (o) {
+              return { x: Math.round(o.x), w: Math.round(o.w),
+                       gapTop: Math.round(o.gapTop),
+                       gapBottom: Math.round(o.gapBottom),
+                       topVariant: o.topVariant || 0,
+                       botVariant: o.botVariant || 0 };
+            })
+          };
+        },
         /* QA FIX BUREM: kualitas render saat ini + simulasi
            penurunan adaptif buat buktiin reset sesudah play */
         qaQuality: function () {
@@ -75383,7 +75811,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1168; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1169; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
