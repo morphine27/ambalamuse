@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1170 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1171 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -149,7 +149,12 @@
       'use strict';
 
       var canvas = document.getElementById('game');
-      var ctx = canvas.getContext('2d');
+      /* build 1171: canvas opak + desynchronized =
+         compositor Android tidak nunggu vsync ekstra,
+         tap terasa langsung nempel. Latar game memang
+         selalu digambar penuh tiap frame. */
+      var ctx = canvas.getContext('2d',
+        { alpha: false, desynchronized: true });
       var pauseBtn = document.getElementById('pauseBtn');
       var safeProbe = document.getElementById('safeProbe');
       var nameInput = document.getElementById('nameInput');
@@ -183,12 +188,14 @@
       var textLastFrame = [];  /* frame selesai terakhir (audit) */
       var textPrevUI = [];     /* zona ui frame sebelumnya */
       var textSuppressed = []; /* bg yg ditahan frame terakhir */
-      var textMeasureCache = {};
+      var textMeasureCache = {}; /* font -> {text: hit} */
+      var textMeasureCount = 0;
       var rawFillText = ctx.fillText.bind(ctx);
       var rawStrokeText = ctx.strokeText.bind(ctx);
       function textMeasure(text) {
-        var key = ctx.font + '|' + text;
-        var hit = textMeasureCache[key];
+        var byFont = textMeasureCache[ctx.font];
+        if (!byFont) byFont = textMeasureCache[ctx.font] = {};
+        var hit = byFont[text];
         if (hit) return hit;
         var m = ctx.measureText(text);
         var size = parseFloat(
@@ -198,10 +205,11 @@
                 desc: m.actualBoundingBoxDescent || size * 0.25,
                 left: m.actualBoundingBoxLeft,
                 right: m.actualBoundingBoxRight };
-        if (Object.keys(textMeasureCache).length > 700) {
-          textMeasureCache = {};
+        if (++textMeasureCount > 900) {
+          textMeasureCache = {}; textMeasureCount = 0;
+          byFont = textMeasureCache[ctx.font] = {};
         }
-        textMeasureCache[key] = hit;
+        byFont[text] = hit;
         return hit;
       }
       function textBBox(text, x, y, maxW) {
@@ -235,20 +243,27 @@
                    ctx.textBaseline === 'ideographic') {
           y0 = y - h; y1 = y;
         } else { y0 = y - m.asc; y1 = y + m.desc; }
-        /* transform canvas -> koordinat layar CSS px */
-        var t = ctx.getTransform ? ctx.getTransform() : null;
-        if (t && typeof DPR === 'number' && DPR > 0) {
-          var pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
-          var nx0 = 1e9, ny0 = 1e9, nx1 = -1e9, ny1 = -1e9;
-          for (var i = 0; i < 4; i++) {
-            var px = (t.a * pts[i][0] + t.c * pts[i][1] + t.e) / DPR;
-            var py = (t.b * pts[i][0] + t.d * pts[i][1] + t.f) / DPR;
-            if (px < nx0) nx0 = px;
-            if (px > nx1) nx1 = px;
-            if (py < ny0) ny0 = py;
-            if (py > ny1) ny1 = py;
-          }
-          x0 = nx0; y0 = ny0; x1 = nx1; y1 = ny1;
+        /* transform canvas -> layar CSS px dari matriks
+           terlacak (build 1171): dulu getTransform() =
+           alloc DOMMatrix + array 4 titik di SETIAP
+           fillText, ratusan kali per frame = delay di
+           semua permukaan. Sekarang angka polos. */
+        if (typeof DPR === 'number' && DPR > 0) {
+          var ma = textMat[0], mb = textMat[1],
+              mc = textMat[2], md = textMat[3],
+              me = textMat[4], mf = textMat[5];
+          var p1x = (ma * x0 + mc * y0 + me) / DPR,
+              p1y = (mb * x0 + md * y0 + mf) / DPR,
+              p2x = (ma * x1 + mc * y0 + me) / DPR,
+              p2y = (mb * x1 + md * y0 + mf) / DPR,
+              p3x = (ma * x0 + mc * y1 + me) / DPR,
+              p3y = (mb * x0 + md * y1 + mf) / DPR,
+              p4x = (ma * x1 + mc * y1 + me) / DPR,
+              p4y = (mb * x1 + md * y1 + mf) / DPR;
+          x0 = Math.min(p1x, p2x, p3x, p4x);
+          x1 = Math.max(p1x, p2x, p3x, p4x);
+          y0 = Math.min(p1y, p2y, p3y, p4y);
+          y1 = Math.max(p1y, p2y, p3y, p4y);
         }
         return { x: x0, y: y0, w: Math.max(0, x1 - x0),
                  h: Math.max(0, y1 - y0), size: m.size };
@@ -280,50 +295,126 @@
          perilaku lama. */
       var textClipStack = [];
       var textClipNow = null; /* {x0,y0,x1,y1} layar CSS px */
-      var textPathRects = [];
+      /* matriks canvas terlacak manual (build 1171):
+         [a,b,c,d,e,f] angka polos + stack angka, tanpa
+         DOMMatrix/array per panggilan. Semua jalur
+         translate/scale/rotate/transform/setTransform
+         di game lewat wrapper ini, jadi bbox teks
+         persis sama kayak getTransform lama. */
+      var textMat = [1, 0, 0, 1, 0, 0];
+      var textMatStack = [];
       var textPathDirty = false;
-      function textToScreen(x, y, w, h) {
-        var t = ctx.getTransform ? ctx.getTransform() : null;
-        if (!t || typeof DPR !== 'number' || !(DPR > 0)) {
-          return { x0: x, y0: y, x1: x + w, y1: y + h };
-        }
-        var pts = [[x, y], [x + w, y], [x, y + h],
-                   [x + w, y + h]];
-        var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
-        for (var i = 0; i < 4; i++) {
-          var px = (t.a * pts[i][0] + t.c * pts[i][1] +
-                    t.e) / DPR;
-          var py = (t.b * pts[i][0] + t.d * pts[i][1] +
-                    t.f) / DPR;
-          if (px < o.x0) o.x0 = px;
-          if (py < o.y0) o.y0 = py;
-          if (px > o.x1) o.x1 = px;
-          if (py > o.y1) o.y1 = py;
-        }
-        return o;
-      }
+      var textPathHasRect = false;
+      var textPathX0 = 0, textPathY0 = 0,
+          textPathX1 = 0, textPathY1 = 0;
       (function wrapClipTracking() {
         var rawSave = ctx.save.bind(ctx);
         var rawRestore = ctx.restore.bind(ctx);
         var rawBegin = ctx.beginPath.bind(ctx);
         var rawRect = ctx.rect.bind(ctx);
         var rawClip = ctx.clip.bind(ctx);
+        var rawTranslate = ctx.translate.bind(ctx);
+        var rawScale = ctx.scale.bind(ctx);
+        var rawRotate = ctx.rotate.bind(ctx);
+        var rawTransform = ctx.transform.bind(ctx);
+        var rawSetTransform = ctx.setTransform.bind(ctx);
         ctx.save = function () {
           textClipStack.push(textClipNow);
+          textMatStack.push(textMat[0], textMat[1],
+            textMat[2], textMat[3], textMat[4], textMat[5]);
           rawSave();
         };
         ctx.restore = function () {
           textClipNow = textClipStack.length
             ? textClipStack.pop() : null;
+          if (textMatStack.length >= 6) {
+            textMat[5] = textMatStack.pop();
+            textMat[4] = textMatStack.pop();
+            textMat[3] = textMatStack.pop();
+            textMat[2] = textMatStack.pop();
+            textMat[1] = textMatStack.pop();
+            textMat[0] = textMatStack.pop();
+          }
           rawRestore();
         };
+        ctx.translate = function (x, y) {
+          textMat[4] += textMat[0] * x + textMat[2] * y;
+          textMat[5] += textMat[1] * x + textMat[3] * y;
+          rawTranslate(x, y);
+        };
+        ctx.scale = function (x, y) {
+          textMat[0] *= x; textMat[1] *= x;
+          textMat[2] *= y; textMat[3] *= y;
+          rawScale(x, y);
+        };
+        ctx.rotate = function (t) {
+          var co = Math.cos(t), si = Math.sin(t);
+          var a = textMat[0], b = textMat[1],
+              c = textMat[2], d = textMat[3];
+          textMat[0] = a * co + c * si;
+          textMat[1] = b * co + d * si;
+          textMat[2] = c * co - a * si;
+          textMat[3] = d * co - b * si;
+          rawRotate(t);
+        };
+        ctx.transform = function (a2, b2, c2, d2, e2, f2) {
+          var a = textMat[0], b = textMat[1],
+              c = textMat[2], d = textMat[3];
+          textMat[0] = a * a2 + c * b2;
+          textMat[1] = b * a2 + d * b2;
+          textMat[2] = a * c2 + c * d2;
+          textMat[3] = b * c2 + d * d2;
+          textMat[4] += a * e2 + c * f2;
+          textMat[5] += b * e2 + d * f2;
+          rawTransform(a2, b2, c2, d2, e2, f2);
+        };
+        ctx.setTransform = function (a, b, c, d, e, f) {
+          textMat[0] = a; textMat[1] = b; textMat[2] = c;
+          textMat[3] = d; textMat[4] = e; textMat[5] = f;
+          rawSetTransform(a, b, c, d, e, f);
+        };
         ctx.beginPath = function () {
-          textPathRects = [];
+          textPathHasRect = false;
           textPathDirty = false;
           rawBegin();
         };
         ctx.rect = function (x, y, w, h) {
-          textPathRects.push(textToScreen(x, y, w, h));
+          if (typeof DPR === 'number' && DPR > 0) {
+            var ma = textMat[0], mb = textMat[1],
+                mc = textMat[2], md = textMat[3],
+                me = textMat[4], mf = textMat[5];
+            var x2 = x + w, y2 = y + h;
+            var rx0 = Math.min(
+              (ma * x + mc * y + me) / DPR,
+              (ma * x2 + mc * y + me) / DPR,
+              (ma * x + mc * y2 + me) / DPR,
+              (ma * x2 + mc * y2 + me) / DPR);
+            var rx1 = Math.max(
+              (ma * x + mc * y + me) / DPR,
+              (ma * x2 + mc * y + me) / DPR,
+              (ma * x + mc * y2 + me) / DPR,
+              (ma * x2 + mc * y2 + me) / DPR);
+            var ry0 = Math.min(
+              (mb * x + md * y + mf) / DPR,
+              (mb * x2 + md * y + mf) / DPR,
+              (mb * x + md * y2 + mf) / DPR,
+              (mb * x2 + md * y2 + mf) / DPR);
+            var ry1 = Math.max(
+              (mb * x + md * y + mf) / DPR,
+              (mb * x2 + md * y + mf) / DPR,
+              (mb * x + md * y2 + mf) / DPR,
+              (mb * x2 + md * y2 + mf) / DPR);
+            if (!textPathHasRect) {
+              textPathHasRect = true;
+              textPathX0 = rx0; textPathY0 = ry0;
+              textPathX1 = rx1; textPathY1 = ry1;
+            } else {
+              if (rx0 < textPathX0) textPathX0 = rx0;
+              if (ry0 < textPathY0) textPathY0 = ry0;
+              if (rx1 > textPathX1) textPathX1 = rx1;
+              if (ry1 > textPathY1) textPathY1 = ry1;
+            }
+          }
           rawRect(x, y, w, h);
         };
         ['arc', 'arcTo', 'ellipse', 'moveTo', 'lineTo',
@@ -337,21 +428,14 @@
           };
         });
         ctx.clip = function () {
-          if (!textPathDirty && textPathRects.length) {
-            /* gabungan rect path, lalu intersect clip aktif */
-            var u = null;
-            textPathRects.forEach(function (r) {
-              u = u ? { x0: Math.min(u.x0, r.x0),
-                        y0: Math.min(u.y0, r.y0),
-                        x1: Math.max(u.x1, r.x1),
-                        y1: Math.max(u.y1, r.y1) } : r;
-            });
+          if (!textPathDirty && textPathHasRect) {
             textClipNow = textClipNow ? {
-              x0: Math.max(textClipNow.x0, u.x0),
-              y0: Math.max(textClipNow.y0, u.y0),
-              x1: Math.min(textClipNow.x1, u.x1),
-              y1: Math.min(textClipNow.y1, u.y1)
-            } : u;
+              x0: Math.max(textClipNow.x0, textPathX0),
+              y0: Math.max(textClipNow.y0, textPathY0),
+              x1: Math.min(textClipNow.x1, textPathX1),
+              y1: Math.min(textClipNow.y1, textPathY1)
+            } : { x0: textPathX0, y0: textPathY0,
+                  x1: textPathX1, y1: textPathY1 };
           }
           return rawClip.apply(null, arguments);
         };
@@ -830,7 +914,15 @@
       function polishQuality() {
         var q = clamp(typeof perfScale === 'number' ? perfScale : 1,
                       0.55, 1);
-        if (typeof perfEma === 'number') {
+        /* build 1171: tier governor jalan di SEMUA state
+           (menu ikut), bukan cuma gameplay — ambient +
+           spawn partikel turun bertahap pas frame berat,
+           pulih penuh pas sehat. Visual standar Mythic
+           utuh selama frame sehat. */
+        if (typeof perfTier === 'number') {
+          if (perfTier >= 2) q *= 0.55;
+          else if (perfTier === 1) q *= 0.78;
+        } else if (typeof perfEma === 'number') {
           if (perfEma > 22) q *= 0.72;
           else if (perfEma > 19) q *= 0.86;
         }
@@ -1058,38 +1150,69 @@
           }
         }
       }
+      /* PRERENDER LAYER STATIS (build 1171): gradient
+         full-screen (grade cahaya, shade menu, panggung
+         violet) dulu dihitung ulang per piksel tiap
+         frame di DPR 2,75. Layer-nya statis + lembut,
+         jadi dibake sekali ke canvas resolusi CSS lalu
+         drawImage — visual sama, biaya per frame turun
+         jauh. Cache kecil, kunci ikut ukuran+tema. */
+      var staticLayerCache = {};
+      function staticLayer(key, w, h, painter) {
+        var fullKey = key + '|' + Math.round(w) + 'x' +
+                      Math.round(h);
+        var cv = staticLayerCache[fullKey];
+        if (cv) return cv;
+        if (Object.keys(staticLayerCache).length > 18) {
+          staticLayerCache = {};
+        }
+        cv = document.createElement('canvas');
+        cv.width = Math.max(2, Math.round(w));
+        cv.height = Math.max(2, Math.round(h));
+        painter(cv.getContext('2d'), cv.width, cv.height);
+        staticLayerCache[fullKey] = cv;
+        return cv;
+      }
+      function shadeLayer(key, stops) {
+        return staticLayer('shade:' + key, W, playH,
+          function (g, w, h) {
+            var gr = g.createLinearGradient(0, 0, 0, h);
+            for (var i = 0; i < stops.length; i++) {
+              gr.addColorStop(stops[i][0], stops[i][1]);
+            }
+            g.fillStyle = gr;
+            g.fillRect(0, 0, w, h);
+          });
+      }
       function polishGrade(front) {
         if (W <= 0 || playH <= 0) return;
         var st = polishStyle();
-        var key = (front ? 'front|' : 'back|') + st.key + '|' +
-                  Math.round(W) + 'x' + Math.round(playH);
-        var grad = polishGradeCache[key];
-        if (!grad) {
-          if (Object.keys(polishGradeCache).length > 14) {
-            polishGradeCache = {};
-          }
-          if (front) {
-            grad = ctx.createRadialGradient(
-              W * 0.50, playH * 0.46,
-              Math.min(W, playH) * 0.34,
-              W * 0.50, playH * 0.50,
-              Math.max(W, playH) * 0.78);
-            grad.addColorStop(0, 'rgba(0,0,0,0)');
-            grad.addColorStop(0.72, hexA(st.ink, 0.04));
-            grad.addColorStop(1, hexA(st.ink, 0.24));
-          } else {
-            grad = ctx.createRadialGradient(
-              W * st.lightX, playH * st.lightY, 8,
-              W * st.lightX, playH * st.lightY,
-              Math.max(W, playH) * 0.82);
-            grad.addColorStop(0, hexA(st.glow, 0.16));
-            grad.addColorStop(0.42, hexA(st.primary, 0.055));
-            grad.addColorStop(1, hexA(st.primary, 0));
-          }
-          polishGradeCache[key] = grad;
-        }
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, W, playH);
+        var layer = staticLayer(
+          (front ? 'gradeF:' : 'gradeB:') + st.key, W, playH,
+          function (g, w, h) {
+            var grad;
+            if (front) {
+              grad = g.createRadialGradient(
+                w * 0.50, h * 0.46,
+                Math.min(w, h) * 0.34,
+                w * 0.50, h * 0.50,
+                Math.max(w, h) * 0.78);
+              grad.addColorStop(0, 'rgba(0,0,0,0)');
+              grad.addColorStop(0.72, hexA(st.ink, 0.04));
+              grad.addColorStop(1, hexA(st.ink, 0.24));
+            } else {
+              grad = g.createRadialGradient(
+                w * st.lightX, h * st.lightY, 8,
+                w * st.lightX, h * st.lightY,
+                Math.max(w, h) * 0.82);
+              grad.addColorStop(0, hexA(st.glow, 0.16));
+              grad.addColorStop(0.42, hexA(st.primary, 0.055));
+              grad.addColorStop(1, hexA(st.primary, 0));
+            }
+            g.fillStyle = grad;
+            g.fillRect(0, 0, w, h);
+          });
+        ctx.drawImage(layer, 0, 0, W, playH);
         if (front && juice.flashT > 0 && juice.flashMax > 0) {
           var fa = clamp(juice.flashT / juice.flashMax, 0, 1);
           ctx.save();
@@ -1295,13 +1418,8 @@
               variantFor(selectedChar)) &&
             typeof drawMountainBackground === 'function') {
           drawMountainBackground();
-          var mShade = ctx.createLinearGradient(0, 0, 0,
-                                                playH);
-          mShade.addColorStop(0, 'rgba(10,24,16,0.32)');
-          mShade.addColorStop(0.45, 'rgba(10,24,16,0.24)');
-          mShade.addColorStop(1, 'rgba(8,18,12,0.58)');
-          ctx.fillStyle = mShade;
-          ctx.fillRect(0, 0, W, playH);
+          ctx.drawImage(shadeLayer('mythic', [[0, 'rgba(4,24,38,0.34)'], [0.45, 'rgba(4,24,38,0.30)'], [1, 'rgba(3,18,30,0.62)']]),
+                        0, 0, W, playH);
           return;
         }
         if (typeof sepuhKiPenuhEquipped === 'function' &&
@@ -1626,6 +1744,10 @@
                                  shape, grav, sway, alpha,
                                  rot, vr, soft, glyph) {
         if (!softParticleFree.length) return null;
+        if (typeof perfSoftCap === 'function' &&
+            softParticleActiveCount >= perfSoftCap()) {
+          return null;
+        }
         var p = softParticleFree.pop();
         if (p.everUsed) softParticleReused += 1;
         p.everUsed = true;
@@ -2863,6 +2985,25 @@
       var baseDPR = 1, perfScale = 1;
       var perfEma = 16.7, perfSlowT = 0, perfFastT = 0;
       var perfCooldown = 0;
+      /* GOVERNOR FRAME SEMUA ASPEK (build 1171, Kathleen
+         "mulai delay di semua aspek"): dulu EMA cuma
+         dihitung pas gameplay, jadi menu/Karakter/gacha
+         yg berat tidak pernah nurunin beban apa pun dan
+         polishQuality baca EMA basi. Sekarang EMA +
+         tier 0/1/2 jalan di semua state dgn histeresis;
+         tier ngatur cap partikel + ambient + spawn
+         (polishQuality), DPR tetap cuma turun di dalam
+         run (menu tidak pernah burem). Pulih bertahap
+         pas frame sehat, tanpa osilasi. */
+      var perfTier = 0, perfTierSlowT = 0, perfTierFastT = 0;
+      var perfFrameMs = 16.7, perfWorstMs = 0;
+      function perfParticleCap() {
+        return perfTier >= 2 ? 130 : perfTier === 1 ? 200 : 300;
+      }
+      function perfSoftCap() {
+        return perfTier >= 2 ? 190 : perfTier === 1 ? 280
+          : SOFT_PARTICLE_CAP;
+      }
       function applyCanvasSize() {
         /* ANTI-KEDIP: canvas.width assignment SELALU
            mengosongkan canvas. visualViewport resize di
@@ -2899,7 +3040,10 @@
          run baru, biar tidak ada kualitas rendah yg bocor ke
          menu/panel mati/run berikutnya */
       function perfQualityReset() {
-        perfEma = 16.7; perfSlowT = 0; perfFastT = 0;
+        /* EMA/tier TIDAK direset (build 1171): beban menu
+           harus tetap kebaca governor; yg dipulihkan
+           cuma resolusi render penuh. */
+        perfSlowT = 0; perfFastT = 0;
         perfCooldown = 0;
         if (perfScale !== 1 || DPR !== baseDPR) {
           perfScale = 1;
@@ -2913,24 +3057,71 @@
         try { ctx.filter = 'none'; } catch (e) {}
       }
       function perfTick(dtMs) {
-        if (dtMs < 1 || dtMs > 100) return;
+        if (dtMs < 1) return;
+        /* frame >100ms JANGAN dibuang (build 1171): dulu
+           lag paling parah justru tidak kebaca governor.
+           Clamp ke 100 buat EMA, worst tetap asli. */
+        var rawMs = dtMs;
+        if (dtMs > 100) dtMs = 100;
+        perfFrameMs = rawMs;
+        if (rawMs > perfWorstMs) perfWorstMs = rawMs;
+        perfEma += (dtMs - perfEma) * 0.05;
+        /* tier beban semua state: naik tier butuh EMA
+           berat berkelanjutan, turun tier butuh sehat
+           berkelanjutan (histeresis lebar anti-osilasi) */
+        if (perfEma > 24) {
+          perfTierSlowT += dtMs / 1000; perfTierFastT = 0;
+          if (perfTierSlowT > 0.9 && perfTier < 2) {
+            perfTier = 2; perfTierSlowT = 0;
+          }
+        } else if (perfEma > 20) {
+          perfTierSlowT += dtMs / 1000; perfTierFastT = 0;
+          if (perfTierSlowT > 1.4 && perfTier < 1) {
+            perfTier = 1; perfTierSlowT = 0;
+          }
+        } else if (perfEma < 17.8) {
+          perfTierFastT += dtMs / 1000; perfTierSlowT = 0;
+          if (perfTierFastT > 5 && perfTier > 0) {
+            perfTier -= 1; perfTierFastT = 0;
+          }
+        } else {
+          perfTierSlowT = Math.max(0, perfTierSlowT -
+                                   dtMs / 2000);
+          perfTierFastT = Math.max(0, perfTierFastT -
+                                   dtMs / 2000);
+        }
+        /* cap partikel keras ikut tier: buang tertua,
+           tidak pernah nunggu mati sendiri pas lag */
+        if (typeof particles !== 'undefined' && particles &&
+            particles.length > perfParticleCap()) {
+          particles.splice(0, particles.length -
+                           perfParticleCap());
+        }
         if (!perfInGame()) {
-          /* di luar gameplay kualitas selalu penuh: ini jaring
-             pengaman semua jalur keluar (mati/pause/menu/ganti
-             halaman), sekali pulih perfScale=1 jadi no-op */
-          if (perfScale < 1) perfQualityReset();
+          /* di luar gameplay resolusi penuh KECUALI tier 2
+             berkelanjutan (build 1171): menu yg delay parah
+             turun ke 0,85 sementara biar responsif, pulih
+             penuh begitu tier balik 0 (histeresis 5 dtk
+             sehat, tidak osilasi). Jalur keluar gameplay
+             tetap jaring pengaman kualitas. */
+          if (perfTier >= 2 && perfScale > 0.85) {
+            perfScale = 0.85;
+            DPR = baseDPR * perfScale;
+            if (W > 0 && H > 0) applyCanvasSize();
+          } else if (perfTier === 0 && perfScale < 1) {
+            perfQualityReset();
+          }
           return;
         }
-        perfEma += (dtMs - perfEma) * 0.05;
         if (perfCooldown > 0) perfCooldown -= dtMs / 1000;
         /* frame budget: ema >21ms berkelanjutan 1,2 dtk
            sudah turun selangkah (dulu >23ms/2,5 dtk —
            lag kerasa lama sebelum adaptif kerja).
            Lantai 0,75 + cooldown + pemulihan tetap,
            jadi tidak osilasi/burem. */
-        if (perfEma > 21) {
+        if (perfEma > 20) {
           perfSlowT += dtMs / 1000; perfFastT = 0;
-          if (perfSlowT > 1.2 && perfCooldown <= 0 &&
+          if (perfSlowT > 0.8 && perfCooldown <= 0 &&
               perfScale > 0.75) {
             perfScale = Math.max(0.75, perfScale - 0.10);
             DPR = baseDPR * perfScale;
@@ -7827,7 +8018,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-batch-world-basic-1170';
+      var BUILD_VERSION = '2026.12.16-optimasi-delay-1171';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -64392,13 +64583,8 @@
             basicEquipped(selectedChar) &&
             typeof drawVmBackground === 'function') {
           drawVmBackground();
-          var bShade = ctx.createLinearGradient(0, 0, 0,
-                                                playH);
-          bShade.addColorStop(0, 'rgba(4,20,38,0.30)');
-          bShade.addColorStop(0.45, 'rgba(4,20,38,0.26)');
-          bShade.addColorStop(1, 'rgba(3,16,30,0.58)');
-          ctx.fillStyle = bShade;
-          ctx.fillRect(0, 0, W, playH);
+          ctx.drawImage(shadeLayer('vm', [[0, 'rgba(4,20,38,0.30)'], [0.45, 'rgba(4,20,38,0.26)'], [1, 'rgba(3,16,30,0.58)']]),
+                        0, 0, W, playH);
           return;
         }
         /* BASIC Ambatron: world server cathedral rework
@@ -64409,33 +64595,18 @@
               variantFor(selectedChar)) &&
             typeof drawCyberBackground === 'function') {
           drawCyberBackground();
-          var cShade = ctx.createLinearGradient(0, 0, 0,
-                                                playH);
-          cShade.addColorStop(0, 'rgba(3,14,26,0.30)');
-          cShade.addColorStop(0.45, 'rgba(3,14,26,0.26)');
-          cShade.addColorStop(1, 'rgba(2,10,20,0.58)');
-          ctx.fillStyle = cShade;
-          ctx.fillRect(0, 0, W, playH);
+          ctx.drawImage(shadeLayer('cyber', [[0, 'rgba(3,14,26,0.30)'], [0.45, 'rgba(3,14,26,0.26)'], [1, 'rgba(2,10,20,0.58)']]),
+                        0, 0, W, playH);
           return;
         }
         if (typeof sepuhKiPenuhEquipped === 'function' &&
             sepuhKiPenuhEquipped(selectedChar) &&
             typeof drawKiPenuhBackground === 'function') {
           drawKiPenuhBackground();
-          var shade = ctx.createLinearGradient(0, 0, 0, playH);
-          shade.addColorStop(0, 'rgba(20,14,44,0.34)');
-          shade.addColorStop(0.45, 'rgba(20,14,44,0.30)');
-          shade.addColorStop(1, 'rgba(13,10,32,0.62)');
-          ctx.fillStyle = shade;
-          ctx.fillRect(0, 0, W, playH);
+          ctx.drawImage(shadeLayer('ki', [[0, 'rgba(20,14,44,0.34)'], [0.45, 'rgba(20,14,44,0.30)'], [1, 'rgba(13,10,32,0.62)']]),
+                        0, 0, W, playH);
           return;
         }
-        var grad = ctx.createLinearGradient(0, 0, 0, playH);
-        grad.addColorStop(0, '#1d1742');
-        grad.addColorStop(0.55, '#14102b');
-        grad.addColorStop(1, '#0d0a20');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, W, playH);
         function glow(cx, cy, r, color) {
           var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
           g.addColorStop(0, color);
@@ -64443,12 +64614,32 @@
           ctx.fillStyle = g;
           ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
         }
-        glow(W * 0.5, -playH * 0.08, Math.max(W, playH) * 0.62,
-             'rgba(58,42,114,0.85)');
-        glow(W * 0.88, playH * 0.30, Math.max(W, playH) * 0.42,
-             'rgba(63,214,197,0.13)');
-        glow(W * 0.08, playH * 0.78, Math.max(W, playH) * 0.45,
-             'rgba(255,107,138,0.10)');
+        /* panggung violet statis dibake sekali (1171):
+           gradien + 3 glow besar tidak dihitung ulang
+           tiap frame; bintang + bulan tetap hidup */
+        ctx.drawImage(staticLayer('menuViolet', W, playH,
+          function (g, w, h) {
+            var grad = g.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, '#1d1742');
+            grad.addColorStop(0.55, '#14102b');
+            grad.addColorStop(1, '#0d0a20');
+            g.fillStyle = grad;
+            g.fillRect(0, 0, w, h);
+            function bGlow(cx, cy, r, color) {
+              var rg = g.createRadialGradient(cx, cy, 0,
+                                              cx, cy, r);
+              rg.addColorStop(0, color);
+              rg.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = rg;
+              g.fillRect(cx - r, cy - r, r * 2, r * 2);
+            }
+            bGlow(w * 0.5, -h * 0.08, Math.max(w, h) * 0.62,
+                  'rgba(58,42,114,0.85)');
+            bGlow(w * 0.88, h * 0.30, Math.max(w, h) * 0.42,
+                  'rgba(63,214,197,0.13)');
+            bGlow(w * 0.08, h * 0.78, Math.max(w, h) * 0.45,
+                  'rgba(255,107,138,0.10)');
+          }), 0, 0, W, playH);
         /* bintang kecil berkelip pelan */
         ctx.fillStyle = '#ffffff';
         for (var i = 0; i < 70; i++) {
@@ -80085,6 +80276,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1171: optimasi delay semua aspek — akar ketemu: gate teks QA jalan di produksi tiap frame (alloc DOMMatrix + array di setiap tulisan/bentuk), sekarang matriks terlacak angka polos zero-alloc, aturan teks tabrakan tetap sama persis. Governor frame sekarang jalan di semua permukaan (menu, Karakter, gacha, gameplay), bukan cuma pas main: frame berat berkelanjutan nurunin beban partikel/ambient bertahap + resolusi run lebih cepat turun, pulih penuh pas sehat, menu tidak pernah burem. Layer statis full-screen (grade cahaya, shade menu, panggung violet) di-prerender sekali, tidak dihitung ulang per piksel tiap frame. Cap partikel adaptif ikut beban, overlay input tidak lagi nulis style tiap frame. Visual standar Mythic, animasi, physics, hitbox, harga, odds sama persis — yang berubah cuma biaya gambarnya',
           '★ BUILD 1170: batch world basic dari playtest — Ambalanak kuburan bambu bulan + hujan, Milos Disco, Sepuh Desa Kuno, Ambalamuse VM desktop hidup, Ambatron Server Cathedral, HambaTuhan Kerajaan Awan, Mas Amba Gunung + skill TALI SANTOK nyantol rintangan, Reza Ruang Stream hidup total, Suki Jalan Liar, Reza Kecap Warung Pabrik + logo Kecap Bango. Obstacle semua world hidup opaque. Aura dihapus total, pemilik refund tempe. Tag Suki dibenerin: Gerhana EPIK tidak bocor ke gacha. Animasi semua karakter/skin dicek gerak di Beranda, Karakter, gameplay, versus, panel mati',
           '★ BUILD 1169: rework world Iwak Tempe basic dari playtest — danau Rongawi berlapis parallax, bulan pucat ketutup awan kelabu, refleksi bulan, kabut, teratai, perahu Para Nelayan Nekat jauh berlentera, kunang pelan; obstacle rumpun alang-alang + dermaga bambu opaque tanpa shadow/glow, lantai air teratai. Leviathan LEGEND tidak berubah',
           '★ BUILD 1168: rework world Ambacong basic dari playtest — kuburan bambu berlapis parallax, bulan pucat ketutup awan kelabu, kabut, lilin redup, arwah ngintip, kunang pelan; obstacle rumpun bambu + pilar nisan opaque tanpa shadow/glow, lantai tanah basah berlumut. Ambacong tetap side profile hadap kanan semua permukaan, Raja Kuburan + Ambalanak tidak berubah, Jumat Kliwon tetap langit merah',
@@ -81992,27 +82184,26 @@
             else if (browseSukiRoad) drawSukiRoadBackground();
             else if (browseBasicReza) drawStreamBackground();
             else drawMountainBackground();
-            var kShade = ctx.createLinearGradient(0, 0, 0,
-                                                  playH);
-            if (browseSukiRoad) {
-              kShade.addColorStop(0, 'rgba(26,14,32,0.42)');
-              kShade.addColorStop(0.45, 'rgba(26,14,32,0.30)');
-              kShade.addColorStop(1, 'rgba(24,12,6,0.64)');
-            } else if (browseKecapWarung) {
-              kShade.addColorStop(0, 'rgba(8,38,34,0.40)');
-              kShade.addColorStop(0.45, 'rgba(8,38,34,0.26)');
-              kShade.addColorStop(1, 'rgba(18,10,3,0.62)');
-            } else if (browseBasicReza) {
-              kShade.addColorStop(0, 'rgba(14,8,34,0.44)');
-              kShade.addColorStop(0.45, 'rgba(14,8,34,0.34)');
-              kShade.addColorStop(1, 'rgba(10,5,26,0.66)');
-            } else {
-              kShade.addColorStop(0, 'rgba(10,24,16,0.42)');
-              kShade.addColorStop(0.45, 'rgba(10,24,16,0.34)');
-              kShade.addColorStop(1, 'rgba(8,18,12,0.66)');
-            }
-            ctx.fillStyle = kShade;
-            ctx.fillRect(0, 0, W, playH);
+            var kStops = browseSukiRoad
+              ? [[0, 'rgba(26,14,32,0.42)'],
+                 [0.45, 'rgba(26,14,32,0.30)'],
+                 [1, 'rgba(24,12,6,0.64)']]
+              : browseKecapWarung
+              ? [[0, 'rgba(8,38,34,0.40)'],
+                 [0.45, 'rgba(8,38,34,0.26)'],
+                 [1, 'rgba(18,10,3,0.62)']]
+              : browseBasicReza
+              ? [[0, 'rgba(14,8,34,0.44)'],
+                 [0.45, 'rgba(14,8,34,0.34)'],
+                 [1, 'rgba(10,5,26,0.66)']]
+              : [[0, 'rgba(10,24,16,0.42)'],
+                 [0.45, 'rgba(10,24,16,0.34)'],
+                 [1, 'rgba(8,18,12,0.66)']];
+            ctx.drawImage(shadeLayer(
+              browseSukiRoad ? 'sukiRoad'
+              : browseKecapWarung ? 'kecap'
+              : browseBasicReza ? 'stream' : 'mountain',
+              kStops), 0, 0, W, playH);
           } else {
             drawMenuBackdrop();
           }
@@ -82340,6 +82531,20 @@
       /* name input overlay: visible only on the death panel (score > 0),
          pinned to the panel's name field; hidden the moment play resumes */
       var nameInputShown = false;
+      /* build 1171: tulis style overlay cuma pas rect
+         berubah — dulu 4-8 style write per frame pas
+         panel nama/search/ghost tampil = layout thrash */
+      function syncInputRect(el, x, y, w, h, extra) {
+        var key = x + '|' + y + '|' + w + '|' + h + '|' +
+                  (extra || '');
+        if (el.__rectKey === key) return false;
+        el.__rectKey = key;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.width = w + 'px';
+        el.style.height = h + 'px';
+        return true;
+      }
       function syncNameInput() {
         var show = (state === 'dead' && panelT > 0.38 && score > 0) ||
                    state === 'kartu';
@@ -82355,22 +82560,21 @@
             if (nameInput.value !== savedNm)
               nameInput.value = savedNm;
           }
-          nameInput.style.left = nf.x + 'px';
-          nameInput.style.top = (playTop + nf.y) + 'px';
-          nameInput.style.width = nf.w + 'px';
-          nameInput.style.height = nf.h + 'px';
-          /* bubble nama kartu: teks tengah, radius pill,
-             font ikut tinggi field (BUG 8) */
-          nameInput.style.textAlign =
-            state === 'kartu' ? 'center' : 'left';
-          nameInput.style.borderRadius =
-            state === 'kartu' ? (nf.h / 2) + 'px' : '12px';
-          nameInput.style.fontSize =
-            state === 'kartu'
-              ? Math.round(Math.min(20, nf.h * 0.46)) + 'px'
-              : '16px';
-          nameInput.style.fontWeight =
-            state === 'kartu' ? '800' : '600';
+          if (syncInputRect(nameInput, nf.x, playTop + nf.y,
+                            nf.w, nf.h, state)) {
+            /* bubble nama kartu: teks tengah, radius pill,
+               font ikut tinggi field (BUG 8) */
+            nameInput.style.textAlign =
+              state === 'kartu' ? 'center' : 'left';
+            nameInput.style.borderRadius =
+              state === 'kartu' ? (nf.h / 2) + 'px' : '12px';
+            nameInput.style.fontSize =
+              state === 'kartu'
+                ? Math.round(Math.min(20, nf.h * 0.46)) + 'px'
+                : '16px';
+            nameInput.style.fontWeight =
+              state === 'kartu' ? '800' : '600';
+          }
           if (!nameInputShown) nameInput.style.display = 'block';
         } else if (nameInputShown) {
           nameInput.style.display = 'none';
@@ -82413,10 +82617,8 @@
         var show = state === 'ghostshare';
         if (show) {
           var r = ghostLayout().input;
-          ghostInput.style.left = r.x + 'px';
-          ghostInput.style.top = (playTop + r.y) + 'px';
-          ghostInput.style.width = r.w + 'px';
-          ghostInput.style.height = r.h + 'px';
+          syncInputRect(ghostInput, r.x, playTop + r.y,
+                        r.w, r.h, '');
           if (!ghostInputShown) ghostInput.style.display = 'block';
         } else if (ghostInputShown) {
           ghostInput.style.display = 'none';
@@ -82429,10 +82631,8 @@
         var show = state === 'koleksi';
         if (show) {
           var r = koleksiLayout().search;
-          searchInput.style.left = r.x + 'px';
-          searchInput.style.top = (playTop + r.y) + 'px';
-          searchInput.style.width = r.w + 'px';
-          searchInput.style.height = r.h + 'px';
+          syncInputRect(searchInput, r.x, playTop + r.y,
+                        r.w, r.h, '');
           if (!searchInputShown) searchInput.style.display = 'block';
         } else if (searchInputShown) {
           searchInput.style.display = 'none';
@@ -83782,7 +83982,8 @@
             glow: st.glow, ink: st.ink, motif: st.motif,
             quality: Math.round(polishQuality() * 1000) / 1000,
             reducedMotion: polishReducedMotion,
-            particles: particles.length, particleCap: 300,
+            particles: particles.length,
+            particleCap: perfParticleCap(),
             softParticles: softParticleActiveCount,
             softParticleCap: SOFT_PARTICLE_CAP,
             softParticleFree: softParticleFree.length,
@@ -83804,6 +84005,26 @@
             ambientFront: polishAmbientCount(9),
             parallax: [0.10, 0.30, 0.88, 1.12],
             dtCap: 0.05
+          };
+        },
+        /* QA PERF (build 1171): frame time + tier governor
+           semua state buat bukti optimasi, bukan klaim */
+        qaPerf: function () {
+          return {
+            state: state, charId: selectedChar.id,
+            frameMs: Math.round(perfFrameMs * 10) / 10,
+            emaMs: Math.round(perfEma * 10) / 10,
+            worstMs: Math.round(perfWorstMs * 10) / 10,
+            fps: Math.round(1000 / Math.max(1, perfEma)),
+            tier: perfTier, perfScale: perfScale,
+            dpr: DPR, baseDPR: baseDPR,
+            quality: Math.round(polishQuality() * 1000) / 1000,
+            particles: particles.length,
+            particleCap: perfParticleCap(),
+            softParticles: softParticleActiveCount,
+            softCap: perfSoftCap(),
+            staticLayers: Object.keys(staticLayerCache).length,
+            textMeasure: textMeasureCount
           };
         },
         /* QA RARITY/WORLD: skinData, profil terpasang, pet,
@@ -85798,7 +86019,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1170; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1171; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
