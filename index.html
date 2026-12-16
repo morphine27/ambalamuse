@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1178 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1179 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1225,6 +1225,7 @@
         (typeof navigator !== 'undefined' &&
          navigator.userAgent) || '');
       var bgCacheCoolFrames = 0, bgCacheBakes = 0;
+      var bgBakedFrame = -1; /* 1179: stagger bake obstacle */
       var frameCounter = 0;
       function bgCacheInvalidate() {
         bgCacheKey = '';
@@ -1281,12 +1282,14 @@
         var slot = bgCacheSlots[slotId || 'solo'] ||
           (bgCacheSlots[slotId || 'solo'] =
             { canvas: null, key: '', frame: -1 });
-        /* SS bake ikut tier: mode berat bake lebih kecil
-           (lapisan jauh, upscale halus), hero/obstacle/HUD
-           tetap resolusi penuh */
-        var ss = perfTier >= 2 ? clamp(DPR * 0.72, 0.8, 1.6)
-          : perfTier === 1 ? clamp(DPR * 0.85, 0.9, 1.85)
-          : clamp(DPR, 1, 2);
+        /* 1179 SS bake KONSTAN semua tier: dulu ss ikut
+           tier (0,72/0,85/1,0 x DPR) jadi tiap governor
+           naik/turun tier, key cache berubah dan SELURUH
+           background + obstacle rebake serentak = spike
+           patah sesekali persis keluhan Kathleen, plus
+           visual lapisan jauh naik-turun. Sekarang ss
+           tetap; tier cuma ngatur cadence + cap. */
+        var ss = clamp(DPR, 1, 2);
         var key = bgCacheWorldKey() + '|' +
           Math.round(ss * 20);
         var cw = Math.max(2, Math.round(W * ss));
@@ -1327,6 +1330,7 @@
           textLayer = keepLayer;
           slot.key = key;
           slot.frame = frameCounter;
+          bgBakedFrame = frameCounter;
           bgCacheKey = key;
           bgCacheFrame = frameCounter;
           bgCacheCanvas = slot.canvas;
@@ -1338,19 +1342,42 @@
       var obBakeBudget = 0, obBakes = 0, obBlits = 0;
       var obBaking = false;
       function obCacheKeyOf(ob, isTop) {
+        /* 1179 memo: key ini dihitung tiap obstacle tiap
+           frame (string concat + variantFor scan) padahal
+           isinya cuma berubah pas ganti char/skin/world/
+           ukuran. Cache di obstacle, validasi murah. */
+        var mk = isTop ? '__ckTop' : '__ckBot';
+        var c = ob[mk];
         var v = (typeof variantFor === 'function')
           ? variantFor(selectedChar) : null;
-        return selectedChar.id + '|' + (v ? v.id : 'basic') +
-          '|' + obstacleThemeNow() + '|' +
+        var vid = v ? v.id : 'basic';
+        var themeNow = obstacleThemeNow();
+        if (c && c.charId === selectedChar.id &&
+            c.vid === vid && c.theme === themeNow &&
+            c.playH === playH && c.w === Math.round(ob.w) &&
+            c.dpr === Math.round(clamp(DPR, 1, 2) * 20) &&
+            c.seed === obstacleSeedOf(ob, isTop)) {
+          return c.key;
+        }
+        var key = selectedChar.id + '|' + vid +
+          '|' + themeNow + '|' +
           obstacleSeedOf(ob, isTop) + '|' +
           obstacleVariantOf(ob, isTop) + '|' +
           Math.round(ob.w) + '|' + playH + '|' +
           Math.round(clamp(DPR, 1, 2) * 20);
+        ob[mk] = { key: key, charId: selectedChar.id,
+          vid: vid, theme: themeNow,
+          playH: playH, w: Math.round(ob.w),
+          dpr: Math.round(clamp(DPR, 1, 2) * 20),
+          seed: obstacleSeedOf(ob, isTop) };
+        return key;
       }
-      function obBakeSide(ob, isTop) {
-        var ss = (typeof perfTier === 'number' &&
-                  perfTier >= 2)
-          ? clamp(DPR * 0.8, 0.85, 1.6) : clamp(DPR, 1, 2);
+      function obBakeSide(ob, isTop, reuseCv) {
+        /* 1179: ss konstan (anti rebake-storm pas tier
+           berubah) + canvas lama dipakai ulang (dulu
+           createElement tiap refresh 8 frame = alloc
+           raster gede + GC canvas lama = spike) */
+        var ss = clamp(DPR, 1, 2);
         var padX = 48;
         var edgeY = obstacleEdgeY(ob, isTop);
         var x0 = ob.x - padX;
@@ -1364,8 +1391,10 @@
         }
         var cw = Math.max(2, Math.round((ob.w + padX * 2) * ss));
         var ch = Math.max(2, Math.round((y1 - y0) * ss));
-        var cv = document.createElement('canvas');
-        cv.width = cw; cv.height = ch;
+        var cv = reuseCv || document.createElement('canvas');
+        if (cv.width !== cw || cv.height !== ch) {
+          cv.width = cw; cv.height = ch;
+        }
         var g = cv.getContext('2d');
         var keepCtx = ctx, keepLayer = textLayer;
         var keepFocusX = obFocus.x, keepFocusY = obFocus.y;
@@ -1377,6 +1406,8 @@
            bereaksi ke pemain */
         obFocus.x = ob.x - 150;
         obFocus.y = edgeY;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, cv.width, cv.height);
         g.setTransform(ss, 0, 0, ss, -x0 * ss, -y0 * ss);
         g.globalAlpha = 1;
         g.shadowBlur = 0;
@@ -1416,9 +1447,21 @@
           (age >= 8 &&
            ((frameCounter + (ob.seed || 0) +
              (isTop ? 0 : 4)) % 8) === 0);
+        /* 1179 STAGGER: refresh bake obstacle jangan
+           bareng frame bake background (dua raster gede
+           satu frame = frame lewat deadline = patah
+           sesekali). Cache lama tetap di-blit frame ini,
+           refresh geser frame berikutnya. Bake pertama
+           (belum ada cache) tetap jalan biar obstacle
+           masuk layar sudah prerender. */
+        if (wantBake && cache && cache.key === key &&
+            frameCounter === bgBakedFrame) {
+          wantBake = false;
+        }
         if (wantBake && obBakeBudget > 0) {
           obBakeBudget--;
-          cache = obBakeSide(ob, isTop);
+          cache = obBakeSide(ob, isTop,
+                             cache && cache.cv);
           ob[slot] = cache;
           dy = 0;
         }
@@ -3446,7 +3489,11 @@
           }
         } else if (perfEma < 17.8 && perfWorkEma < 11) {
           perfTierFastT += dtMs / 1000; perfTierSlowT = 0;
-          if (perfTierFastT > 3 && perfTier > 0) {
+          /* 1179: turun tier butuh 6 dtk sehat (dulu 3)
+             — osilasi tier = cap partikel/ambient naik-
+             turun + splice partikel berkala, kerasa
+             patah-patah halus. Naik tetap cepat. */
+          if (perfTierFastT > 6 && perfTier > 0) {
             perfTier -= 1; perfTierFastT = 0;
           }
         } else {
@@ -3490,15 +3537,18 @@
             perfSlowT = 0; perfCooldown = 2.5;
           }
         } else if (perfEma < 17.6 && perfScale < 1) {
-          /* pulih cepat dalam run yg sama: 2,5 dtk frame
-             sehat naik selangkah ke skala penuh */
-          perfFastT += dtMs / 1000; perfSlowT = 0;
-          if (perfFastT > 2.5 && perfCooldown <= 0) {
-            perfScale = Math.min(1, perfScale + 0.05);
-            DPR = baseDPR * perfScale;
-            applyCanvasSize();
-            perfFastT = 0; perfCooldown = 3;
-          }
+          /* 1179: perfScale TIDAK pulih di tengah run.
+             Dulu naik lagi sesudah 2,5 dtk sehat, jadi
+             run berat osilasi turun-naik tiap ~6 dtk dan
+             TIAP langkah = canvas.width resize (backing
+             store dialokasi ulang) + key cache berubah
+             = background/obstacle rebake serentak =
+             patah sesekali yg dilaporkan Kathleen.
+             Skala yg sudah turun dikunci sampai run
+             selesai; menu/death/run berikut selalu mulai
+             skala penuh (perfQualityReset/perfRunStart),
+             jadi visual tidak pernah permanen turun. */
+          perfFastT = 0;
         } else {
           perfSlowT = Math.max(0, perfSlowT - dtMs / 2000);
           perfFastT = Math.max(0, perfFastT - dtMs / 2000);
@@ -3873,6 +3923,28 @@
         }
         return done;
       }
+      /* 1179: verifikasi bake tidak kosong cukup baca
+         5 patch 6x6 (tengah + 4 kuadran), bukan
+         getImageData full-canvas yg memaksa readback
+         GPU sinkron sebesar canvas = hitch sesaat.
+         Semua patch kosong = bake dibuang, fallback
+         gambar asli (aman). */
+      function bakeHasPixels(cx2, w, h) {
+        var pts = [[0.5, 0.5], [0.3, 0.3], [0.7, 0.3],
+                   [0.3, 0.7], [0.7, 0.7]];
+        for (var i = 0; i < pts.length; i++) {
+          var px = Math.max(0, Math.min(w - 6,
+            Math.round(w * pts[i][0]) - 3));
+          var py = Math.max(0, Math.min(h - 6,
+            Math.round(h * pts[i][1]) - 3));
+          var d = cx2.getImageData(px, py,
+            Math.min(6, w), Math.min(6, h)).data;
+          for (var j = 3; j < d.length; j += 4) {
+            if (d[j] > 10) return true;
+          }
+        }
+        return false;
+      }
       function bakeDeferredNow() {
         /* 1178: bake = drawImage + getImageData readback
            sinkron; di tengah gameplay itu hitch/freeze
@@ -3917,11 +3989,8 @@
            sesudah decode() selesai (bakeOnLoad). */
         var opaque = 0;
         try {
-          var px = cx2.getImageData(0, 0, cv.width,
-                                    cv.height).data;
-          for (var pi = 3; pi < px.length; pi += 388) {
-            if (px[pi] > 10) { opaque++; if (opaque > 8) break; }
-          }
+          opaque = bakeHasPixels(cx2, cv.width,
+                                 cv.height) ? 99 : 0;
         } catch (e) { opaque = 99; }
         if (!opaque) { im.__bakeBlank = true; return null; }
         cv.__baked = true;
@@ -3966,11 +4035,8 @@
         cx2.drawImage(im, 0, 0, cv.width, cv.height);
         var opaque = 0;
         try {
-          var px = cx2.getImageData(0, 0, cv.width,
-                                    cv.height).data;
-          for (var pi = 3; pi < px.length; pi += 388) {
-            if (px[pi] > 10) { opaque++; if (opaque > 8) break; }
-          }
+          opaque = bakeHasPixels(cx2, cv.width,
+                                 cv.height) ? 99 : 0;
         } catch (e) { opaque = 99; }
         if (!opaque) { cache[key] = null; return null; }
         cv.__baked = true;
@@ -4533,8 +4599,55 @@
       }
       try { wallet = Math.max(0, parseInt(localStorage.getItem(WALLET_KEY), 10) || 0); }
       catch (e) { wallet = 0; }
-      function saveWallet() {
+      /* 1179 SAVE COALESCING (spike patah sesekali):
+         ambil tempe tengah main dulu nulis localStorage
+         sinkron 2-4x sekaligus (wallet+lifetime+season+
+         komunitas) di frame yg sama dgn burst partikel
+         + sfx — di WebView Android write itu bisa
+         nyangkut disk. Sekarang pas playing/versus
+         save ditandai kotor saja, ditulis gabungan di
+         slot selang pacing (tiap ~2,5 dtk), pas keluar
+         gameplay, dan pas tab disembunyikan. Nilai di
+         memori selalu yg terbaru; menu/death save
+         tetap seketika kayak dulu. */
+      var deferredSaveFns = {};
+      var deferredSaveSince = 0;
+      function saveDeferrable() {
+        return typeof state !== 'undefined' &&
+          (state === 'playing' || state === 'versus');
+      }
+      function deferSave(key, writeNow) {
+        if (!saveDeferrable()) return false;
+        if (!deferredSaveSince) {
+          deferredSaveSince = (typeof performance !==
+            'undefined' && performance.now)
+            ? performance.now() : Date.now();
+        }
+        deferredSaveFns[key] = writeNow;
+        return true;
+      }
+      function flushDeferredSaves() {
+        deferredSaveSince = 0;
+        for (var k in deferredSaveFns) {
+          var fn = deferredSaveFns[k];
+          delete deferredSaveFns[k];
+          try { fn(); } catch (e) { /* private mode */ }
+        }
+      }
+      if (typeof document !== 'undefined' &&
+          document.addEventListener) {
+        document.addEventListener('visibilitychange',
+          function () {
+            if (document.hidden) flushDeferredSaves();
+          });
+      }
+      function writeWalletNow() {
         try { localStorage.setItem(WALLET_KEY, String(wallet)); } catch (e) { /* private mode */ }
+      }
+      function saveWallet() {
+        if (!deferSave('wallet', writeWalletNow)) {
+          writeWalletNow();
+        }
       }
       /* lifetime tempe ever earned: unlocks + ranks key off this, so
          spending wallet tempe on lore skins never re-locks a character
@@ -4545,8 +4658,13 @@
         var storedLifetime = parseInt(localStorage.getItem(LIFETIME_KEY), 10);
         if (!isNaN(storedLifetime)) lifetime = Math.max(wallet, storedLifetime);
       } catch (e) { /* private mode */ }
-      function saveLifetime() {
+      function writeLifetimeNow() {
         try { localStorage.setItem(LIFETIME_KEY, String(lifetime)); } catch (e) { /* private mode */ }
+      }
+      function saveLifetime() {
+        if (!deferSave('lifetime', writeLifetimeNow)) {
+          writeLifetimeNow();
+        }
       }
       function earnTempe(n) {
         wallet += n;
@@ -5064,24 +5182,37 @@
           }
           return h * 1.18;
         }
-        /* Kapten Tongkang MYTHIC: alpha idle terukur
-           91% lebar x ~87% tinggi canvas (bukan 65%).
-           Skala lama 1,24-1,52 + canvas 74% gap bikin
-           visual ~3x hitbox lingkaran baku = plank/coat/
-           botol nembus obstacle (Kathleen 2026-12-16).
-           Dikecilin ~18%: canvas maks 60% gapBasis,
-           multiplier 1,02-1,24, muka tetap kebaca.
-           Hitbox kapsul tongkangHitbox() mengikuti
-           badan visual baru; gap tetap rumus baku. */
+        /* Kapten Tongkang MYTHIC (1179, verdict Kathleen
+           build 1178: "tinggi bgt karakter gampang
+           nabrak"): terukur root-nya — skala lama 1,24x
+           + kapsul 0,95x setengah visual = diameter
+           hitbox vertikal 2,34x hitR baku (portrait
+           360x800: visual 106px/45% gap, hitbox 101px/
+           42% gap vs baku 43px/18% gap; landscape
+           800x360: visual 69px/67% gap, hitbox 66px/
+           63% gap vs baku 28px/27%). Kapten memang jauh
+           lebih gampang mati dari karakter lain.
+           Fix fair dua sisi: figur gameplay dikecilin
+           ke 0,94x basis Reza Kecap (portrait dh 122->
+           92, visual 80px/34% gap, sejajar karakter
+           menjulang baku; muka/botol tetap kebaca,
+           menu showcase 1,10 tidak berubah) dan kapsul
+           dipersempit ke inti badan (lihat
+           tongkangHitbox). Canvas juga dibatasi 0,58x
+           gap basis skor-0 (rumus currentGap, stabil
+           sepanjang run anti-kedip) biar landscape/
+           versus lane pendek tidak menjulang. Gap,
+           obstacle full-width, physics tidak berubah. */
         if (typeof tongkangEquipped === 'function' &&
             tongkangEquipped(selectedChar)) {
           if (state === 'playing' || state === 'paused' ||
               state === 'dead' || state === 'versus') {
+            var gapBasisK = clamp(playH * 0.34, 104, 238);
             if (typeof tongkangEntranceActive === 'function' &&
-                tongkangEntranceActive()) return h * 0.92;
-            var gapBasisK = clamp(playH * 0.36, 140, 238);
-            return h * Math.min(1.24, Math.max(1.02,
-              (gapBasisK * 0.60) / Math.max(1, h)));
+                tongkangEntranceActive()) {
+              return Math.min(h * 0.86, gapBasisK * 0.54);
+            }
+            return Math.min(h * 0.94, gapBasisK * 0.58);
           }
           return h * 1.10;
         }
@@ -8461,7 +8592,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-fix-kapten-double-apk60-1178';
+      var BUILD_VERSION = '2026.12.16-fix-kapten-ukuran-apk-spike-1179';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -18782,6 +18913,7 @@
       var tongkangWasDead = false;
       var tongkangLastFrame = null;
       var tongkangLastKind = ''; /* 1178: frame tahan cuma sejenis */
+      var TONGKANG_IDLE_SEQ = [1, 2, 3, 5, 6, 7, 0, 4];
       function tongkangEquipped(c) {
         if (!c || c.id !== 'reza-kecap' ||
             typeof variantFor !== 'function') return false;
@@ -18868,23 +19000,28 @@
           : k === 'death' ? 0.40
           : k === 'entrance' ? 0.60 : 0.50;
       }
-      /* HITBOX KAPTEN = kapsul 3 lingkaran mengikuti
-         badan visual idle terukur (alpha 382x696:
-         x 15-363, y ~35-640): lingkaran atas = topi+
-         kepala+botol ransel, tengah = coat+dada,
-         bawah = kaki+plank tongkang+lentera. Radius
-         = 0,85 x setengah lebar visual (coat/botol
-         pinggir pemaaf tipis), extent vertikal =
-         0,95 x setengah tinggi visual. Tap/skill
-         canvas lebar: figur tetap di anchor, semburan
-         BUKAN hitbox. Karakter lain: lingkaran baku
-         hitR tidak berubah sama sekali. */
+      /* HITBOX KAPTEN = kapsul 3 lingkaran inti badan
+         (1179): lingkaran atas = kepala+botol ransel,
+         tengah = coat+dada, bawah = kaki+plank.
+         Radius horizontal tetap 0,85 x setengah lebar
+         visual (sentuh coat/botol dari samping =
+         nabrak). Extent vertikal dipersempit 0,95 ->
+         0,68 x setengah tinggi visual: ujung topi +
+         ujung plank/lentera pemaaf setara karakter
+         baku (hitR mereka cuma ~0,51x setengah visual
+         karakter menjulang), inti badan tetap nabrak
+         pas visual inti nyentuh obstacle. Hasil
+         terukur: diameter vertikal 1,27x hitR baku
+         solo portrait+landscape, ~1,0x versus —
+         tidak lagi 2,34x. Tap/skill canvas lebar:
+         figur tetap di anchor, semburan BUKAN hitbox.
+         Karakter lain: hitR tidak berubah. */
       function tongkangHitbox(scaleK) {
         var k = (scaleK == null ? birdScale : scaleK);
         var dhK = charDrawH() * k;
         var dwIdle = dhK * TONGKANG_IDLE_ASPECT;
         var rx = dwIdle * 0.5 * 0.91 * 0.85;
-        var ry = dhK * 0.5 * 0.87 * 0.95;
+        var ry = dhK * 0.5 * 0.87 * 0.68;
         return { rx: rx, ry: ry,
                  off: Math.max(0, ry - rx) };
       }
@@ -18957,7 +19094,7 @@
           /* idle Beranda/Karakter/gameplay: cycle pose
              flex/salute sheet jalan terus (resident),
              clock uiTime; preview menu lebih pelan */
-          var seq = [1, 2, 3, 5, 6, 7, 0, 4];
+          var seq = TONGKANG_IDLE_SEQ; /* 1179: tanpa alloc/frame */
           var step = (state === 'title' ||
                       state === 'characters') ? 0.58 : 0.42;
           var ii = seq[((Math.floor(uiTime / step) % 8) +
@@ -24684,11 +24821,20 @@
         }
         ctx.shadowBlur = 0;
       }
+      var gachaItemMap = null;
       function gachaItem(id) {
-        for (var i = 0; i < GACHA_ITEMS.length; i++) {
-          if (GACHA_ITEMS[i].id === id) return GACHA_ITEMS[i];
+        /* 1179 memo: variantFor() manggil ini puluhan
+           kali per frame (tongkangEquipped/mythicEquipped/
+           obstacle key/drawBird), dulu scan linear
+           GACHA_ITEMS tiap panggilan. Map dibangun sekali
+           malas; isi GACHA_ITEMS statis sesudah definisi. */
+        if (!gachaItemMap) {
+          gachaItemMap = {};
+          for (var i = 0; i < GACHA_ITEMS.length; i++) {
+            gachaItemMap[GACHA_ITEMS[i].id] = GACHA_ITEMS[i];
+          }
         }
-        return null;
+        return gachaItemMap[id] || null;
       }
       function gachaOwnedCount() {
         return GACHA_ITEMS.filter(function (it) {
@@ -30838,7 +30984,14 @@
       seasonState.xp = seasonState.xp || 0;
       seasonState.claimed = seasonState.claimed || {};
       if (!seasonState.start) seasonState.start = dailyDateKey();
-      function saveSeason() { saveJSON(SEASON_KEY, seasonState); }
+      function writeSeasonNow() {
+        saveJSON(SEASON_KEY, seasonState);
+      }
+      function saveSeason() {
+        if (typeof deferSave === 'function' &&
+            deferSave('season', writeSeasonNow)) return;
+        writeSeasonNow();
+      }
       function seasonDaysLeft() {
         var start = new Date(seasonState.start + 'T00:00:00');
         var end = new Date(start.getTime() + 35 * 86400000);
@@ -31046,7 +31199,16 @@
         { target: 3000, reward: 35 }, { target: 6000, reward: 60 },
         { target: 10000, reward: 100 }
       ];
-      function saveKomunitas() { saveJSON(KOMUNITAS_KEY, komunitasState); }
+      function writeKomunitasNow() {
+        saveJSON(KOMUNITAS_KEY, komunitasState);
+      }
+      function saveKomunitas() {
+        if (typeof deferSave === 'function' &&
+            deferSave('komunitas', writeKomunitasNow)) {
+          return;
+        }
+        writeKomunitasNow();
+      }
       function komunitasTotal() {
         return (komunitasGlobal || 0) + komunitasState.mine;
       }
@@ -85791,6 +85953,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1179: Kapten Tongkang tidak ketinggian lagi — figur in-game dikecilin (portrait visual 106→80px) dan hitbox kapsul dipersempit ke inti badan (diameter vertikal 101→55px, dari 2,34x jadi 1,27x hitbox baku; landscape 66→36px, versus setara baku), sentuh inti coat/botol/kepala tetap nabrak, ujung topi/plank pemaaf kayak karakter lain, gap + obstacle full-width sama, muka/botol tetap kebaca, menu showcase sama. APK patah sesekali diberesin di sumber spike-nya: bake background dan obstacle tidak lagi bareng satu frame, ganti tier governor tidak lagi rebake semua cache, resolusi tidak osilasi turun-naik di tengah run, bake frame sheet tidak jalan tengah main, save tempe digabung ditulis di slot selang bukan pas ambil tempe, pacing 60fps nyala lebih cepat dari kerja CPU. Visual standar Mythic tidak turun',
           '★ BUILD 1178: Kapten Tongkang tidak double scene lagi — akar ketemu: sesudah frame Kapten digambar, frame Reza Kecap basic digambar lagi tanpa syarat di titik sama (tap/death numpuk dua figur). Sekarang tepat satu frame aktif: idle/tap pas tap/skill pas skill/entrance, death cuma pas mati + panel mati, berlaku Beranda/Karakter/gameplay/versus/ghost. APK lebih smooth: pacing gambar 60fps di layar 120Hz sekarang beneran terukur (governor dulu baca interval 8,3ms jadi ngerasa sehat terus, cache background tidak pernah nyala di APK), background world di-cache di WebView + versus per lane, bake frame digeser ke frame selang pacing bukan di tengah gambar, cek update tidak fetch pas lagi main. Visual/resolusi tidak diturunkan',
           '★ BUILD 1177: fix gacha 10x stuck (baris pity MYTHIC error bikin halaman gacha berhenti gambar di tengah — ISI GACHA, history, nav dan toast hilang, tombol kelihatan NGOCOK terus), hasil MYTHIC Kapten di tarik 10x sekarang beneran jadi reveal terbaik + masuk ringkasan, animasi ngocok selesai sendiri walau gambar error. Mode tidur (landscape): tinggi obstacle dipaksa bervariasi tiap celah (anti-rata lebih kuat, band celah lebih lebar, versus lane ikut), gap tetap adil hitbox sama. APK: governor sekarang bereaksi ke freeze/hitch berulang (dulu hitch >60ms diabaikan jadi tidak pernah adaptif), render WebView APK dibatasi lebih ringan dari browser biar tidak ngefreeze, visual menu tetap tajam',
           '★ BUILD 1176: optimasi root-cause in-game semua karakter/skin + Reza Kecap MYTHIC Kapten Tongkang Kedelai. Delay diperbaiki di sumbernya, bukan nurunin resolusi: background world di-cache adaptif, obstacle di-prerender per rintangan (dressing tetap hidup), tile gambar world cuma yg nutup layar, digit binary jadi sprite. Governor cuma pengaman terakhir: run mulai skala penuh, lantai 0,85, pulih cepat; menu/panel mati tetap tajam. Kapten Tongkang dari gacha MYTHIC 0,3% (soft pity 80, jaminan 120, duplikat 300 tempe): tap SEMPROT KAPTEN, skill BANJIR SUNGAI KECAP CD 11 detik repeatable, entrance/death/trail tutup emas, world Sungai Rongawi Malam obstacle krat + tiang lentera, pet Botol Bango Mini sepaket skill SIRAM MINI. Hitbox kapsul ngikutin badan, gap tetap adil',
@@ -88122,12 +88285,18 @@
           syncNameInput();
           syncGhostInput();
           syncSearchInput();
+          /* 1179 latch pacing: ambang interval <9,8ms
+             (panel >102Hz; panel 90Hz 11,1ms tidak ikut
+             ke-pacing 45fps) dan cukup 16 sampel. Dulu
+             butuh >30 sampel <11,5ms — pas draw berat,
+             interval 8,3ms jarang muncul jadi latch lama
+             nyala dan awal run gambar 120 patah-patah. */
           if (frameIsWebView && rawDt > 0.003 &&
-              rawDt < 0.0115) {
-            if (++refreshHighCount > 30) refreshHigh = true;
+              rawDt < 0.0098) {
+            if (++refreshHighCount > 16) refreshHigh = true;
           } else if (rawDt >= 0.014) {
             refreshHighCount = Math.max(0,
-              refreshHighCount - 2);
+              refreshHighCount - 1);
           }
           /* 1178 PACING 60 YG BENER (Kathleen tanya
              turunin ke 60Hz): panel 120Hz tetap 120,
@@ -88139,7 +88308,18 @@
              buta. Frame selang pacing dipakai nguras
              antrean bake (kerja gratis, tidak ganggu
              gambar). */
-          if (!refreshHigh || ts - lastDrawTs >= 15.5) {
+          /* 1179: pacing juga nyala dari kerja CPU —
+             WebView pas gameplay dgn work EMA >8,5ms
+             tidak akan stabil di 120Hz walau latch
+             interval belum kena (draw berat bikin
+             interval rAF ikut membesar). Di panel 60Hz
+             pacing 15,5ms tidak mengubah apa-apa
+             (interval asli 16,7ms), di panel 90Hz yg
+             seberat itu 60 stabil > 90 patah. */
+          var pace60 = refreshHigh ||
+            (frameIsWebView && perfInGame() &&
+             perfWorkEma > 8.5);
+          if (!pace60 || ts - lastDrawTs >= 15.5) {
             var drawInterval = lastDrawTs
               ? ts - lastDrawTs : 16.7;
             lastDrawTs = ts;
@@ -88151,8 +88331,29 @@
               perfTick(drawInterval);
             }
             if (!bakeDeferredNow()) drainBakeQueue(1);
-          } else {
-            drainBakeQueue(2);
+            /* 1179: keluar gameplay = save tertunda
+               langsung ditulis; di browser 60Hz tanpa
+               slot selang, flush paksa tiap 4 dtk biar
+               tempe tidak menggantung kelamaan */
+            if (deferredSaveSince &&
+                (!saveDeferrable() ||
+                 ts - deferredSaveSince > 4000)) {
+              flushDeferredSaves();
+            }
+          } else if (!bakeDeferredNow()) {
+            /* 1179: frame selang pacing BUKAN slot gratis
+               buat bake — getImageData/drawImage decode
+               di situ tetap blokir main thread dan bikin
+               gambar berikutnya telat (patah sesekali).
+               Antrean bake dikuras di countdown/menu/
+               death/pause saja; tengah run gambar asli
+               resident yg digambar. */
+            drainBakeQueue(1);
+          } else if (deferredSaveSince &&
+                     ts - deferredSaveSince > 2500) {
+            /* slot selang pacing: tulis save gabungan
+               di sini, bukan di frame gambar */
+            flushDeferredSaves();
           }
           var workMs = ((typeof performance !== 'undefined' &&
                          performance.now)
@@ -91721,7 +91922,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1178; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1179; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
