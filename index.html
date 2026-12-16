@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1176 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1177 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -3222,6 +3222,7 @@
          pas frame sehat, tanpa osilasi. */
       var perfTier = 0, perfTierSlowT = 0, perfTierFastT = 0;
       var perfFrameMs = 16.7, perfWorstMs = 0;
+      var perfHitchCount = 0, perfHitchWindowT = 0;
       /* TAP LATENCY (build 1172, Kathleen "klik sekarang
          karakter naik sepersekian detik lebih lambat"):
          akar = tap cuma set vy di handler, posisi baru
@@ -3373,9 +3374,31 @@
         perfFrameMs = rawMs;
         if (rawMs > perfWorstMs) perfWorstMs = rawMs;
         /* hitch load/decode/tab-switch (>60ms) bukan beban
-           render berkelanjutan: jangan kotori EMA/tier,
-           dulu satu hitch 500ms ngunci tier 2 + skala
-           rendah lama sesudahnya. Worst tetap dicatat. */
+           render berkelanjutan: jangan kotori EMA.
+           TAPI 1177 (APK ngefreeze-freeze): hitch
+           BERULANG pas gameplay adalah beban nyata —
+           dulu semua hitch >60ms diabaikan total, jadi
+           freeze 100ms berkali-kali tidak pernah
+           menaikkan tier/cache dan tidak pernah adaptif.
+           Sekarang: 3 hitch >50ms dalam 6 detik =
+           tier minimal 1 (cache background + cap
+           partikel), 6 hitch = tier 2. Satu hitch
+           tunggal tetap tidak menghukum. */
+        if (perfHitchWindowT > 0) {
+          perfHitchWindowT -= dtMs / 1000;
+          if (perfHitchWindowT <= 0) perfHitchCount = 0;
+        }
+        if (rawMs > 50 && perfInGame()) {
+          if (perfHitchWindowT <= 0) {
+            perfHitchWindowT = 6; perfHitchCount = 0;
+          }
+          perfHitchCount++;
+          if (perfHitchCount >= 6 && perfTier < 2) {
+            perfTier = 2; perfTierFastT = 0;
+          } else if (perfHitchCount >= 3 && perfTier < 1) {
+            perfTier = 1; perfTierFastT = 0;
+          }
+        }
         if (rawMs > 60) return;
         perfEma += (dtMs - perfEma) * 0.08;
         /* tier beban (cap partikel + kepadatan ambient +
@@ -3531,8 +3554,23 @@
            alat optimasi utama (cache background +
            prerender obstacle yg motong biaya); cap ini
            cuma jaga backing tablet/desktop raksasa. */
-        baseDPR = clamp(window.devicePixelRatio || 1, 1, 2.5);
-        var pxBudget = Math.sqrt(2100000 /
+        /* 1177 APK vs playtest browser (Kathleen: playtest
+           smooth, APK ngefreeze): APK = WebView + satu
+           file 65MB base64 inline (628 gambar), browser
+           playtest = asset webp terpisah ke-cache. Di
+           WebView ('; wv)' di UA) canvas dibatasi DPR
+           2,0 + budget 1,55jt piksel (browser tetap
+           2,5/2,1jt): piksel raster turun ~35% di HP
+           DPR 2,6-3, menu tetap tajam, freeze berkurang.
+           Visual gameplay tidak diturunkan selain
+           resolusi raster WebView ini. */
+        var isWebView = /; wv\)/.test(
+          (typeof navigator !== 'undefined' &&
+           navigator.userAgent) || '');
+        baseDPR = clamp(window.devicePixelRatio || 1, 1,
+                        isWebView ? 2.0 : 2.5);
+        var pxBudget = Math.sqrt((isWebView ? 1550000
+                                            : 2100000) /
                                  Math.max(1, W * H));
         if (baseDPR > pxBudget) {
           baseDPR = Math.max(1, pxBudget);
@@ -8344,7 +8382,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-optimasi-root-kapten-mythic-1176';
+      var BUILD_VERSION = '2026.12.16-fix-gacha-tidur-apk-1177';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -15395,24 +15433,34 @@
            67% lane, semua obstacle rata. Sekarang
            0,42x lane floor 84, band tengah melebar,
            anti-rata antar celah per pemain */
-        var gap = clamp(laneH * 0.42, 84, 210);
-        var vlo = laneTop + gap / 2 + 10;
-        var vhi = laneTop + laneH - gap / 2 - 10;
+        /* 1177 mode tidur versus: lane landscape cuma
+           ~166px, floor gap lama 84 = 51% lane, band
+           tengah cuma ~62px jadi obstacle rata. Floor
+           72 + tepi 7 + anti-rata wajib 0,20x lane. */
+        var gap = clamp(laneH * 0.42, 72, 210);
+        var vlo = laneTop + gap / 2 + 7;
+        var vhi = laneTop + laneH - gap / 2 - 7;
         if (vhi < vlo) { vlo = vhi = laneTop + laneH / 2; }
         var center = vlo + Math.random() * (vhi - vlo);
         if (pl.lastGapCenter > 0) {
+          var vMinDelta = laneH * 0.20, vTries = 0;
+          while (Math.abs(center - pl.lastGapCenter) <
+                 vMinDelta && vTries < 10) {
+            center = vlo + Math.random() * (vhi - vlo);
+            vTries++;
+          }
           center = clamp(center,
             pl.lastGapCenter - laneH * 0.42,
             pl.lastGapCenter + laneH * 0.42);
           if (Math.abs(center - pl.lastGapCenter) <
-              laneH * 0.12) {
+              vMinDelta) {
             var vdir = center >= pl.lastGapCenter ? 1 : -1;
-            if (pl.lastGapCenter + vdir * laneH * 0.16 > vhi ||
-                pl.lastGapCenter + vdir * laneH * 0.16 < vlo) {
+            if (pl.lastGapCenter + vdir * vMinDelta > vhi ||
+                pl.lastGapCenter + vdir * vMinDelta < vlo) {
               vdir = -vdir;
             }
             center = clamp(pl.lastGapCenter + vdir * laneH *
-              (0.14 + Math.random() * 0.14), vlo, vhi);
+              (0.21 + Math.random() * 0.12), vlo, vhi);
           }
           center = clamp(center, vlo, vhi);
         }
@@ -25082,8 +25130,11 @@
             ' tempe · punya ' + wallet);
           return;
         }
+        /* 1177: mythic WAJIB ada di rank — dulu undefined,
+           Kapten hasil 10x kalah reveal dari item biasa
+           dan hilang dari ringkasan toast */
         var rank = { umum: 0, langka: 1, epik: 2,
-                     legendaris: 3, legend: 4 };
+                     legendaris: 3, legend: 4, mythic: 5 };
         var best = null, counts = {};
         for (var i = 0; i < 10; i++) {
           var res = gachaPull(null, true);
@@ -25105,7 +25156,7 @@
         gachaRevealFx.itemId = best.item.id;
         sfxRarityCharge(best.rarity, revealDur);
         var parts = [];
-        ['legend', 'legendaris', 'epik', 'langka', 'umum']
+        ['mythic', 'legend', 'legendaris', 'epik', 'langka', 'umum']
           .forEach(function (r) {
             if (counts[r]) parts.push(counts[r] + ' ' +
               RARITY[r].label);
@@ -25170,7 +25221,7 @@
                        y: pulls.y, w: pullW, h: ui(64),
                        centerX: px + pullW + pullGap + pullW / 2,
                        centerY: pulls.y + ui(32) };
-        var pity = row('pity', ui(54), ui(12));
+        var pity = row('pity', ui(78), ui(12)); /* 1177: 3 baris pity (epik bar + LEGEND + MYTHIC) */
         var sect = row('sect', ui(20), ui(10));
         var isi = ['skin', 'pet', 'acc'].map(function (id) {
           return row('isi:' + id, ui(62), ui(8));
@@ -25509,7 +25560,8 @@
           /* ikon muter cuma item yang BISA keluar gacha:
              item LEGEND (odds 0) tidak pernah tampil di kubah */
           var domePool = GACHA_ITEMS.filter(function (it) {
-            return !isLegendItem(it) || it.gachaLegend;
+            return !isLegendItem(it) || it.gachaLegend ||
+                   it.gachaMythic;
           });
           var spinElapsed = uiTime - gachaAnim.start;
           var spinTime = spinElapsed *
@@ -25767,10 +25819,24 @@
           rr(pr.x, pr.y + ui(20),
              Math.max(ui(9), pr.w * pfrac), ui(9), ui(5)),
             ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.font = '600 ' + uiFont(11) + 'px ' + FONT_UI;
-        ctx.fillStyle = '#f0abfc';
-        ctx.fillText('pity LEGEND ' +
+        /* FIX 1177 (Kathleen: gacha 10x ngestuck NGOCOK /
+           CAHAYA LEGENDARIS): pityLine tidak pernah
+           didefinisikan pas port Kapten 1176 — drawGacha
+           throw ReferenceError TIAP FRAME sesudah pity
+           bar, jadi ISI GACHA/history/nav/toast tidak
+           pernah kegambar dan halaman kelihatan stuck.
+           Baris LEGEND juga salah argumen fillText
+           (x/y ketukar, warna jadi y). Helper ini yang
+           dimaksud kedua baris pity. */
+        function pityLine(txt, y, color) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          fitTextSize(txt, '600', FONT_UI, uiFont(11),
+                      pr.w - ui(8), uiFont(8.5));
+          ctx.fillStyle = color;
+          ctx.fillText(txt, pr.x + pr.w / 2, y);
+        }
+        pityLine('pity LEGEND ' +
           (gachaState.legendPity || 0) + '/' + LEGEND_PITY_MAX +
           ' · peluang kini ' +
           (legendOddsNow() * 100).toFixed(1).replace('.', ',') +
@@ -40102,10 +40168,11 @@
       function spawnObstacle(x, first) {
         var gap = currentGap();
         /* margin tepi skala playH: portrait tetap 34,
-           landscape ~15 jadi band tengah celah melebar
-           (tinggi obstacle atas/bawah bervariasi jauh),
-           tepi celah tetap >=15px dari lantai/langit */
-        var margin = gap / 2 + clamp(playH * 0.045, 14, 34);
+           landscape pendek tepi 10 jadi band tengah
+           celah melebar (tinggi obstacle atas/bawah
+           bervariasi jauh), tepi celah tetap >=10px
+           dari lantai/langit, gap/hitbox tidak berubah */
+        var margin = gap / 2 + clamp(playH * 0.045, 10, 34);
         var lo = margin, hi = playH - margin;
         if (hi < lo) { lo = hi = playH / 2; }
         var center = first
@@ -40113,23 +40180,34 @@
           : lo + Math.random() * (hi - lo);
         if (lastGapCenter > 0) {
           var maxDelta = playH * 0.38;
+          /* ANTI-RATA KUAT (1177, Kathleen mode tidur
+             obstacle rata): aturan lama cuma mendorong
+             kalau selisih <0,10x playH, jadi di landscape
+             (band celah sempit, cuma 2 obstacle kelihatan)
+             celah berurutan sering beda <50px dan
+             kelihatan sama tinggi/rata. Sekarang selisih
+             minimum WAJIB: layar pendek (tidur) 0,20x
+             playH, portrait 0,12x — sampling ulang sampai
+             dapat, terakhir dorong menjauh. maxDelta
+             0,38x tetap batas adil (jarak antar obstacle
+             landscape lebih lebar, waktu pindah cukup). */
+          var minDelta = playH * (playH < 460 ? 0.20 : 0.12);
+          var tries = 0;
+          while (Math.abs(center - lastGapCenter) < minDelta &&
+                 tries < 10) {
+            center = lo + Math.random() * (hi - lo);
+            tries++;
+          }
           center = clamp(center, lastGapCenter - maxDelta, lastGapCenter + maxDelta);
-          /* ANTI-RATA: celah berikutnya tidak boleh
-             nyaris sama tinggi dgn sebelumnya — dorong
-             menjauh 0,10-0,24x playH (tetap dalam
-             maxDelta adil + batas layar) biar tinggi
-             obstacle beneran naik-turun tiap celah,
-             portrait maupun landscape */
-          if (Math.abs(center - lastGapCenter) <
-              playH * 0.10) {
+          if (Math.abs(center - lastGapCenter) < minDelta) {
             var dirAway = center >= lastGapCenter ? 1 : -1;
-            if (lastGapCenter + dirAway * playH * 0.14 > hi ||
-                lastGapCenter + dirAway * playH * 0.14 < lo) {
+            if (lastGapCenter + dirAway * minDelta > hi ||
+                lastGapCenter + dirAway * minDelta < lo) {
               dirAway = -dirAway;
             }
             center = clamp(
               lastGapCenter + dirAway * playH *
-                (0.12 + Math.random() * 0.12),
+                (0.21 + Math.random() * 0.11),
               Math.max(lo, lastGapCenter - maxDelta),
               Math.min(hi, lastGapCenter + maxDelta));
           }
@@ -57320,6 +57398,10 @@
 
       function update(dt) {
         uiTime += dt;
+        /* 1177 watchdog gacha: animasi ngocok selesai dari
+           update, bukan cuma dari drawGacha — draw error
+           / halaman berat tidak bisa ngunci state NGOCOK */
+        if (gachaAnim) updateGachaAnim();
         polishUpdate(dt, state === 'paused' ||
           (typeof rogue !== 'undefined' && rogue && rogue.pickOpen));
         /* clock dance Milos berhenti pas pause/mati/pilih kartu:
@@ -85596,6 +85678,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1177: fix gacha 10x stuck (baris pity MYTHIC error bikin halaman gacha berhenti gambar di tengah — ISI GACHA, history, nav dan toast hilang, tombol kelihatan NGOCOK terus), hasil MYTHIC Kapten di tarik 10x sekarang beneran jadi reveal terbaik + masuk ringkasan, animasi ngocok selesai sendiri walau gambar error. Mode tidur (landscape): tinggi obstacle dipaksa bervariasi tiap celah (anti-rata lebih kuat, band celah lebih lebar, versus lane ikut), gap tetap adil hitbox sama. APK: governor sekarang bereaksi ke freeze/hitch berulang (dulu hitch >60ms diabaikan jadi tidak pernah adaptif), render WebView APK dibatasi lebih ringan dari browser biar tidak ngefreeze, visual menu tetap tajam',
           '★ BUILD 1176: optimasi root-cause in-game semua karakter/skin + Reza Kecap MYTHIC Kapten Tongkang Kedelai. Delay diperbaiki di sumbernya, bukan nurunin resolusi: background world di-cache adaptif, obstacle di-prerender per rintangan (dressing tetap hidup), tile gambar world cuma yg nutup layar, digit binary jadi sprite. Governor cuma pengaman terakhir: run mulai skala penuh, lantai 0,85, pulih cepat; menu/panel mati tetap tajam. Kapten Tongkang dari gacha MYTHIC 0,3% (soft pity 80, jaminan 120, duplikat 300 tempe): tap SEMPROT KAPTEN, skill BANJIR SUNGAI KECAP CD 11 detik repeatable, entrance/death/trail tutup emas, world Sungai Rongawi Malam obstacle krat + tiang lentera, pet Botol Bango Mini sepaket skill SIRAM MINI. Hitbox kapsul ngikutin badan, gap tetap adil',
           '★ BUILD 1175: update gede — shockwave Mythic baru mandala binary 0/1 tipis elegan (tap EXECUTE, skill WORLD REWRITE, Kursor Klik), pengganti aura: tap khas singkat tiap karakter/skin + mini event hidup tiap world, tanpa aura ring. Basic Ambalamuse tetap polos. Optimasi Reza common/epic + semua skin Suki (trail prerender, lebih ringan), obstacle King Eja bersih dari garis titik ungu.',
         '★ BUILD 1174: tombol tap skill baru dari playtest — dial kaca tipis transparan kanan bawah, ikon vektor khas tiap karakter (Mythic/Ratu Kliwon/Gerhana ikut skill spesialnya), label nama skill tanpa kotak, feedback tekan dial menyusut + ripple hairline, arc progres + angka detik saat cooldown, ring SIAP bernapas + flash pas siap. Chip skill versus dan kartu SKILL TAP di KARAKTER pakai ikon yang sama. Mekanik, zona tap, dan cooldown repeat build 1173 tidak berubah: semua skill tetap bisa dipakai berulang tiap cooldown selesai',
@@ -87836,6 +87919,22 @@
       /* ---------------- main loop (fixed-step physics) ---------------- */
       var lastTs = 0, accumulator = 0;
       var STEP = 1 / 120;
+      /* 1177 Moto G45 (layar 120Hz, target perf APK):
+         rAF 120Hz = draw canvas full 120x/detik, raster
+         WebView tidak sanggup stabil -> frame drop tidak
+         rata = rasa ngefreeze, walau MOBA 3D smooth
+         (GPU pipeline beda, canvas 2D full-redraw).
+         Deteksi refresh >90Hz dari interval rAF, lalu
+         pacing draw ke ~60fps stabil (update/physics/
+         tap tetap tiap rAF, cuma gambar yang di-skip
+         selang-seling). 60 stabil > 120 patah-patah.
+         Berlaku WebView APK; browser playtest tetap
+         full refresh. */
+      var lastDrawTs = 0, refreshHighCount = 0;
+      var refreshHigh = false;
+      var frameIsWebView = /; wv\)/.test(
+        (typeof navigator !== 'undefined' &&
+         navigator.userAgent) || '');
       function frame(ts) {
         requestAnimationFrame(frame);
         lastFrameTs = ts; /* TAP 1172: acuan umur event tap */
@@ -87899,7 +87998,17 @@
           syncNameInput();
           syncGhostInput();
           syncSearchInput();
-          draw();
+          if (frameIsWebView && rawDt > 0.003 &&
+              rawDt < 0.0115) {
+            if (++refreshHighCount > 30) refreshHigh = true;
+          } else if (rawDt >= 0.014) {
+            refreshHighCount = Math.max(0,
+              refreshHighCount - 2);
+          }
+          if (!refreshHigh || ts - lastDrawTs >= 15.5) {
+            lastDrawTs = ts;
+            draw();
+          }
         } catch (frameErr) {
           accumulator = 0;
           for (var ri = 0; ri < 64; ri++) ctx.restore();
@@ -91452,7 +91561,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1176; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1177; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
