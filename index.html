@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1172 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1173 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8078,7 +8078,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.16-tap-instan-1172';
+      var BUILD_VERSION = '2026.12.16-skill-cooldown-1173';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -28550,49 +28550,59 @@
          grace invincibility tiap aktivasi. Double-tap OFF
          default (toggle PROFIL) — penyebab loncat-mati.
          2P/bot: chip ability tiap lane = tombol. */
+      /* SKILL SEMUA KARAKTER = COOLDOWN (build 1173,
+         Kathleen "tap skill cuma bisa 1x pakai semuanya"):
+         tidak ada lagi skill sekali-per-run. CTRL+Z dan
+         TALI SANTOK dulu once:true, sekarang cooldown
+         12/8 detik; CD karakter lain dipangkas dari
+         14-20 detik (kerasa sekali per run karena run
+         sering selesai sebelum CD habis) jadi 8-12 detik
+         biar siklus SIAP -> pakai -> cooldown -> SIAP
+         beneran kerasa dalam satu run. Solo + versus +
+         bot baca def yang sama. */
       var ABILITIES = {
-        'ambalamuse': { name: 'CTRL+Z', icon: '↩', cd: 0, once: true,
+        'ambalamuse': { name: 'CTRL+Z', icon: '↩', cd: 12,
           color: '#2dd4bf',
-          desc: 'mundur 2 detik, sekali per run' },
-        'ambacong': { name: 'TELEPORT POCONG', icon: '✧', cd: 18,
+          desc: 'mundur 2 detik — cooldown selesai bisa dipakai lagi' },
+        'ambacong': { name: 'TELEPORT POCONG', icon: '✧', cd: 10,
           color: '#9be15d', desc: 'teleport ke tengah celah berikut' },
-        'ambalanak': { name: 'TEMBUS KABUT', icon: '☁', cd: 20,
+        'ambalanak': { name: 'TEMBUS KABUT', icon: '☁', cd: 12,
           color: '#c792ea', desc: 'invincible 3 detik' },
-        'king-fuad': { name: 'AFTERBURNER', icon: '»', cd: 16,
+        'king-fuad': { name: 'AFTERBURNER', icon: '»', cd: 10,
           color: '#e84393', desc: 'ngebut 4 detik, skor dobel' },
-        'ambatron': { name: 'SHIELD ENERGI', icon: '◈', cd: 18,
+        'ambatron': { name: 'SHIELD ENERGI', icon: '◈', cd: 10,
           color: '#38bdf8', desc: 'perisai: selamat 1x nabrak' },
-        'iwak-tempe': { name: 'GELEMBUNG PELINDUNG', icon: '○', cd: 18,
+        'iwak-tempe': { name: 'GELEMBUNG PELINDUNG', icon: '○', cd: 10,
           color: '#67e8f9', desc: 'gelembung: selamat 1x nabrak' },
-        'hambatuhan': { name: 'CAHAYA KHIDMAT', icon: '☀', cd: 20,
+        'hambatuhan': { name: 'CAHAYA KHIDMAT', icon: '☀', cd: 12,
           color: '#ffe9b8', desc: 'slow-mo 3 detik' },
-        'mas-amba': { name: 'TALI PENGAMAN', icon: '⚓', cd: 0,
-          once: true, color: '#8bc34a',
-          desc: 'tali pengaman: selamat sekali per run' },
-        'lord-reza': { name: 'MUTE CHAT', icon: '✕', cd: 15,
+        'mas-amba': { name: 'TALI SANTOK', icon: '⚓', cd: 8,
+          color: '#8bc34a',
+          desc: 'tali nyantol rintangan depan, ayun aman ke tengah celah — cooldown selesai bisa dipakai lagi' },
+        'lord-reza': { name: 'MUTE CHAT', icon: '✕', cd: 9,
           color: '#c084fc', desc: 'hapus rintangan berikut' },
-        'milos': { name: 'DANCE MILOS', icon: '♪', cd: 16,
+        'milos': { name: 'DANCE MILOS', icon: '♪', cd: 10,
           color: '#ff4757',
           desc: 'dance 8 frame 4 detik: magnet tempe + kebal' },
-        'sepuh-sakti': { name: 'KUTUKAN GRAVITASI', icon: '↓', cd: 18,
+        'sepuh-sakti': { name: 'KUTUKAN GRAVITASI', icon: '↓', cd: 10,
           color: '#a855f7',
           desc: 'rintangan depan ketarik gravitasi 3 detik, celah melebar + melayang ringan' },
-        'reza-kecap': { name: 'SIRAM KECAP BANGO', icon: '≋', cd: 16,
+        'reza-kecap': { name: 'SIRAM KECAP BANGO', icon: '≋', cd: 10,
           color: '#14b8a6',
           desc: 'tarik selang dari ransel botol Bango, semprot rintangan depan: licin melorot, celah melebar 3 detik + tempe nempel ketarik (tidak kebal)' },
-        'bang-laso': { name: 'LAS BESAR', icon: '✦', cd: 15,
+        'bang-laso': { name: 'LAS BESAR', icon: '✦', cd: 9,
           color: '#ff8c42',
           desc: 'stang las menyemburkan api/plasma dari ujungnya: rintangan depan MELELEH habis + percikan bara (tidak kebal lama)' },
-        'bang-laso-clone': { name: 'LAS BESAR', icon: '✦', cd: 15,
+        'bang-laso-clone': { name: 'LAS BESAR', icon: '✦', cd: 9,
           color: '#ff8c42',
           desc: 'clone test: LAS BESAR sama kayak Bang Laso' },
-        'mang-ketel': { name: 'SEMBURAN UAP', icon: '♨', cd: 14,
+        'mang-ketel': { name: 'SEMBURAN UAP', icon: '♨', cd: 8,
           color: '#14b8a6',
           desc: 'corong menyemburkan uap panas dari ujungnya: kukusan depan MELELEH/terdorong habis + kepulan uap (tidak kebal lama)' },
-        'mang-ketel-clone': { name: 'SEMBURAN UAP', icon: '♨', cd: 14,
+        'mang-ketel-clone': { name: 'SEMBURAN UAP', icon: '♨', cd: 8,
           color: '#14b8a6',
           desc: 'clone test: SEMBURAN UAP sama kayak Mang Ketel' },
-        'suki-liar': { name: 'TABRAK ANTI JMK', icon: '★', cd: 18,
+        'suki-liar': { name: 'TABRAK ANTI JMK', icon: '★', cd: 11,
           color: '#38bdf8',
           desc: 'naik kuda LEGEND charge 3 detik: hancurin rintangan + shield, lalu turun terbang sendiri' },
       };
@@ -29017,6 +29027,15 @@
           abilityVibrate(15);
           return false;
         }
+        if (selectedChar.id === 'mas-amba' && ability.rope) {
+          /* sudah nyantol: tap skill lagi = narik tali (tug),
+             bukan cast ulang — jalan walau cooldown cast
+             lagi jalan (build 1173) */
+          ability.rope.tugT = 0.18;
+          ability.pressT = 0.24;
+          tone(392, 587, 0.10, 'triangle', 0.08);
+          return false;
+        }
         if (!abilityReady()) {
           /* tap pas CD: tombol goyang + angka sisa jelas,
              dan tap-nya TIDAK jadi flap (zona terpisah) */
@@ -29042,12 +29061,6 @@
            tap skill lagi cuma narik tali (tug), bukan cast ulang. */
         var ropeTarget = null;
         if (id === 'mas-amba') {
-          if (ability.rope) {
-            ability.rope.tugT = 0.18;
-            ability.pressT = 0.24;
-            tone(392, 587, 0.10, 'triangle', 0.08);
-            return false;
-          }
           ropeTarget = ropeTargetFor(bird.x, bird.y,
                                      obstacles,
                                      currentSpeed());
@@ -29739,14 +29752,18 @@
       function versusUseAbility(pl) {
         if (!versus || versus.winner || !pl.alive) return false;
         if (countdown && !countdown.go) return false;
-        if (!versusAbilityReady(pl)) return false;
         var def = abilityDef(pl.char);
         var id = pl.char.id;
+        /* sudah nyantol: tap lagi = tug, walau cooldown
+           cast lagi jalan (sama kayak solo, build 1173) */
+        if (id === 'mas-amba' && pl.rope) {
+          pl.rope.tugT = 0.18; return false;
+        }
+        if (!versusAbilityReady(pl)) return false;
         /* TALI SANTOK versus: target dicek dulu, CD utuh
            kalau kejauhan/kedekatan (sama kayak solo) */
         var vRopeTarget = null;
         if (id === 'mas-amba') {
-          if (pl.rope) { pl.rope.tugT = 0.18; return false; }
           var vBonus = Math.max(versus.p1.score,
                                 versus.p2.score) <= 15
             ? Math.max(versus.p1.score, versus.p2.score) * 3.2
@@ -80121,7 +80138,7 @@
             body: 'Tap tombol gede kanan bawah = ability SAJA, ga ikut flap: ' +
                   selectedChar.name + ' = ' + abilityDef().icon + ' ' +
                   abilityDef().name + ' (' + abilityDef().desc + '). ' +
-                  'Angka gede di tombol = sisa cooldown detik (abu = belum siap); pas SIAP tombol menyala + bunyi + getar. Lingkaran dashed = titik hasil ability: Ambacong mendarat di situ, Ambalamuse Ctrl+Z balik ke situ (posisi 2 detik lalu; labelnya cuma muncul di awal run). Semua ability kasih kebal singkat, skill ga bikin mati. Double-tap OFF default (nyalain di PROFIL). Di 2P/bot: tap chip ability di lane kamu. Keyboard: E. Ctrl+Z + Tali Pengaman sekali per run.' },
+                  'Angka gede di tombol = sisa cooldown detik (abu = belum siap); pas SIAP tombol menyala + bunyi + getar. Lingkaran dashed = titik hasil ability: Ambacong mendarat di situ, Ambalamuse Ctrl+Z balik ke situ (posisi 2 detik lalu; labelnya cuma muncul di awal run). Semua ability kasih kebal singkat, skill ga bikin mati. Double-tap OFF default (nyalain di PROFIL). Di 2P/bot: tap chip ability di lane kamu. Keyboard: E. Semua skill cooldown-based: cooldown selesai tombol SIAP lagi dan bisa dipakai berulang dalam satu run (Ctrl+Z 12 detik, Tali Santok 8 detik, karakter lain 9-12 detik).' },
           { head: 'BOSS NGEJAR, ROGUE & RAID',
             body: 'Fase boss: boss RAKSASA mengejar dari belakang, bar JARAK AMAN menunjukkan seberapa dekat — nabrak diselamatkan shield bikin dia makin dekat, ketangkap = mati, lolos 5 celah dia mundur. ROGUELIKE: tiap 10 skor pilih 1 dari 3 modifier yang menumpuk. RAID: boss mingguan ber-HP bersama, skor run jadi damage (HP global estimasi dari papan skor). JUKEBOX di PROFIL mengunci BGM. Koleksi: filter + cari, set lengkap = efek + gelar.' }
         ];
@@ -80406,6 +80423,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1173: tap skill tidak sekali pakai lagi — semua karakter/skin sekarang cooldown-based, cooldown selesai tombol SIAP dan bisa dipakai lagi berulang dalam satu run (solo + versus). Ctrl+Z cooldown 12 detik, Tali Santok 8 detik, karakter lain dipangkas dari 14-20 jadi 9-12 detik biar siklusnya kerasa. Tap lagi pas tali Mas Amba nyantol sekarang beneran narik tali',
           '★ BUILD 1172: tap instan — klik sekarang karakter naik langsung, tidak nunggu sepersekian detik lagi. Akarnya: tap dulu cuma set kecepatan, posisi baru bergerak di frame berikutnya, plus audio-unlock dan egg-check jalan di depan flap. Sekarang pointerdown pas gameplay langsung flap di handler yang sama, posisi naik seketika sebesar kecepatan x umur tap sejak frame terakhir (timestamp compensation), kerja audio/save/achievement ditunda sesudah frame ter-paint, dan handler audio dobel tiap tap dimatikan pas audio sehat. Lintasan, apex, hitbox, gap, dan skor persis sama — yang berubah cuma naiknya terasa nempel di jari. Berlaku solo, versus, bot, dan keyboard',
           '★ BUILD 1171: optimasi delay semua aspek — akar ketemu: gate teks QA jalan di produksi tiap frame (alloc DOMMatrix + array di setiap tulisan/bentuk), sekarang matriks terlacak angka polos zero-alloc, aturan teks tabrakan tetap sama persis. Governor frame sekarang jalan di semua permukaan (menu, Karakter, gacha, gameplay), bukan cuma pas main: frame berat berkelanjutan nurunin beban partikel/ambient bertahap + resolusi run lebih cepat turun, pulih penuh pas sehat, menu tidak pernah burem. Layer statis full-screen (grade cahaya, shade menu, panggung violet) di-prerender sekali, tidak dihitung ulang per piksel tiap frame. Cap partikel adaptif ikut beban, overlay input tidak lagi nulis style tiap frame. Visual standar Mythic, animasi, physics, hitbox, harga, odds sama persis — yang berubah cuma biaya gambarnya',
           '★ BUILD 1170: batch world basic dari playtest — Ambalanak kuburan bambu bulan + hujan, Milos Disco, Sepuh Desa Kuno, Ambalamuse VM desktop hidup, Ambatron Server Cathedral, HambaTuhan Kerajaan Awan, Mas Amba Gunung + skill TALI SANTOK nyantol rintangan, Reza Ruang Stream hidup total, Suki Jalan Liar, Reza Kecap Warung Pabrik + logo Kecap Bango. Obstacle semua world hidup opaque. Aura dihapus total, pemilik refund tempe. Tag Suki dibenerin: Gerhana EPIK tidak bocor ke gacha. Animasi semua karakter/skin dicek gerak di Beranda, Karakter, gameplay, versus, panel mati',
@@ -86189,7 +86207,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1172; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1173; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
