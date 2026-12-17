@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1197 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1198 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -9005,7 +9005,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-fix-tag-mythic-updater-garis-hitam-1197';
+      var BUILD_VERSION = '2026.12.18-fix-skin-milos-legend-ketuker-glow-obstacle-hapus-1198';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -18650,15 +18650,21 @@
         if (char) {
           var th = slot.h - 18;
           var tw2 = th * (char.id === 'milos'
-            ? MILOS_FRAME_ASPECT
+            ? ((typeof rajaLantaiEquipped === 'function' &&
+                rajaLantaiEquipped(char))
+               ? RAJA_LANTAI_IDLE_ASPECT
+               : MILOS_FRAME_ASPECT)
             : char.id === 'lord-reza' ? REZA_FRAME_ASPECT
             : char.aspect);
           var tx = slot.x + 40;
           if (char.ready) {
             if (char.pixel) ctx.imageSmoothingEnabled = false;
             ctx.drawImage(char.id === 'milos'
-              ? (milosFrameImg(milosDancePose().frameIdx) ||
-                 charSprite(char))
+              ? ((typeof rajaLantaiEquipped === 'function' &&
+                  rajaLantaiEquipped(char))
+                 ? (rajaLantaiFrameImg() || charSprite(char))
+                 : (milosFrameImg(milosDancePose().frameIdx) ||
+                    charSprite(char)))
               : char.id === 'lord-reza'
               ? (rezaFrameImg(rezaPreviewIdx(previewNow())) ||
                  charSprite(char))
@@ -71525,105 +71531,11 @@
         ctx.globalAlpha = 1;
       }
 
-      /* GLOW TEPI OBSTACLE NGIKUTIN SILUET (build 1190,
-         verdict Kathleen: glow 1189 bentuknya cuma kotak,
-         ga ngikutin bentuk obstacle lain, garisnya
-         ganggu). Akarnya: glow lama nyambung 2 titik
-         profil (d=2 ke d=44) pakai garis lurus = trapesium
-         kotak di semua world. Sekarang per tipe:
-         (1) obstacle berprofil (mayoritas world + legend/
-             gerhana/ratu/kuburan/putribulan/leviathan/
-             sepuh legend/king eja/stream): stroke jalur
-             silhouettePath ASLI yang sama persis dengan
-             clip gambarnya — lengkung smooth, undakan
-             step, leher botol kecap, kepala nisan ratu
-             semua keikut — cuma pita dekat celah, alpha
-             gradient memudar masuk badan, tipis.
-         (2) obstacle full-rect (tongkang/arsitek/
-             penggembala/penjaga + pilar Ki Penuh):
-             garis nempel tepi rect aslinya (x..x+w),
-             BUKAN profil half 1,06 yang dulu melayang
-             di luar badan.
-         (3) Mythic + VM basic: modulnya offset/miring/
-             jitter per unit, ga ada siluet tunggal yang
-             jujur — glow dihapus total di dua tipe ini
-             daripada garis kotak ganggu (cap emas Mythic
-             + aksen window VM sudah jadi penanda celah).
-         Tetap efek obstacle tipis, bukan world ambient —
-         jalan walau WORLD_FX_OFF, cuma 2 obstacle
-         terdekat, tanpa shadowBlur/partikel. */
-      function drawObstacleEdgeGlow() {
-        if (state !== 'playing' && state !== 'paused' &&
-            state !== 'dead') return;
-        /* tipe modul miring/offset: tanpa glow kotak */
-        if (typeof mythicEquipped === 'function' &&
-            mythicEquipped(selectedChar)) return;
-        var theme = obstacleThemeNow();
-        if (theme === 'vm') return;
-        var kiPenuh = typeof sepuhKiPenuhEquipped === 'function' &&
-                      sepuhKiPenuhEquipped(selectedChar);
-        var rectBody = kiPenuh || theme === 'tongkang' ||
-                       theme === 'arsitek' ||
-                       theme === 'penggembala' ||
-                       theme === 'penjaga';
-        var col = kiPenuh ? '#ffd98a' : themeFx(theme).cols[0];
-        var drawn = 0;
-        for (var oi = 0; oi < obstacles.length && drawn < 2;
-             oi++) {
-          var ob = obstacles[oi];
-          if (ob.destroyedT > 0 || obstacleOffscreen(ob)) {
-            continue;
-          }
-          var prox = obstacleProx(ob);
-          if (prox < 0.18) continue;
-          drawn++;
-          var a = Math.pow(prox, 1.5) * 0.50;
-          for (var side = 0; side < 2; side++) {
-            var isTop = side === 0;
-            var edgeY = obstacleEdgeY(ob, isTop);
-            var dir = isTop ? -1 : 1;
-            var fade = Math.min(118, obstacleH(ob, isTop));
-            if (fade < 14) continue;
-            var prof = rectBody ? null : obstacleProfile(
-              theme, obstacleVariantOf(ob, isTop), isTop,
-              obstacleSeedOf(ob, isTop));
-            ctx.save();
-            /* pita dekat celah saja: badan jauh ga digaris */
-            ctx.beginPath();
-            ctx.rect(ob.x - 18,
-                     Math.min(edgeY - dir * 3,
-                              edgeY + dir * fade),
-                     ob.w + 36, fade + 3);
-            ctx.clip();
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            for (var pass = 0; pass < 2; pass++) {
-              var grad = ctx.createLinearGradient(
-                0, edgeY, 0, edgeY + dir * fade);
-              var ga = a * (pass ? 1 : 0.16);
-              grad.addColorStop(0, hexA(col, ga));
-              grad.addColorStop(0.55, hexA(col, ga * 0.45));
-              grad.addColorStop(1, hexA(col, 0));
-              ctx.strokeStyle = grad;
-              ctx.lineWidth = pass ? 1.8 : 5;
-              if (rectBody) {
-                ctx.beginPath();
-                ctx.moveTo(ob.x + 1, edgeY + dir * fade);
-                ctx.lineTo(ob.x + 1, edgeY);
-                ctx.lineTo(ob.x + ob.w - 1, edgeY);
-                ctx.lineTo(ob.x + ob.w - 1,
-                           edgeY + dir * fade);
-              } else {
-                silhouettePath(ob, isTop, prof, 0);
-              }
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-        }
-        ctx.globalAlpha = 1;
-      }
-
+      /* GLOW TEPI OBSTACLE DIHAPUS TOTAL (perintah
+         Kathleen 2026-12-18): tidak ada rim/glow nyala
+         pengganti di obstacle mana pun; badan obstacle
+         opaque + cap tema apa adanya. Jangan balikin
+         drawObstacleEdgeGlow. */
       /* ornamen di LUAR siluet + reaksi proximity: lembut/pemaaf
          (daun, api, glow, rantai, cincin suara) — bikin rintangan
          terasa hidup & spesial tanpa mengubah hitbox. prox 0..1
@@ -76277,11 +76189,12 @@
            obstacle apa" — outline rgba(0,0,0,0.5) 2px
            keliling siluet ini akar garis hitam lurus di
            sisi kiri-kanan semua obstacle berprofil).
-           Penanda tepi tetap: cap rim aksen di tepi celah
-           (drawObstacleCap) + glow tema ngikutin siluet
-           2 obstacle terdekat (drawObstacleEdgeGlow) +
-           badan obstacle opaque kontras dari background.
-           Jangan balikin outline/shadow siluet hitam. */
+           Penanda tepi: cap tema di tepi celah
+           (drawObstacleCap) + badan obstacle opaque
+           kontras dari background. Glow tepi obstacle
+           juga dihapus total 2026-12-18, tanpa rim/glow
+           nyala pengganti. Jangan balikin outline/
+           shadow siluet hitam atau glow obstacle. */
       }
 
       /* Iwak Tempe flies outside his lake, so he wears a glass
@@ -93008,6 +92921,15 @@
         if (typeof penggembalaEquipped === 'function' &&
             penggembalaEquipped(c))
           return penggembalaFrameImg() || charSprite(c);
+        /* Raja Lantai terpasang = frame LEGEND di
+           Karakter, bukan dance basic singlet USA
+           (skin ketuker verdict Kathleen 2026-12-18:
+           plate/world/skill/pet LEGEND tapi hero
+           basic; cabang ini dulu kelewat, skin LEGEND
+           lain semua punya) */
+        if (typeof rajaLantaiEquipped === 'function' &&
+            rajaLantaiEquipped(c))
+          return rajaLantaiFrameImg() || charSprite(c);
         if (sepuhLegendEquipped(c))
           return sepuhLegendHeroImg(previewNow(), null, c) ||
                  charSprite(c);
@@ -96185,6 +96107,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1198: skin ketuker ketemu + dibenerin — Milos LEGEND Raja Lantai di halaman Karakter hero-nya basic singlet USA padahal plate/world Istana Disco/skill DANCE MASTER/pet Kucing Tolol Disco sudah LEGEND (cabang Raja Lantai kelewat di resolver hero Karakter; versus/replay/ghost sekalian dibenerin, Beranda/LIST SKIN/preview/gameplay/death memang sudah benar). Semua efek glow obstacle dihapus total, tanpa rim/glow nyala pengganti. Efek world tetap mati baseline smooth 1188, event Ratu utuh, physics/hitbox/gap/cooldown/harga tidak berubah',
           '★ BUILD 1197: garis hitam tegak lurus di semua obstacle DIHAPUS (outline siluet hitam keliling obstacle + bayangan hitam offset sisi kanan dibuang total; penanda tepi tetap cap rim aksen tepi celah + glow tema ngikutin siluet 2 obstacle terdekat, badan obstacle tetap opaque kontras). Tag Suki basic di gacha sekarang BASIC (bukan LEGEND — LEGEND itu skin Raja Suki klaim total tempe; odds 0,8% + pity 80 + dupe sama persis). Tag MYTHIC sekarang teal di semua permukaan (Karakter, LIST SKIN, gacha, Koleksi, preview, banner entrance) beda total dari LEGEND emas/pink. Menerapkan update tidak stuck lagi: watchdog anti-loop maks 2x auto-apply + tombol manual, save aman. Efek world tetap mati baseline smooth 1188, event Ratu countdown utuh, physics/hitbox/gap/cooldown/harga tidak berubah',
           '★ BUILD 1196: Milos LEGEND Raja Lantai dikecilin di gameplay (verdict Kathleen: baru obstacle 1 sudah nabrak mulu) — terukur akarnya: canvas gameplay 153px portrait figur dance 132-152px (55-64% celah) + hitbox diameter 116px (49% celah), landscape figur sampai 85% celah + hitbox 65% celah, jauh lebih gede dari LEGEND lain (figur 85-93px, hitbox 80-85px) dan Milos basic (figur 108px); spawn obstacle 1 sendiri adil, yang bikin nabrak ukuran badan+hitbox. Sekarang canvas gameplay 115px portrait (figur 99-114px sejajar basic, dance tetap kebaca) dibatasi setengah gap basis buat landscape/versus (landscape 97->70px), hitbox kapsul dipersempit ke inti badan: diameter 116->81px portrait, 73->49px landscape, versus ikut lane; sentuh torso/kepala/pinggul tetap nabrak, tangan ke atas/kaki dance/mirror ball pemaaf. Hero menu Beranda/Karakter tetap gede ukuran lama, dance khas + DANCE MASTER + pet + world Istana Disco tidak berubah, efek world TETAP MATI baseline smooth 1188, event Ratu countdown tidak berubah, gap/obstacle/physics/cooldown/harga skin lain tidak berubah',
           '★ BUILD 1195: MILOS LEGEND RAJA LANTAI RONGAWI masuk game real dari playtest (perintah Kathleen "Gas Milos LEGEND ke real", verdict dance "ok good") — klaim 2.500 total tempe di LIST SKIN Milos (LEGEND biasa, bukan LIMITED, bukan gacha). Dance khas TIDAK hilang: idle 8 frame gerakan baru sheet Kathleen pose exaggerated beda jelas tiap frame (hip thrust, arms down, crouch, tangan ke atas point ditahan, point depan, wide stance, fist pump ditahan, crossed arms) jam basic 112 BPM loop 8 beat, hip thrust besar + shoulder roll + squash beat, tap tidak menyela, tanpa siluet pink/bayangan basic. Skill DANCE MASTER CD 11: dia bergerak secara otomatis mengikuti music — nyelam langsung ke lane bawah celah nempel nutup 3 rintangan (gravitasi mati, band LANE BAWAH) lalu naik balik, tidak kebal, tap sekali tidak membatalkan, TAP 2x = keluar, solo + versus. Tap 6 + entrance mirror ball drop 6 + death 6 + poster HD + pet eksklusif Kucing Tolol Disco putih totol hitam bersayap kalung mirror skill SOROT MIRROR CD 12 magnet tempe 2,5 detik + world Istana Disco Rongawi lukisan statis rintangan speaker stack + trail serpihan mirror/sparkle/not musik. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown tidak berubah, Bos Rongawi tidak ikut. Physics/hitbox/gap/skor skin lain tidak berubah',
@@ -97567,8 +97490,12 @@
         if (selectedChar.ready) {
           if (selectedChar.pixel) ctx.imageSmoothingEnabled = false;
           var rImg = selectedChar.id === 'milos'
-            ? (milosFrameImg(milosDancePose().cycleIdx) ||
-               charSprite(selectedChar))
+            ? ((typeof rajaLantaiEquipped === 'function' &&
+                rajaLantaiEquipped(selectedChar))
+               ? (rajaLantaiFrameImg() ||
+                  charSprite(selectedChar))
+               : (milosFrameImg(milosDancePose().cycleIdx) ||
+                  charSprite(selectedChar)))
             : charSprite(selectedChar);
           ctx.drawImage(rImg, -dw / 2, -dh / 2, dw, dh);
           ctx.imageSmoothingEnabled = true;
@@ -97647,8 +97574,11 @@
         } else {
           if (gc.pixel) ctx.imageSmoothingEnabled = false;
           var gImg = gc.id === 'milos'
-            ? (milosFrameImg(milosDancePose().cycleIdx) ||
-               charSprite(gc))
+            ? ((typeof rajaLantaiEquipped === 'function' &&
+                rajaLantaiEquipped(gc))
+               ? (rajaLantaiFrameImg() || charSprite(gc))
+               : (milosFrameImg(milosDancePose().cycleIdx) ||
+                  charSprite(gc)))
             : gc.id === 'reza-kecap'
               ? ((typeof tongkangEquipped === 'function' &&
                   tongkangEquipped(gc))
@@ -98379,7 +98309,6 @@
           drawBossOverlay(dob);
         }
         if (fogOn) ctx.globalAlpha = 1;
-        if (!menuFxOff) drawObstacleEdgeGlow();
         if (!menuFxOff &&
             typeof drawRatuSkillFx === 'function') {
           drawRatuSkillFx();
@@ -102923,7 +102852,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1197; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1198; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
