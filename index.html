@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1188 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1189 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8935,7 +8935,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-world-fx-off-1188';
+      var BUILD_VERSION = '2026.12.17-char-anim-1189';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -35113,20 +35113,40 @@
         }
         ctx.globalAlpha = sheetFade;
         /* momentum pet: badan squash/stretch ikut kecepatan
-           follow-nya (naik = memanjang, turun = memampat) */
-        var petStretch = clamp(-petPos.vy / 900, -0.10, 0.13);
+           follow-nya (naik = memanjang, turun = memampat).
+           EKSPRESI SKILL (build 1189, port playtest
+           2026-12-17): pet yg lagi melesat skill
+           (kecepatan tinggi) memanjang + miring ke arah
+           gerak; pas hero tap, pet hop tertinggal sesaat
+           (lag anticipation) lalu ngejar — umum semua
+           pet, tanpa partikel baru. Naga riding stabil. */
+        var petSpd = Math.hypot(petPos.vx || 0, petPos.vy || 0);
+        var petSkillK = clamp((petSpd - 240) / 520, 0, 1);
+        var petTapT = (typeof weightFx !== 'undefined')
+          ? weightFx.anticipT : 9;
+        var petTapLag = (state === 'playing' &&
+                         pet.id !== 'pet-legend-naga' &&
+                         petTapT > 0.06 && petTapT < 0.38)
+          ? Math.sin((petTapT - 0.06) / 0.32 * Math.PI) : 0;
+        var petStretch = clamp(-petPos.vy / 760, -0.12, 0.16) +
+                         petSkillK * 0.05 - petTapLag * 0.045;
+        var petHopY = -petTapLag * ps * 0.10;
+        var petTiltExtra = clamp((petPos.vx || 0) * 0.00018,
+                                 -0.12, 0.16) * petSkillK -
+                           petTapLag * 0.06;
         if (sheetFade > 0.01) {
           ctx.save();
-          ctx.translate(petPos.x, petPos.y);
-          ctx.scale(1 - petStretch * 0.7, 1 + petStretch);
-          ctx.translate(-petPos.x, -petPos.y);
+          ctx.translate(petPos.x, petPos.y + petHopY);
+          ctx.scale(1 - petStretch * 0.72, 1 + petStretch);
+          ctx.translate(-petPos.x, -(petPos.y + petHopY));
           /* Ghost Dragon follow alpha ~70%; pas riding
              (skin varian tanpa sheet) alpha turun ke ~45%
              ikut blend — rider-nya di drawBird */
           var ghostForm = pet.id === 'pet-legend-naga' &&
                           ghostDragonOn();
-          drawPetShape(pet.id, petPos.x, petPos.y, ps,
-                       { gold: isGold(pet.id), tilt: petPos.tilt,
+          drawPetShape(pet.id, petPos.x, petPos.y + petHopY, ps,
+                       { gold: isGold(pet.id),
+                         tilt: petPos.tilt + petTiltExtra,
                          ghost: ghostForm,
                          ghostAlpha: ghostForm
                            ? lerp(0.70, 0.45,
@@ -46782,7 +46802,32 @@
       function charWeight(id) {
         return CHAR_WEIGHT[id] || CHAR_WEIGHT.ambalamuse;
       }
-      var weightFx = { anticipT: 9, lagVy: 0 };
+      var weightFx = { anticipT: 9, lagVy: 0, tapPower: 1 };
+      /* POSE TAP 3 FASE (build 1189, port playtest
+         2026-12-17, fokus animasi karakter, world fx
+         tetap OFF): crouch anticipation 0-100ms ->
+         launch stretch 50-300ms -> settle overshoot
+         teredam 260-620ms. Satu sistem umum semua
+         karakter/skin; sheet frame tetap aktor utama,
+         prosedural cuma pose badan (dip+lean+skala
+         volume-preserved ter-cap) jadi tidak
+         pumping/kedip. */
+      function charTapPose() {
+        var t = weightFx.anticipT;
+        var settleP = (t > 0.26 && t < 0.62)
+          ? (t - 0.26) / 0.36 : 0;
+        return {
+          t: t,
+          power: clamp(weightFx.tapPower || 1, 0.7, 1.5),
+          crouch: t < 0.10
+            ? Math.sin(t / 0.10 * Math.PI) : 0,
+          launch: (t > 0.05 && t < 0.30)
+            ? Math.sin((t - 0.05) / 0.25 * Math.PI) : 0,
+          settle: settleP
+            ? Math.sin(settleP * Math.PI * 2) * (1 - settleP)
+            : 0
+        };
+      }
       /* tap terasa massa: impuls squash per profil, makin
          dalam kalau tap pas lagi jatuh kencang (landing
          absorption — badan berat menyerap momentum jatuh
@@ -46791,6 +46836,8 @@
         var w = charWeight(selectedChar.id);
         weightFx.anticipT = 0;
         var fall = clamp(bird.vy / Math.max(1, maxFall), 0, 1);
+        /* tap pas jatuh kencang = pose lebih dalam/kuat */
+        weightFx.tapPower = 0.82 + fall * 0.55;
         return w.tap * (1 + fall * w.mass * 0.55);
       }
       /* aksen tematik tiap skin non-LEGEND: bentuk + warna
@@ -49864,6 +49911,36 @@
             'masamba-salju': [0.048, 0.016, 1.55, 0.60, -18, 34],
             'masamba-apel': [0.052, 0.016, 1.45, 0.55, -28, 42] },
           n, burstMode, null);
+      }
+      /* TRAIL IKUT KECEPATAN (build 1189, port playtest
+         2026-12-17): makin kencang dunia + makin deras
+         vy, trail makin panjang (umur partikel naik)
+         dan makin rapat (interval turun di loop
+         playing). Tanpa partikel ambient world baru;
+         jumlah per emit tetap, cuma umur/drift partikel
+         trail karakter yg diskala. */
+      function trailSpeedK() {
+        if (state !== 'playing') return 0;
+        return clamp(
+          clamp((currentSpeed() - baseSpeed) / 180, 0, 1) *
+            0.70 +
+          clamp(Math.abs(bird.vy) / 760, 0, 1) * 0.45,
+          0, 1.15);
+      }
+      function emitTrailSpeedScaled() {
+        var k = trailSpeedK();
+        var pools = [trailFx, binaryTrail, bubbles, fxTrail];
+        var before = pools.map(function (a) { return a.length; });
+        emitTrail();
+        if (k <= 0.03) return;
+        pools.forEach(function (pool, pi) {
+          for (var i = before[pi]; i < pool.length; i++) {
+            var p = pool[i];
+            if (!p || p.age > 0.02) continue;
+            if (p.maxLife) p.maxLife *= 1 + 0.50 * k;
+            if (p.vx < 0) p.vx *= 1 + 0.28 * k;
+          }
+        });
       }
       function emitTrail() {
         /* Ambatron: trail blueprint sirkuit/percik/baut
@@ -64299,7 +64376,11 @@
           }
 
           trailTimer -= dt;
-          if (trailTimer <= 0) { trailTimer = trailEmitInterval(0.045); emitTrail(); }
+          if (trailTimer <= 0) {
+            trailTimer = trailEmitInterval(0.050 -
+              0.018 * clamp(trailSpeedK(), 0, 1));
+            emitTrailSpeedScaled();
+          }
           obstacleAmbientFx(dt);
 
           /* obstacles */
@@ -68049,6 +68130,65 @@
           ctx.ellipse(rg.x, rg.y, rg.r * 1.5, rg.r * 0.62, 0, 0,
                       Math.PI * 2);
           ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* GLOW TEPI OBSTACLE TIPIS (build 1189, port
+         playtest 2026-12-17, perintah Kathleen: efek
+         tambahan cuma tipis di obstacle): garis tepi
+         celah + sisi pendek warna tema, menguat pas
+         hero dekat, cuma 2 obstacle terdekat, tanpa
+         shadowBlur/partikel ambient. Ini efek obstacle,
+         bukan world ambient — tetap jalan walau
+         WORLD_FX_OFF. */
+      function drawObstacleEdgeGlow() {
+        if (state !== 'playing' && state !== 'paused' &&
+            state !== 'dead') return;
+        var theme = obstacleThemeNow();
+        var col = themeFx(theme).cols[0];
+        var drawn = 0;
+        for (var oi = 0; oi < obstacles.length && drawn < 2;
+             oi++) {
+          var ob = obstacles[oi];
+          if (ob.destroyedT > 0 || obstacleOffscreen(ob)) {
+            continue;
+          }
+          var prox = obstacleProx(ob);
+          if (prox < 0.18) continue;
+          drawn++;
+          var a = Math.pow(prox, 1.5) * 0.55;
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (var pass = 0; pass < 2; pass++) {
+            ctx.globalAlpha = a * (pass ? 1 : 0.20);
+            ctx.lineWidth = pass ? 2 : 5.5;
+            ctx.beginPath();
+            for (var side = 0; side < 2; side++) {
+              var isTop = side === 0;
+              var edgeY = obstacleEdgeY(ob, isTop);
+              var dir = isTop ? -1 : 1;
+              var prof = obstacleProfile(
+                theme, obstacleVariantOf(ob, isTop), isTop,
+                obstacleSeedOf(ob, isTop));
+              var p0 = profileAt(prof, 2);
+              var p1 = profileAt(prof, 44);
+              var cx0 = ob.x + ob.w / 2 + p0.center * ob.w;
+              var half0 = Math.max(8, p0.half * ob.w / 2 - 2);
+              var cx1 = ob.x + ob.w / 2 + p1.center * ob.w;
+              var half1 = Math.max(8, p1.half * ob.w / 2 - 2);
+              ctx.moveTo(cx0 - half0, edgeY);
+              ctx.lineTo(cx0 + half0, edgeY);
+              ctx.moveTo(cx0 - half0, edgeY);
+              ctx.lineTo(cx1 - half1, edgeY + dir * 44);
+              ctx.moveTo(cx0 + half0, edgeY);
+              ctx.lineTo(cx1 + half1, edgeY + dir * 44);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -73997,25 +74137,49 @@
         var sheetK = (milosFly || rezaFly || sepuhFly || kecapFly || lasoFly || tron || amba || mythicOn || basicOn || legendAmbOn || penggembalaOn || arsitekOn || penjagaOn) ? 0.35 : 1;
         var stretch = clamp(-bird.vy / (maxFall * 2.2), -0.06, 0.10) *
                       wDraw.stretch * sheetK;
-        var anticip = weightFx.anticipT < 0.16
-          ? Math.sin(Math.min(1, weightFx.anticipT / 0.16) *
-                     Math.PI) * 0.055 * wDraw.mass *
-            wDraw.anticip * sheetK
+        /* pose tap 3 fase: sheet = 0,62x amplitudo (frame
+           yg kerja), non-sheet 1,15x; Milos dance murni
+           frame (tanpa pose kode), Ambacong hop kaku
+           diredam. */
+        var tapPose = charTapPose();
+        var poseAmp = milosFly ? 0
+          : selectedChar.id === 'ambacong' ? 0.35
+          : sheetK < 1 ? 0.62 : 1.15;
+        var poseK = poseAmp * tapPose.power *
+                    Math.min(1.45, wDraw.mass) * wDraw.anticip;
+        var anticip = tapPose.crouch * 0.062 * poseK;
+        var launchStretch = tapPose.launch * 0.052 * poseK;
+        var settlePose = tapPose.settle * 0.020 * poseK;
+        /* apex hang: di puncak lompatan badan mekar tipis
+           sesaat (pose melayang), bukan skala diam */
+        var apexPose = (state === 'playing' &&
+                        Math.abs(bird.vy) < 95)
+          ? (1 - Math.abs(bird.vy) / 95) * 0.013 * poseAmp
           : 0;
         var breath = state === 'title'
           ? Math.sin(time * wDraw.breath) * 0.011 *
             Math.min(1.6, wDraw.mass) * sheetK
           : 0;
         var sy = 1 + (bird.squash * sheetK) + stretch -
-                 anticip + breath;
+                 anticip + launchStretch - settlePose +
+                 apexPose + breath;
         var sx = 1 - bird.squash * 0.8 * sheetK -
-                 stretch * 0.6 + anticip * 0.85 - breath * 0.6;
+                 stretch * 0.6 + anticip * 0.9 -
+                 launchStretch * 0.75 + settlePose * 0.8 -
+                 apexPose * 0.6 - breath * 0.6;
+        /* cap anti-kedip: deviasi skala total terbatas */
+        sy = clamp(sy, 0.90, 1.13);
+        sx = clamp(sx, 0.90, 1.13);
+        var tapLean = (-tapPose.crouch * 0.040 +
+                       tapPose.launch * 0.082 -
+                       tapPose.settle * 0.024) * poseK;
         /* follow-through rotasi: badan tertinggal dari
            akselerasi vertikal, makin berat makin lag */
         var followRot = (state === 'playing' || state === 'dead')
           ? clamp((weightFx.lagVy - bird.vy) /
                   Math.max(1, maxFall), -1, 1) *
-            0.085 * Math.min(1.7, wDraw.mass) * sheetK
+            0.085 * Math.min(1.7, wDraw.mass) * sheetK +
+            tapLean
           : 0;
         if (selectedChar.id === 'ambacong' &&
             (state === 'playing' || state === 'title')) {
@@ -74051,7 +74215,8 @@
         /* sway/bounce dance HALUS satu badan lurus utuh,
            physics + hitbox tidak ikut (gap tetap adil) */
         var drawX = bird.x, drawY = bird.y +
-          anticip * dh * birdScale * 0.55;
+          (anticip * 0.95 - launchStretch * 0.60) *
+          dh * birdScale;
         /* POSE DUDUK: pantat turun nempel pelana di punggung
            naga (sink ikut blend, jadi naik = melipat duduk
            pelan-pelan, turun = membuka lagi, tanpa loncat) */
@@ -92237,6 +92402,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1189: sistem animasi karakter dari playtest masuk build real (perintah Kathleen "gas ke real build") — pose tap 3 fase semua hero/skin (crouch anticipation, launch stretch, settle overshoot) + apex hang di puncak lompatan + lean ikut fase tap, trail ikut kecepatan (makin kencang dunia/vy makin panjang rapat), glow tepi celah obstacle tipis warna tema cuma 2 obstacle terdekat pas hero dekat, pet lebih ekspresif (melesat skill memanjang miring, hop tertinggal sesaat pas hero tap). Efek world TETAP MATI baseline smooth 1188, kode efek world lama tidak dihapus, backup 1187 tetap tersimpan. Physics, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1188: semua efek world dimatikan di build real (perintah Kathleen buat ngerasain feel-nya) — partikel ambient, hujan/kabut/weather, aktor world-life, reactive, foreground parallax, glow/grade + reaksi world mati di menu, gameplay, versus; art background + lantai tetap tampil tapi animasinya dibekukan, parallax scroll tetap jalan. Efek hero tap/skill/trail/pet + rintangan tidak berubah. Backup 1187 tersimpan buat balikin kapan pun',
           '★ BUILD 1187: MAS AMBA LEGEND PENJAGA PUNCAK RONGAWI masuk game real dari playtest — klaim 2.500 total tempe di LIST SKIN Mas Amba (LEGEND biasa, bukan LIMITED, bukan gacha). Sheet Gemini Kathleen idle 8 + tap ANGIN DAUN PUNCAK 6 spiral daun dari kincir bambu backpack + skill UPDRAFT PUNCAK CD 11 area tornado daun lebar nutup 3 rintangan berikutnya (gravitasi di dalam area 0,65x + tap 0,85x sampai lewat rintangan ke-3 maks 5 detik, chip sisa rintangan, tidak kebal/slow/hancur/melebar, celah tetap) + entrance zipline 6 + death 6 + poster HD + pet eksklusif Kambing Batu Mini TENDANG TEMPE CD 14 lari manjat tepi rintangan nendang tempe bonus ke hero tanpa teleport + world Puncak Rongawi sunrise laut awan rintangan tebing slate + trail daun/edelweiss/kristal salju/pita angin. Tap semua skin LEGEND/MYTHIC dibersihkan: ring/glow/ripple generik basic tidak bocor lagi ke skin tier atas (basic + varian EPIK biasa tidak berubah). Baseline smooth 1186 dipertahankan.',
           '★ BUILD 1186: fix lag + feel aneh build asli/APK (laporan Kathleen: Beranda/Karakter/gameplay tidak smooth, animasi skin ngeframe pas masuk world sebelum cooldown, mati di 2-5 rintangan; playtest smooth). Akarnya jalur packaged, bukan HP: pacing gambar 60fps dulu memacing semua permukaan selamanya (sekarang cuma in-game, menu full-refresh kayak playtest), background solo sekarang lewat cache adaptif yg cuma nyala pas frame terbukti berat (tidak dipaksa di WebView jadi tidak judder 30fps), langkah governor tidak lagi rebake background+obstacle serentak, death set skin besar tidak decode+bake di awal run, run-set skin terpasang resident sejak Beranda, drain bake/decode menu di-throttle, shade menu dari cache. Visual, gap, hitbox, physics tap, cooldown, harga tidak berubah',
@@ -94415,6 +94581,7 @@
           drawBossOverlay(dob);
         }
         if (fogOn) ctx.globalAlpha = 1;
+        if (!menuFxOff) drawObstacleEdgeGlow();
         if (!menuFxOff &&
             typeof drawRatuSkillFx === 'function') {
           drawRatuSkillFx();
@@ -96322,6 +96489,9 @@
             }),
             fxTrail: fxTrail.length, maxFx: MAX_FX,
             anticipT: weightFx.anticipT,
+            worldFxOff: WORLD_FX_OFF,
+            tapPose: charTapPose(),
+            trailSpeedK: Math.round(trailSpeedK() * 1000) / 1000,
             lagVy: Math.round(weightFx.lagVy),
             squash: Math.round(bird.squash * 1000) / 1000,
             dpr: DPR, baseDPR: baseDPR,
@@ -98577,7 +98747,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1188; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1189; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
