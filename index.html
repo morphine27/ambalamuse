@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1184 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1185 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8839,7 +8839,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-ambatron-arsitek-mainframe-1184';
+      var BUILD_VERSION = '2026.12.17-defrag-card-fix-1185';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -87390,6 +87390,36 @@
         if (rajaKuburanEquipped(c)) return SET_PET_ITEM;
         return null;
       }
+      /* KARTU SKILL TAP formula-driven (fix DEFRAG kepotong
+         2026-12-17): dulu tinggi kartu tetap ui(88) + wrap
+         maks 2 baris, deskripsi panjang (DEFRAG/JEMBATAN/
+         PANGGILAN/SIRAM) kepotong diam-diam di dasar kartu.
+         Sekarang teks di-wrap TANPA batas baris di lebar
+         teks kartu yg sebenarnya, tinggi kartu = header +
+         baris x lineH + padding bawah; halaman Karakter
+         scroll, jadi seg/panel di bawah kegeser, tidak
+         pernah overlap hero/pet/tombol. Satu helper dipakai
+         layout + draw biar baris yg diukur = baris yg
+         digambar persis. Suffix cooldown tidak didobel
+         kalau desc sudah nyebut CD (DEFRAG/JEMBATAN/BANJIR). */
+      function skillCardDescText(adef) {
+        var t = adef.desc || '';
+        if (adef.cd && !/CD\s*\d/.test(t))
+          t += ' · cooldown ' + adef.cd + ' detik';
+        return t;
+      }
+      function skillCardMeasure(c, pw) {
+        var adef = abilityDef(c);
+        var text = skillCardDescText(adef);
+        ctx.font = '500 ' + uiFont(12.5) + 'px ' + FONT_UI;
+        var lines = wrapText(text, pw - ui(90), 99);
+        /* desc baseline pertama ui(60), lineH ui(16),
+           padding bawah dari baseline terakhir ui(14);
+           minimum ui(88) = tinggi lama buat skill pendek */
+        var h = Math.max(ui(88),
+          ui(74) + Math.max(0, lines.length - 1) * ui(16));
+        return { adef: adef, text: text, lines: lines, h: h };
+      }
       function charPageLayout() {
         var landscape = W > playH * 1.15;
         var nav = navTabsGeom();
@@ -87431,7 +87461,11 @@
           w: pw - ui(116), h: ui(52) };
         var pakai = add('pakai', ui(54), ui(14));
         var progress = add('progress', ui(54), ui(14));
-        var skill = add('skill', ui(88), ui(16));
+        var skillM = skillCardMeasure(c, pw);
+        var skill = add('skill', skillM.h, ui(16));
+        skill.descText = skillM.text;
+        skill.descLines = skillM.lines;
+        skill.adef = skillM.adef;
         var seg = add('seg', ui(52), ui(14));
         seg.buttons = ['skin', 'pet', 'trail'].map(
           function (id, i) {
@@ -88040,9 +88074,8 @@
         ctx.fillText(adef.name, sk.x + ui(74), sk.y + ui(40));
         ctx.font = '500 ' + uiFont(12.5) + 'px ' + FONT_UI;
         ctx.fillStyle = NG.muted;
-        wrapText(adef.desc + (adef.cd
-          ? ' · cooldown ' + adef.cd + ' detik' : ''),
-          sk.w - ui(90), 2).forEach(function (ln, i) {
+        (sk.descLines || wrapText(skillCardDescText(adef),
+          sk.w - ui(90), 99)).forEach(function (ln, i) {
           ctx.fillText(ln, sk.x + ui(74),
                        sk.y + ui(60) + i * ui(16));
         });
@@ -88325,10 +88358,83 @@
          dunia, ability, progres unlock. Cuma lihat-lihat:
          karakter TIDAK terpilih dan tetap terkunci buat main
          sampai lifetime tempe mencapai threshold-nya. */
+      /* tinggi blok info preview dihitung dari baris teks
+         asli (fix kelas DEFRAG 2026-12-17): dulu reserve
+         tetap 198 + wrap maks 3 baris, deskripsi skill
+         panjang kepotong di preview karakter terkunci.
+         Cermin persis urutan/font/lineH drawCharPreview. */
+      function previewInfoNeed(c, infoW, landscape) {
+        if (!c) return 198;
+        var def = abilityDef(c);
+        var threshold = c.gachaOnly ? 80 : (c.unlock || 0);
+        var filled = c.gachaOnly
+          ? Math.min(80, (typeof gachaState !== 'undefined' &&
+                          gachaState.legendPity) || 0)
+          : Math.min(lifetime, threshold);
+        var iy = landscape ? 16 : 14;
+        var nameSize = clamp(infoW * 0.11, 19, 30);
+        ctx.font = '700 ' + nameSize +
+          'px "Plus Jakarta Sans", system-ui, sans-serif';
+        while (nameSize > 14 &&
+               ctx.measureText(c.name).width > infoW) {
+          nameSize -= 1;
+          ctx.font = '700 ' + nameSize +
+            'px "Plus Jakarta Sans", system-ui, sans-serif';
+        }
+        iy += nameSize * 0.78 + 6;
+        ctx.font = '500 13px "Plus Jakarta Sans", system-ui, sans-serif';
+        iy += wrapText(c.quote, infoW, 99).length * 17 + 3;
+        ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+        iy += wrapText(('DUNIA: ' +
+          c.barLabel.split(' — ')[0]).toUpperCase(),
+          infoW, 99).length * 15 + 5;
+        ctx.font = '600 12.5px "Plus Jakarta Sans", system-ui, sans-serif';
+        iy += wrapText(def.icon + ' ' + def.name + ' — ' +
+          def.desc, infoW, 99).length * 16 + 6;
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        iy += wrapText(c.gachaOnly
+          ? '★ LEGEND · TERKUNCI · GACHA SAJA'
+          : 'TERKUNCI · ' + filled + '/' + threshold + ' tempe',
+          infoW, 99).length * 15 + 4;
+        iy += 22;
+        ctx.font = '500 11.5px "IBM Plex Mono", monospace';
+        iy += wrapText(c.gachaOnly
+          ? 'LEGEND 0,8% (Suki Liar) · pity ' +
+            ((typeof gachaState !== 'undefined' &&
+              gachaState.legendPity) || 0) +
+            '/80 · kuda LEGEND unlock bareng'
+          : 'kurang ' + Math.max(0, threshold - lifetime) +
+            ' tempe lagi buat main pakai dia',
+          infoW, 99).length * 15;
+        return iy + 6;
+      }
       function charPreviewLayout() {
         var landscape = W > playH * 1.15;
         var pw = landscape ? Math.min(640, W - 32) : Math.min(400, W - 28);
-        var ph = Math.min(playH - 20, landscape ? 348 : 604);
+        var closeH0 = landscape ? 42 : 48;
+        /* landscape sempit: panel tidak bisa tumbuh lewat
+           layar, jadi art menyempit bertahap (info lebih
+           lebar = baris lebih sedikit) sampai blok info
+           muat; sisa terakhir diskala infoScale di draw,
+           teks tidak pernah kepotong/nabrak tombol tutup */
+        var artFrac = 0.44;
+        var infoNeed = previewInfoNeed(charPreview,
+          landscape ? (pw - 48) * (1 - artFrac) : pw - 40,
+          landscape);
+        if (landscape) {
+          var availMax = (playH - 20) - 46 - 12 - closeH0 - 14;
+          var fracs = [0.38, 0.32, 0.26];
+          for (var fi = 0; fi < fracs.length &&
+               infoNeed > availMax; fi++) {
+            artFrac = fracs[fi];
+            infoNeed = previewInfoNeed(charPreview,
+              (pw - 48) * (1 - artFrac), landscape);
+          }
+        }
+        var phNeed = 46 + infoNeed + 12 + closeH0 + 14 +
+                     (landscape ? 0 : 128);
+        var ph = Math.min(playH - 20,
+          Math.max(landscape ? 348 : 604, phNeed));
         var px = (W - pw) / 2, py = (playH - ph) / 2;
         var closeH = landscape ? 42 : 48;
         var closeW = Math.min(230, pw - 64);
@@ -88339,24 +88445,33 @@
         var contentTop = py + 46;
         var contentBot = close.y - 12;
         var art, info;
+        var infoScale = 1;
         if (landscape) {
-          var artW = (pw - 48) * 0.44;
+          var artW = (pw - 48) * artFrac;
           art = { x: px + 18, y: contentTop, w: artW,
                   h: contentBot - contentTop };
           info = { x: px + 30 + artW, y: contentTop,
                    w: pw - 48 - artW, h: contentBot - contentTop };
+          if (infoNeed > info.h)
+            infoScale = Math.max(0.72, info.h / infoNeed);
         } else {
-          /* art menyusut di layar pendek supaya blok detail
-             (nama s.d. baris odds/pity 2 baris) selalu muat
-             di atas tombol tutup, tidak tabrakan/keluar frame */
-          var artH = Math.max(120, Math.min(
-            (contentBot - contentTop) * 0.60,
-            contentBot - contentTop - 198));
+          /* art menyusut supaya blok detail (dihitung dari
+             baris teks asli, previewInfoNeed) selalu muat
+             di atas tombol tutup; teks pendek = geometri
+             lama persis, teks panjang = art yang ngalah */
+          var contentH = contentBot - contentTop;
+          var artH = Math.max(64, Math.min(
+            Math.max(120, Math.min(contentH * 0.60,
+                                   contentH - 198)),
+            contentH - 8 - infoNeed));
           art = { x: px + 16, y: contentTop, w: pw - 32, h: artH };
           info = { x: px + 20, y: contentTop + artH + 8,
-                   w: pw - 40, h: contentBot - contentTop - artH - 8 };
+                   w: pw - 40, h: contentH - artH - 8 };
+          if (infoNeed > info.h)
+            infoScale = Math.max(0.72, info.h / infoNeed);
         }
-        return { landscape: landscape,
+        return { landscape: landscape, infoNeed: infoNeed,
+                 infoScale: infoScale, artFrac: artFrac,
                  panel: { x: px, y: py, w: pw, h: ph },
                  art: art, info: info, close: close };
       }
@@ -88639,6 +88754,14 @@
         var tx = page.landscape ? info.x : W / 2;
         ctx.textAlign = page.landscape ? 'left' : 'center';
         var iy = info.y + (page.landscape ? 16 : 14);
+        /* fallback terakhir layar sangat pendek: blok info
+           diskala utuh dari titik awalnya (layout yg hitung
+           infoScale), teks lengkap tidak nabrak tombol tutup */
+        if (page.infoScale && page.infoScale < 1) {
+          ctx.translate(tx, info.y);
+          ctx.scale(page.infoScale, page.infoScale);
+          ctx.translate(-tx, -info.y);
+        }
         var nameSize = clamp(info.w * 0.11, 19, 30);
         ctx.font = '700 ' + nameSize + 'px "Plus Jakarta Sans", system-ui, sans-serif';
         while (nameSize > 14 && ctx.measureText(c.name).width > info.w) {
@@ -88650,7 +88773,7 @@
         iy += nameSize * 0.78 + 6;
         ctx.font = '500 13px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillStyle = 'rgba(248,250,252,0.88)';
-        wrapText(c.quote, info.w).forEach(function (line) {
+        wrapText(c.quote, info.w, 99).forEach(function (line) {
           ctx.fillText(line, tx, iy);
           iy += 17;
         });
@@ -88658,14 +88781,14 @@
         ctx.font = '700 10.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = c.accent;
         wrapText(('DUNIA: ' + c.barLabel.split(' — ')[0]).toUpperCase(),
-                 info.w).forEach(function (line) {
+                 info.w, 99).forEach(function (line) {
           ctx.fillText(line, tx, iy);
           iy += 15;
         });
         iy += 5;
         ctx.font = '600 12.5px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillStyle = '#ffe9b8';
-        wrapText(def.icon + ' ' + def.name + ' — ' + def.desc, info.w)
+        wrapText(def.icon + ' ' + def.name + ' — ' + def.desc, info.w, 99)
           .forEach(function (line) {
             ctx.fillText(line, tx, iy);
             iy += 16;
@@ -88676,7 +88799,7 @@
         wrapText(c.gachaOnly
           ? '★ LEGEND · TERKUNCI · GACHA SAJA'
           : 'TERKUNCI · ' + filled + '/' + threshold + ' tempe',
-          info.w).forEach(function (line) {
+          info.w, 99).forEach(function (line) {
           ctx.fillText(line, tx, iy);
           iy += 15;
         });
@@ -88701,7 +88824,7 @@
               gachaState.legendPity) || 0) +
             '/80 · kuda LEGEND unlock bareng'
           : 'kurang ' + Math.max(0, threshold - lifetime) +
-            ' tempe lagi buat main pakai dia', info.w)
+            ' tempe lagi buat main pakai dia', info.w, 99)
           .forEach(function (line) {
             ctx.fillText(line, tx, iy);
             iy += 15;
@@ -90039,6 +90162,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1185: fix deskripsi skill kepotong di kartu KARAKTER — tinggi kartu SKILL TAP sekarang dihitung dari jumlah baris deskripsi asli + padding bawah, jadi DEFRAG RONGAWI (dan skill panjang lain: JEMBATAN AWAN, PANGGILAN KUBURAN, SIRAM KECAP) kebaca utuh sampai akhir, panel SKIN/PET/TRAILS di bawahnya kegeser scroll tanpa overlap hero/pet/tombol. Preview karakter terkunci juga dihitung dari baris teks asli. Mekanik DEFRAG/UPS, harga, cooldown tidak berubah',
           '★ BUILD 1184: AMBATRON LEGEND ARSITEK MAINFRAME RONGAWI masuk game — klaim 2.500 total tempe di LIST SKIN Ambatron (LEGEND biasa, bukan LIMITED, bukan gacha). Tap PULSE THRUSTER ring hex cyan dari thruster telapak, skill baru DEFRAG RONGAWI (CD 12 detik): stream data menggeser 3 rintangan berikutnya sampai celahnya sejajar jadi terowongan lurus, ukuran celah tetap, telegraph garis + gembok kebaca sebelum geser. Pet eksklusif UPS Mini sepaket: FAST CHARGE lari colok kabel ke core, cooldown skill kepotong 2 detik. World Ruang Mainframe Rongawi + obstacle rak server frame tembaga + trail hex/spark/data + poster mati HD',
           '★ BUILD 1183: fix Domba Awan Mini ilang di semua aspek + animasi Penggembala diam di APK (laporan Kathleen). Akarnya path gambar frame Penggembala + domba ditulis hasil gabungan string, jadi tidak ikut terkemas ke file APK dan gambarnya 404 selamanya di HP walau di browser normal — hero jatuh ke gambar diam, domba jatuh ke titik putih + elips bayangan tanpa pet. Sekarang semua frame path lengkap: domba tampil + animasi trot/sundul di Beranda, Karakter, gameplay, versus, panel mati, skill GIRING TEMPE jalan, artefak titik/bayangan dihapus. Notif update juga dicek ulang beberapa kali di awal buka app biar tidak kelewat, tetap tidak mengganggu pas main',
           '★ BUILD 1181: update gede — HambaTuhan LEGEND LIMITED Penggembala Awan Rongawi (klaim 2.750 total tempe di LIST SKIN, tap LONCENG ANGIN, skill JEMBATAN AWAN CD 11, pet eksklusif Domba Awan Mini GIRING TEMPE, world Padang Awan fajar) + MISI HARIAN tetap (50 rintangan +15, skill 10x +15, versus 1x +20, streak 7 hari +100 + 1 Jimat, reset 00.00 WIB) + PANEN TEMPE 60 detik (maks 50/run, 3x sehari) + JIMAT PENYELAMAT (gacha LANGKA/beli 60, maks 1 run solo, dilarang versus/event boss). Mini event semua world DIHAPUS + densitas partikel ambient world diturunkan ~45% biar lebih smooth; tap/skill/trail/obstacle hidup tetap',
@@ -93616,6 +93740,64 @@
         },
         /* QA fix 10 bug 1140: panel karakter, sheet tujuan,
            scroll halaman, history gacha buat screenshot matrix */
+        /* QA kartu SKILL TAP formula (fix DEFRAG 2026-12-17):
+           geometri READ-ONLY kartu + baris deskripsi +
+           padding bawah + overlap vs seg/progress/hero,
+           buat gate bbox/truncation otomatis */
+        qaSkillCard: function () {
+          var page = charPageLayout();
+          var c = browseChar();
+          var sk = page.skill;
+          function scr(r) { return toScreen(r); }
+          function overlap(a, b) {
+            var ix = Math.min(a.x + a.w, b.x + b.w) -
+                     Math.max(a.x, b.x);
+            var iy = Math.min(a.y + a.h, b.y + b.h) -
+                     Math.max(a.y, b.y);
+            return (ix > 0 && iy > 0) ? ix * iy : 0;
+          }
+          var card = scr(sk);
+          var lines = sk.descLines || [];
+          var lastBaseline = card.y + ui(60) +
+            Math.max(0, lines.length - 1) * ui(16);
+          return {
+            charId: c.id, state: state,
+            skillName: sk.adef ? sk.adef.name : null,
+            descText: sk.descText || null,
+            descLines: lines,
+            joined: lines.join(' '),
+            card: card, seg: scr(page.seg),
+            progress: scr(page.progress),
+            hero: scr(page.hero), pakai: scr(page.pakai),
+            viewTop: page.viewTop + playTop,
+            viewBot: page.viewBot + playTop,
+            scroll: page.scroll, maxScroll: page.maxScroll,
+            lastBaselineY: lastBaseline,
+            bottomPad: card.y + card.h - lastBaseline,
+            overlapSeg: overlap(card, scr(page.seg)),
+            overlapProgress: overlap(card, scr(page.progress)),
+            overlapHero: overlap(card, scr(page.hero)),
+            overlapPakai: overlap(card, scr(page.pakai)),
+            W: W, playH: playH, playTop: playTop,
+            landscape: page.landscape
+          };
+        },
+        qaPreviewGeom: function () {
+          if (!charPreview) return null;
+          var page = charPreviewLayout();
+          return {
+            charId: charPreview.id,
+            landscape: page.landscape,
+            infoNeed: page.infoNeed,
+            infoScale: page.infoScale, artFrac: page.artFrac,
+            panel: toScreen(page.panel),
+            art: toScreen(page.art),
+            info: toScreen(page.info),
+            close: toScreen(page.close),
+            ability: abilityDef(charPreview).name,
+            desc: abilityDef(charPreview).desc
+          };
+        },
         qaCharPanel: function (panel) {
           state = 'characters';
           charPanel = ['skin', 'pet', 'trail'].indexOf(panel) >= 0
@@ -96182,7 +96364,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1184; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1185; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
