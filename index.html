@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1195 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1196 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -5520,21 +5520,36 @@
           }
           return h * 1.12;
         }
-        /* Raja Lantai LEGEND: canvas idle dance baru
-           750x980 (sheet gerakan baru Kathleen, frame 4
-           tangan ke atas butuh headroom), dh dinaikkan
-           980/880 dari rumus lama biar BADAN tampil sama
-           persis ukuran sebelumnya di semua permukaan;
-           kind tap/skill/entrance/death canvas 880
-           dikompensasi rajaLantaiFrameScale, hitbox
-           kapsul rajaLantaiHitbox() tidak berubah. */
+        /* Raja Lantai LEGEND (1196, verdict Kathleen:
+           "kecilin size milos di build real, baru jg
+           obstacle 1 nabrak mulu"): terukur root-nya —
+           drawH Milos 1,5 (paling gede di roster) x
+           pengali gameplay lama 1,448 = canvas 153px
+           portrait, figur dance 132-152px = 55-64%
+           celah skor-0 (238px), hitbox diameter 116px
+           = 49% celah; landscape canvas 97px figur
+           83-96px = 74-85% celah 113px, hitbox 73px =
+           65% celah. LEGEND lain (Penjaga/Arsitek/
+           Penggembala) figur ~85-93px + hitbox ~80-85px
+           portrait, Milos basic figur ~108px. Spawn
+           obstacle 1 sendiri adil (x=W+170+, celah
+           tengah 0,28-0,72, gap penuh) — yang bikin
+           nabrak ukuran badan+hitbox, bukan spawn.
+           Fix fair dua sisi kayak Kapten 1179: canvas
+           gameplay 1,09x basis (portrait 153->115px,
+           figur 99-114px sejajar Milos basic, dance
+           tetap kebaca) dibatasi 0,50x gapBasis biar
+           landscape/versus lane pendek tidak menjulang
+           (landscape 97->70px); kapsul dipersempit ke
+           inti badan (rajaLantaiHitbox). Menu hero
+           Beranda/Karakter 1,247 TIDAK berubah, gap/
+           obstacle/physics/cooldown tidak berubah. */
         if (typeof rajaLantaiEquipped === 'function' &&
             rajaLantaiEquipped(selectedChar)) {
           if (state === 'playing' || state === 'paused' ||
               state === 'dead' || state === 'versus') {
             var gapBasisR = clamp(playH * 0.36, 140, 238);
-            return h * Math.min(1.448, Math.max(1.169,
-              (gapBasisR * 0.690) / Math.max(1, h)));
+            return Math.min(h * 1.09, gapBasisR * 0.50);
           }
           return h * 1.247;
         }
@@ -8968,7 +8983,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-milos-legend-raja-lantai-1195';
+      var BUILD_VERSION = '2026.12.18-milos-legend-kecilin-1196';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -27461,18 +27476,22 @@
       }
       /* HITBOX RAJA LANTAI = kapsul 3 lingkaran badan
          inti visual dance: mirror ball bahu + tangan
-         ke atas + sparkle pemaaf, badan dance yang
-         nabrak. Faktor 0,647/0,844 = faktor lama
-         0,72/0,94 dikali 880/980 kompensasi dh canvas
-         idle 980: rx/ry hasil akhir SAMA PERSIS kayak
-         sebelum sheet dance baru, physics tidak
-         berubah. */
+         ke atas (frame 4) + kaki dance lebar + sparkle
+         pemaaf, torso/kepala/pinggul inti yang nabrak.
+         1196 dipersempit bareng canvas gameplay
+         (verdict Kathleen nabrak obstacle 1): portrait
+         diameter vertikal 116->81px (49%->34% celah
+         skor-0, sejajar LEGEND lain ~80-85px),
+         landscape 73->49px (65%->44% celah), versus
+         ikut skala lane yang sama. Sentuh inti badan
+         tetap nabrak, ujung tangan/kaki/mirror ball
+         pemaaf kayak karakter lain. */
       function rajaLantaiHitbox(scaleK) {
         var k = (scaleK == null ? birdScale : scaleK);
         var dhK = charDrawH() * k;
         var dwIdle = dhK * RAJA_LANTAI_IDLE_ASPECT;
-        var rx = dwIdle * 0.5 * 0.647;
-        var ry = dhK * 0.5 * 0.844 * 0.90;
+        var rx = dwIdle * 0.5 * 0.62;
+        var ry = dhK * 0.5 * 0.80 * 0.88;
         return { rx: rx, ry: ry,
                  off: Math.max(0, ry - rx) };
       }
@@ -96101,6 +96120,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1196: Milos LEGEND Raja Lantai dikecilin di gameplay (verdict Kathleen: baru obstacle 1 sudah nabrak mulu) — terukur akarnya: canvas gameplay 153px portrait figur dance 132-152px (55-64% celah) + hitbox diameter 116px (49% celah), landscape figur sampai 85% celah + hitbox 65% celah, jauh lebih gede dari LEGEND lain (figur 85-93px, hitbox 80-85px) dan Milos basic (figur 108px); spawn obstacle 1 sendiri adil, yang bikin nabrak ukuran badan+hitbox. Sekarang canvas gameplay 115px portrait (figur 99-114px sejajar basic, dance tetap kebaca) dibatasi setengah gap basis buat landscape/versus (landscape 97->70px), hitbox kapsul dipersempit ke inti badan: diameter 116->81px portrait, 73->49px landscape, versus ikut lane; sentuh torso/kepala/pinggul tetap nabrak, tangan ke atas/kaki dance/mirror ball pemaaf. Hero menu Beranda/Karakter tetap gede ukuran lama, dance khas + DANCE MASTER + pet + world Istana Disco tidak berubah, efek world TETAP MATI baseline smooth 1188, event Ratu countdown tidak berubah, gap/obstacle/physics/cooldown/harga skin lain tidak berubah',
           '★ BUILD 1195: MILOS LEGEND RAJA LANTAI RONGAWI masuk game real dari playtest (perintah Kathleen "Gas Milos LEGEND ke real", verdict dance "ok good") — klaim 2.500 total tempe di LIST SKIN Milos (LEGEND biasa, bukan LIMITED, bukan gacha). Dance khas TIDAK hilang: idle 8 frame gerakan baru sheet Kathleen pose exaggerated beda jelas tiap frame (hip thrust, arms down, crouch, tangan ke atas point ditahan, point depan, wide stance, fist pump ditahan, crossed arms) jam basic 112 BPM loop 8 beat, hip thrust besar + shoulder roll + squash beat, tap tidak menyela, tanpa siluet pink/bayangan basic. Skill DANCE MASTER CD 11: dia bergerak secara otomatis mengikuti music — nyelam langsung ke lane bawah celah nempel nutup 3 rintangan (gravitasi mati, band LANE BAWAH) lalu naik balik, tidak kebal, tap sekali tidak membatalkan, TAP 2x = keluar, solo + versus. Tap 6 + entrance mirror ball drop 6 + death 6 + poster HD + pet eksklusif Kucing Tolol Disco putih totol hitam bersayap kalung mirror skill SOROT MIRROR CD 12 magnet tempe 2,5 detik + world Istana Disco Rongawi lukisan statis rintangan speaker stack + trail serpihan mirror/sparkle/not musik. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown tidak berubah, Bos Rongawi tidak ikut. Physics/hitbox/gap/skor skin lain tidak berubah',
         '★ BUILD 1194: idle menu + showcase Karakter + pet idle play + collect hop masuk build real dari playtest (perintah Kathleen "gas") — Beranda hero hidup: napas ikut profil massa, sway halus, look-around nengok kiri-kanan berkala, blink dip mikro, stretch sesekali; panggung KARAKTER siklus pose 11 detik proud puff -> hop kecil mendarat squash -> lean pamer samping, reset tiap ganti karakter/preview skin, bayangan lantai ikut menyusut pas hop; pet idle play beat main berkala hop+wiggle+stretch di Beranda/Karakter penuh, gameplay diredam, tidak ganggu countdown/death/skill-travel; ambil tempe hero hop senang (power naik ikut combo/golden, termasuk tempe digiring Domba/dicolong Tuyul) pet hop nyusul. Milos idle nol (dance murni), Ambacong diredam, riding nol. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics gameplay, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1193: animasi entrance + death semua hero/skin masuk build real dari playtest (perintah Kathleen "gas") — entrance: arrival settle overshoot pas mendarat, anticipation crouch badan turun-mundur sebelum GO, launch stretch overshoot pas GO lalu settle; death: impact recoil, badan memanjang pas tumble jatuh, bounce squash settle tiap mantul lantai (mantul kedua lebih kecil), flop-to-rest sudut badan settle ke posisi rebah. Pet ikut reaksi: crouch+hop sinkron entrance, startle lompat mundur pas hero mati, hover mengelilingi jasad, droop settle di samping. Milos entrance tetap dance murni, Ambacong diredam, riding naga nol. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics gameplay, hitbox, gap, skor, cooldown, harga tidak berubah',
@@ -102318,6 +102338,25 @@
                    W: W, playH: Math.round(playH),
                    drawH: Math.round(charDrawH()) };
         },
+        qaRajaLantai: function () {
+          return { equipped: rajaLantaiEquipped(selectedChar),
+                   state: state, charId: selectedChar.id,
+                   frameKind: rajaLantaiFrameKind(),
+                   drawH: Math.round(charDrawH()),
+                   drawW: Math.round(charDrawW()),
+                   hitbox: rajaLantaiHitbox(),
+                   hitR: Math.round(hitR * 10) / 10,
+                   gap: Math.round(currentGap()),
+                   W: W, playH: Math.round(playH),
+                   worldFxOff: WORLD_FX_OFF,
+                   obstacles: obstacles.map(function (o) {
+                     return { x: Math.round(o.x),
+                       gapTop: Math.round(o.gapTop),
+                       gapBottom: Math.round(o.gapBottom),
+                       gapH: Math.round(o.gapBottom -
+                                        o.gapTop) };
+                   }) };
+        },
         qaPenggembala: function () {
           return { equipped: penggembalaEquipped(selectedChar),
                    frameKind: penggembalaFrameKind(),
@@ -102802,7 +102841,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1195; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1196; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
