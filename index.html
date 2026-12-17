@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1200 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1201 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -9005,7 +9005,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-obstacle-bentuk-tematik-pseudo3d-semua-tema-changelog-total-1200';
+      var BUILD_VERSION = '2026.12.18-restore-world-awal-obstacle-asli-efek-world-mati-1201';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -22642,7 +22642,7 @@
           ctx.save();
           ctx.translate(x + w / 2, anchorY);
           ctx.rotate(sway2);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(20,12,5,0.95)';
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.moveTo(0, 0);
@@ -22653,7 +22653,7 @@
             1);
           ctx.restore();
           /* rumbai tali di palang */
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(196,160,105,0.85)';
           ctx.lineWidth = 2.2;
           for (var tx2 = x + 10; tx2 < x + w - 6;
                tx2 += 16) {
@@ -23707,7 +23707,7 @@
           }
           /* palang + lonceng dekat tepi celah */
           var barY = edgeY + dir * 44;
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = '#6b4d22';
           ctx.lineWidth = 5;
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -23718,7 +23718,7 @@
             var bx = x + w * fr;
             var sway = Math.sin(time * 2.3 + seed +
                                 bi * 1.4) * 3;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(90,64,30,0.9)';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.moveTo(bx, barY);
@@ -23726,7 +23726,7 @@
             ctx.stroke();
             var bellY = barY + dir * 24;
             ctx.fillStyle = '#f5b301';
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#9a6a10';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(bx + sway - 8, bellY + dir * 7);
@@ -24733,7 +24733,7 @@
           /* panel unit server */
           ctx.fillStyle = row % 2 ? '#232f3c' : '#1a2530';
           ctx.fillRect(x + 9, top + 3, w - 18, unitH - 6);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(217,164,91,0.55)';
           ctx.lineWidth = 1.6;
           ctx.strokeRect(x + 9, top + 3, w - 18,
                          unitH - 6);
@@ -24742,7 +24742,7 @@
             ctx.fillStyle = '#0b2531';
             ctx.fillRect(x + 15, top + 10, w - 44,
                          unitH - 26);
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(103,232,249,0.9)';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
             for (var wx = 0; wx <= w - 50; wx += 6) {
@@ -24771,7 +24771,9 @@
           } else {
             /* bundel kabel tembaga + slot data */
             for (var ci = 0; ci < 3; ci++) {
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = ci === 1
+                ? 'rgba(103,232,249,0.75)'
+                : 'rgba(192,120,60,0.9)';
               ctx.lineWidth = 3.2;
               ctx.beginPath();
               ctx.moveTo(x + 14, top + 13 + ci * 15);
@@ -26626,9 +26628,13 @@
           var top = dir > 0 ? uy - unitH : uy;
           ctx.fillStyle = row % 2 ? '#42525e' : '#36444e';
           ctx.fillRect(x, top, w, unitH);
-          /* strata terbaca dari beda tone fill antar
-             baris; TANPA garis grid hitam (2026-12-18) */
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(20,28,34,0.65)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, top + unitH - 1);
+          ctx.lineTo(x + w, top + unitH - 1);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(180,200,214,0.28)';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           var fx0 = x + 10 + hash1(seed + row * 13.7) *
@@ -26639,7 +26645,7 @@
           ctx.stroke();
           if (variant === 0) {
             /* akar pinus menjalar + jarum pinus */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#4a3520';
             ctx.lineCap = 'round';
             ctx.lineWidth = 4.5;
             ctx.beginPath();
@@ -26649,7 +26655,7 @@
               x + w * 0.62, top + unitH * 0.1,
               x + w - 5, top + unitH * 0.45);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(46,96,52,0.95)';
             ctx.lineWidth = 2;
             for (var ni = 0; ni < 5; ni++) {
               var nx = x + 12 + ni * (w - 24) / 4;
@@ -26689,7 +26695,7 @@
             ctx.fillStyle = '#7a5a34';
             ctx.fillRect(x + 9, top, 3, unitH);
             ctx.fillRect(x + w - 14, top, 3, unitH);
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#cbb590';
             ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.moveTo(x + 11, top + 10);
@@ -26708,7 +26714,7 @@
               ctx.fillRect(x + 20 + pi2 * (w - 40) / 2 - 9,
                            top + unitH * 0.42, 18, 7);
             }
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#d95d28';
             ctx.lineWidth = 2.4;
             ctx.beginPath();
             ctx.arc(x + w / 2, top + unitH * 0.42 + 12,
@@ -26755,7 +26761,7 @@
         var lanY = isTop ? edgeY + 15 : edgeY - 15;
         var flick = 0.82 + 0.18 *
           Math.sin(time * 7.3 + seed);
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = '#3a2a18';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(lanX, isTop ? edgeY : edgeY);
@@ -26766,7 +26772,7 @@
         lg.addColorStop(0,
           'rgba(255,214,140,' + (0.85 * flick) + ')');
         lg.addColorStop(1, 'rgba(255,180,80,0)');
-        ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+        ctx.fillStyle = lg;
         ctx.beginPath();
         ctx.arc(lanX, lanY, 17, 0, Math.PI * 2);
         ctx.fill();
@@ -28172,12 +28178,12 @@
           ctx.fillStyle = '#12061f';
           ctx.fill();
           ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = col;
           ctx.stroke();
           ctx.beginPath();
           ctx.arc(x + w / 2, sy, wr * 0.62, 0,
                   Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(226,232,240,0.5)';
           ctx.lineWidth = 1.6;
           ctx.stroke();
           ctx.beginPath();
@@ -30888,7 +30894,7 @@
           ctx.rotate(Math.PI / 4);
           ctx.fillStyle = fill;
           ctx.fillRect(-r, -r, r * 2, r * 2);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(58,36,3,0.75)';
           ctx.lineWidth = 1.3;
           ctx.strokeRect(-r, -r, r * 2, r * 2);
           ctx.restore();
@@ -30905,7 +30911,8 @@
           var streamW = [3.4, 2.3, 1.5];
           for (var sIdx = 0; sIdx < 3; sIdx++) {
             var ph = time * 2.2 + sIdx * 2.1 + seed * 0.01;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(' + streamCols[sIdx] +
+              ',' + (0.30 - sIdx * 0.07 + prox * 0.10) + ')';
             ctx.lineWidth = streamW[sIdx];
             ctx.setLineDash([9, 11]);
             ctx.lineDashOffset = -time * (85 + sIdx * 30) -
@@ -31005,7 +31012,7 @@
             }
           } else if (u.disp === 1) {
             /* GRAFIK QUBIT */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(103,232,249,0.22)';
             ctx.lineWidth = 1;
             for (var gl = 1; gl < 4; gl++) {
               ctx.beginPath();
@@ -31013,7 +31020,7 @@
               ctx.lineTo(sx + sw - 5, sy + sh * gl / 4);
               ctx.stroke();
             }
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#2dd4bf';
             ctx.lineWidth = 2;
             ctx.beginPath();
             for (var gx2 = 0; gx2 <= 26; gx2++) {
@@ -31062,7 +31069,7 @@
                Math.max(9, (sw - 14) * pr), 9, 4);
             ctx.fill();
             /* spinner arc */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#5eead4';
             ctx.lineWidth = 2.2;
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -31093,12 +31100,12 @@
             var bcx = sx + sw * (sw < 72 ? 0.34 : 0.38),
                 bcy = sy + sh / 2;
             var br = Math.min(sw, sh) * 0.36;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(103,232,249,0.65)';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.arc(bcx, bcy, br, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(94,234,212,0.45)';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
             ctx.ellipse(bcx, bcy, br, br * 0.34, 0, 0,
@@ -31111,7 +31118,7 @@
             var va = t * 1.9;
             var vx = bcx + Math.cos(va) * br * 0.92;
             var vy = bcy - Math.abs(Math.sin(va * 0.7)) * br * 0.8;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#e8c87a';
             ctx.lineWidth = 2.2;
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -31136,10 +31143,10 @@
           ctx.restore();
           /* bingkai kaca layar */
           rr(sx, sy, sw, sh, 5);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(103,232,249,0.55)';
           ctx.lineWidth = 1.3;
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(248,250,252,0.20)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(sx + 4, sy + sh - 3);
@@ -31157,7 +31164,9 @@
           var ba = unitCenter(units[bi]);
           var bb = unitCenter(units[bi + 1]);
           var bSide = (bi % 2 ? -1 : 1);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = bi % 2
+            ? 'rgba(94,234,212,0.45)'
+            : 'rgba(227,188,114,0.50)';
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           ctx.moveTo(ba.x + bSide * units[bi].w * 0.30, ba.y);
@@ -31202,11 +31211,11 @@
           sideG.addColorStop(1, '#04121f');
           ctx.fillStyle = sideG;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(94,234,212,0.40)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
           /* ventilasi sisi samping */
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(103,232,249,0.35)';
           ctx.lineWidth = 1.4;
           for (var vt = 0; vt < 3; vt++) {
             var vyy = -hh * 0.4 + vt * hh * 0.4;
@@ -31224,7 +31233,7 @@
           ctx.closePath();
           ctx.fillStyle = '#155e63';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(232,200,122,0.55)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
           /* CHASSIS modul: metal navy bevel */
@@ -31251,10 +31260,12 @@
           ctx.fillRect(-hw, hh - 4, u.w, 4);
           ctx.fillRect(hw - 4, -hh, 4, u.h);
           ctx.restore();
-          /* outline modul gelap DIHAPUS (garis hitam);
-             bingkai teal tipis di bawah tetap */
+          rr(-hw, -hh, u.w, u.h, 9);
+          ctx.strokeStyle = 'rgba(3,20,32,0.92)';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
           rr(-hw + 1.6, -hh + 1.6, u.w - 3.2, u.h - 3.2, 8);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(94,234,212,0.40)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
           /* HEADER modul: titik window + label + LED */
@@ -31299,10 +31310,11 @@
                       Math.PI * 2);
           ctx.fillStyle = goldGrad(-hw * 0.62, hw * 0.62);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(58,36,3,0.8)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(103,232,249,' +
+            (0.40 + ledOn * 0.5) + ')';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.ellipse(0, railY - 5, hw * 0.40, 4, 0, 0,
@@ -31321,7 +31333,7 @@
           }
           /* kabel DEPAN + konektor emas */
           var fSide = u.idx % 2 ? 1 : -1;
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(227,188,114,0.85)';
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.moveTo(fSide * hw * 0.88, -hh * 0.70);
@@ -31330,7 +31342,7 @@
             fSide * hw * 0.58, hh * 0.30,
             fSide * hw * 0.82, hh * 0.80);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,246,224,0.60)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(fSide * hw * 0.88 - 1, -hh * 0.70);
@@ -31368,7 +31380,7 @@
                     Math.PI * 2);
         ctx.fillStyle = goldGrad(cx - w * 0.46, cx + w * 0.46);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(58,36,3,0.85)';
         ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.beginPath();
@@ -31376,7 +31388,8 @@
                     w * 0.20, w * 0.035, -0.1, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(255,250,230,0.6)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(94,234,212,' +
+          (0.45 + pulse * 0.45) + ')';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.ellipse(cx, capY + dir * capH * 0.30,
@@ -31398,7 +31411,7 @@
         ctx.closePath();
         ctx.fillStyle = goldGrad(-curS * 0.5, curS * 0.5);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(58,36,3,0.9)';
         ctx.lineWidth = 1.8;
         ctx.lineJoin = 'round';
         ctx.stroke();
@@ -43896,7 +43909,7 @@
             ctx.fillStyle = '#1a1430';
             rr(bx + 1.5, byTop + 2, bw - 3, bh - 4, 8);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(148,130,220,0.65)';
             ctx.lineWidth = 1.6;
             rr(bx + 1.5, byTop + 2, bw - 3, bh - 4, 8);
             ctx.stroke();
@@ -44009,7 +44022,7 @@
                                scrY + scrH - 6 - ebH,
                                (scrW - 16) / 9 - 3, ebH);
                 }
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(251,191,36,0.95)';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 for (var gp = 0; gp <= 6; gp++) {
@@ -44053,7 +44066,7 @@
             ctx.fillStyle = '#1c1428';
             rr(bx + 1.5, byTop + 2, bw - 3, bh - 4, 9);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(190,150,230,0.55)';
             ctx.lineWidth = 1.6;
             rr(bx + 1.5, byTop + 2, bw - 3, bh - 4, 9);
             ctx.stroke();
@@ -44066,7 +44079,7 @@
             var pump = 1 + beat * 0.07 + prox * 0.10 *
               Math.abs(Math.sin(time * 9 + seed + band));
             /* ring LED woofer */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'hsl(' + bHue + ',95%,66%)';
             ctx.lineWidth = 3 + prox * 2;
             ctx.beginPath();
             ctx.arc(wCx, wCy, wR * pump + 3.5, 0, Math.PI * 2);
@@ -44089,7 +44102,7 @@
               wCx, wCy, wR * 0.34);
             dustG.addColorStop(0, '#8b7cc9');
             dustG.addColorStop(1, '#3b2d6e');
-            ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+            ctx.fillStyle = dustG;
             ctx.beginPath();
             ctx.arc(wCx, wCy, wR * 0.32 * pump, 0, Math.PI * 2);
             ctx.fill();
@@ -44098,7 +44111,8 @@
             ctx.fillStyle = '#0d0a18';
             ctx.beginPath();
             ctx.arc(twX, twY, 7.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'hsl(' +
+              ((bHue + 120) % 360) + ',95%,66%)';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(twX, twY, 8.6, 0, Math.PI * 2); ctx.stroke();
@@ -56494,7 +56508,8 @@
         for (var ci = 0; ci < 6; ci++) {
           var crx = x + w * (0.14 + rnd(ci + 3) * 0.72);
           var crd = 40 + rnd(ci + 9) * Math.max(60, h - 120);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,64,40,' +
+            ((0.20 + prox * 0.38) * eyePulse) + ')';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(crx, edgeY + dir * crd);
@@ -56527,13 +56542,13 @@
         function bonePath(build, thick) {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = INK;
           ctx.lineWidth = thick + 3.4 * u;
           ctx.beginPath(); build(); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = BONE;
           ctx.lineWidth = thick;
           ctx.beginPath(); build(); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,250,235,0.4)';
           ctx.lineWidth = Math.max(1.2, thick * 0.34);
           ctx.beginPath(); build(); ctx.stroke();
           ctx.lineCap = 'butt';
@@ -56565,7 +56580,7 @@
           sg.addColorStop(0.85, BONE);
           sg.addColorStop(1, BONE_LO);
           ctx.fillStyle = sg;
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = INK;
           ctx.lineWidth = 2.6 * u;
           ctx.beginPath();
           ctx.moveTo(sx - s * 0.54, sy + s * 0.98);
@@ -56589,7 +56604,7 @@
                         0, Math.PI * 2);
             ctx.fill();
           });
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(60,42,28,0.85)';
           ctx.lineWidth = 1.5 * u;
           ctx.beginPath();
           ctx.moveTo(sx - s * 0.30, sy - s * 0.98);
@@ -56605,7 +56620,15 @@
             ctx.ellipse(ex, ey, s * 0.21, s * 0.27,
                         sd * 0.18, 0, Math.PI * 2);
             ctx.fill();
-          /* glow mata DIHAPUS kolom solid (1199) */
+            var eg = ctx.createRadialGradient(
+              ex, ey, 1, ex, ey, s * 0.44);
+            eg.addColorStop(0, 'rgba(255,46,46,' +
+              (0.55 * eyePulse * eyeOpen) + ')');
+            eg.addColorStop(1, 'rgba(255,46,46,0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.arc(ex, ey, s * 0.44, 0, Math.PI * 2);
+            ctx.fill();
             var pr = s * (mini ? 0.13 : 0.15) *
                      (0.8 + prox * 0.45);
             ctx.fillStyle = '#ff2e2e';
@@ -56621,7 +56644,7 @@
                     ey + dir * lookY * s * 0.08 - pr * 0.35,
                     pr * 0.34, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(52,34,24,0.9)';
             ctx.lineWidth = Math.max(2.6, s * 0.11);
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -56648,7 +56671,7 @@
             ? Math.sin(time * 34 + seed) * prox * 1.6 * u
             : 0;
           ctx.fillStyle = BONE_LO;
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = INK;
           ctx.lineWidth = 2 * u;
           rr(sx - s * 0.46, sy + s * 0.74 + jaw,
              s * 0.92, s * 0.40, s * 0.14);
@@ -56657,7 +56680,7 @@
           rr(sx - s * 0.40, sy + s * 0.78 + jaw,
              s * 0.80, s * 0.30, s * 0.10);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(70,50,32,0.85)';
           ctx.lineWidth = 1.5 * u;
           for (i = -3; i <= 3; i++) {
             ctx.beginPath();
@@ -56673,7 +56696,7 @@
           ctx.stroke();
           [-1, 1].forEach(function (sd) {
             ctx.fillStyle = BONE_HI;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = INK;
             ctx.lineWidth = 1.4 * u;
             ctx.beginPath();
             ctx.moveTo(sx + sd * s * 0.34,
@@ -56718,7 +56741,7 @@
           skGlow.addColorStop(0, 'rgba(255,46,46,' +
             (0.30 * eyePulse) + ')');
           skGlow.addColorStop(1, 'rgba(255,46,46,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = skGlow;
           ctx.beginPath();
           ctx.arc(0, y0 + 178 * u, 62 * u, 0, Math.PI * 2);
           ctx.fill();
@@ -56753,7 +56776,7 @@
                      swayBase * Math.sin(ld * 0.02);
             ctx.fillStyle = (ld / 17) % 2
               ? '#8b95a1' : '#5d666f';
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = INK;
             ctx.lineWidth = 1.6 * u;
             ctx.beginPath();
             ctx.ellipse(lx, ld * u, 4.6 * u, 7 * u,
@@ -56784,7 +56807,7 @@
           fglow.addColorStop(0, 'rgba(255,64,32,' +
             (0.26 * flick) + ')');
           fglow.addColorStop(1, 'rgba(255,64,32,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = fglow;
           ctx.beginPath();
           ctx.arc(fwx, fwy - 14 * u, 34 * u * fl.s,
                   0, Math.PI * 2);
@@ -58252,7 +58275,8 @@
           ctx.globalCompositeOperation = 'lighter';
           for (var sIdx = 0; sIdx < 3; sIdx++) {
             var ph = time * 2.4 + sIdx * 2.1 + seed * 0.01;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(255,205,105,' +
+              (0.16 + 0.07 * Math.sin(ph)) + ')';
             ctx.lineWidth = w * (0.16 - sIdx * 0.04);
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -58345,7 +58369,7 @@
           rg.addColorStop(0, 'rgba(255,220,140,' +
                           (0.16 + seq * 0.30) + ')');
           rg.addColorStop(1, 'rgba(255,220,140,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = rg;
           ctx.fillRect(x + w * 0.2, ry - w * 0.3,
                        w * 0.6, w * 0.6);
         }
@@ -58435,7 +58459,7 @@
                        w + 28, h);
           for (var bx = 0; bx < 4; bx++) {
             var stalkX = x + w * (0.16 + bx * 0.23);
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(140,220,160,0.35)';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(stalkX, at(0));
@@ -58443,7 +58467,7 @@
             ctx.stroke();
             for (var nd = 1; nd < 6; nd++) {
               var ny = at(nd * 64 + rnd(bx * 7 + nd) * 18);
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(6,24,12,0.8)';
               ctx.lineWidth = 3;
               ctx.beginPath();
               ctx.moveTo(stalkX - 7, ny);
@@ -58470,7 +58494,7 @@
           lg.addColorStop(0, 'rgba(255,190,90,' +
                           (0.55 + prox * 0.30) + ')');
           lg.addColorStop(1, 'rgba(255,190,90,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = lg;
           ctx.fillRect(lanCx - lanR * 2.6, lanCy - lanR * 2.6,
                        lanR * 5.2, lanR * 5.2);
           ctx.save();
@@ -58481,12 +58505,12 @@
           lgrad.addColorStop(0, '#fff3d0');
           lgrad.addColorStop(0.55, '#ffb85c');
           lgrad.addColorStop(1, '#e07b2a');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = lgrad;
           ctx.beginPath();
           ctx.ellipse(0, 0, lanR, lanR * 0.86, 0, 0,
                       Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(140,70,20,0.65)';
           ctx.lineWidth = 1.2;
           for (var rib = -2; rib <= 2; rib++) {
             ctx.beginPath();
@@ -58521,7 +58545,8 @@
                         rnd(mi) * 3, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(190,220,255,' +
+            (0.16 + prox * 0.30) + ')';
           ctx.lineWidth = 1.4;
           for (var cr2 = 0; cr2 < 4; cr2++) {
             var crx = x + rnd(cr2 + 3) * w;
@@ -58542,21 +58567,21 @@
           rg.addColorStop(0, 'rgba(255,209,102,' +
                           (0.42 + prox * 0.30) + ')');
           rg.addColorStop(1, 'rgba(255,209,102,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = rg;
           ctx.fillRect(ringCx - ringR * 2.4,
                        ringCy - ringR * 2.4,
                        ringR * 4.8, ringR * 4.8);
           ctx.save();
           ctx.translate(ringCx, ringCy);
           ctx.rotate(time * 1.6 + seed);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = '#ffd166';
           ctx.lineWidth = 3;
           ctx.setLineDash([ringR * 0.9, ringR * 0.45]);
           ctx.beginPath();
           ctx.arc(0, 0, ringR, 0, Math.PI * 2);
           ctx.stroke();
           ctx.rotate(-time * 3.1);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = '#c084fc';
           ctx.lineWidth = 2;
           ctx.setLineDash([ringR * 0.5, ringR * 0.6]);
           ctx.beginPath();
@@ -58570,7 +58595,8 @@
         ctx.restore();
         /* tepi celah emas ki */
         ctx.save();
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(255,209,102,' +
+                          (0.55 + prox * 0.40) + ')';
         ctx.lineWidth = 2.2;
         silhouettePath(ob, isTop, prof, 0);
         ctx.stroke();
@@ -59650,7 +59676,12 @@
           : { deep: '#2a0a2e', mid: '#701a75', lite: '#b83ac4',
               core: '#67e8f9', gem: '#ffd166' };
 
-        /* aura siluet glow DIHAPUS (kolom solid) */
+        ctx.save();
+        ctx.globalAlpha = 0.06 + prox * 0.10;
+        ctx.fillStyle = cols.core;
+        silhouettePath(ob, isTop, prof, 6 + prox * 6);
+        ctx.fill();
+        ctx.restore();
 
         ctx.save();
         silhouettePath(ob, isTop, prof, 0);
@@ -59678,7 +59709,7 @@
             ctx.lineTo(x - 14, yy + fh);
           }
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,255,255,0.13)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(x - 14, yy + fh); ctx.lineTo(x + w + 14, yy + fh);
@@ -59691,7 +59722,7 @@
         cg.addColorStop(0.5, hexA(cols.core,
           0.34 * corePulse + 0.12 + prox * 0.18));
         cg.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+        ctx.fillStyle = cg;
         ctx.fillRect(x + w * 0.30, Math.min(edgeY, at(h)), w * 0.40, h);
         /* kolom rune prompt + berlian kecil di sisi */
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -59734,7 +59765,7 @@
                                                capCx, gemY, 30);
         gemGlow.addColorStop(0, hexA(cols.gem, 0.55 * gemPulse));
         gemGlow.addColorStop(1, hexA(cols.gem, 0));
-        ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+        ctx.fillStyle = gemGlow;
         ctx.fillRect(capCx - 30, gemY - 30, 60, 60);
         legendDiamond(capCx, gemY, 17, 24, cols.gem, 0.95);
         legendDiamond(capCx, gemY, 8, 13, '#ffffff', 0.9);
@@ -59747,7 +59778,7 @@
         drawObstacleOverhang('legend', ob, isTop, prof, prox);
 
         /* garis tepi siluet emas + rim terang di ujung celah */
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(255,209,102,0.45)';
         ctx.lineWidth = 1.6;
         silhouettePath(ob, isTop, prof, 0);
         ctx.stroke();
@@ -61119,9 +61150,9 @@
           ag2.addColorStop(0, hexA(acol,
             (0.35 + prox * 0.4) * apulse));
           ag2.addColorStop(1, hexA(acol, 0));
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = ag2;
           ctx.fillRect(ax2 - 17, ay2 - 17, 34, 34);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = acol;
           ctx.lineWidth = 1.8;
           ctx.lineCap = 'round';
           for (var ti2 = 0; ti2 < 7; ti2++) {
@@ -61148,7 +61179,7 @@
           var gx2 = cxAt(gd) + Math.sin(time * 3 + gi2 * 2.4) * 6 +
                     (rnd(gi2 + 121) - 0.5) * halfAt(gd);
           ctx.globalAlpha = (1 - gp) * (0.35 + prox * 0.4);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = '#a5f3fc';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(gx2, at(gd), 2 + gp * 3, 0, Math.PI * 2);
@@ -61173,7 +61204,7 @@
                     seed * 0.019 + 2, 0.8, isTop);
         drawObstacleOverhang('leviathan', ob, isTop, prof, prox);
         /* garis tepi siluet + rim buih terang di ujung celah */
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(125,211,252,0.50)';
         ctx.lineWidth = 1.6;
         silhouettePath(ob, isTop, prof, 0);
         ctx.stroke();
@@ -61190,7 +61221,7 @@
                     Math.sin(time * 3.4 + fi2 * 1.7 + seed) * 2;
           ctx.globalAlpha = 0.55 + 0.35 *
             Math.sin(time * 4.2 + fi2 * 2.1);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = '#e0f2fe';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(fx2, edgeY + dir * 6, 2.6 + fi2 % 2 * 1.4,
@@ -61691,7 +61722,7 @@
         ctx.fillStyle = mg;
         ctx.fillRect(x - 14, Math.min(edgeY, at(h)), w + 28, h);
         /* alur kolom marmer vertikal + urat emas tipis */
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(255,205,215,0.20)';
         ctx.lineWidth = 2;
         for (var fl2 = 0; fl2 < 5; fl2++) {
           var flx = x + w * (0.14 + fl2 * 0.18);
@@ -61700,7 +61731,7 @@
           ctx.lineTo(flx, Math.max(edgeY, at(h)));
           ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(255,209,102,0.30)';
         ctx.lineWidth = 1.2;
         for (var vn = 0; vn < 4; vn++) {
           var vx = x + rnd(vn + 3) * w;
@@ -61738,7 +61769,7 @@
           ctx.lineTo(banCx - banW / 2 + sway2, banTop);
         }
         ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        ctx.strokeStyle = 'rgba(255,209,102,0.9)';
         ctx.lineWidth = 2;
         ctx.stroke();
         var embPulse = 0.6 + 0.4 *
@@ -61755,7 +61786,7 @@
           var side = gi % 2 ? 1 : -1;
           var rx2 = cxAt(gy) + side * halfAt(gy) * 0.66;
           var ry2 = at(gy);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(74,222,128,0.55)';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(rx2, ry2 + 12);
@@ -61800,7 +61831,7 @@
         gemGlow.addColorStop(0, 'rgba(244,63,94,' +
                              (0.6 * gemPulse) + ')');
         gemGlow.addColorStop(1, 'rgba(244,63,94,0)');
-        ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+        ctx.fillStyle = gemGlow;
         ctx.fillRect(capCx - 34, gemY - 34, 68, 68);
         legendDiamond(capCx, gemY, 17, 24, '#f43f5e', 0.95);
         legendDiamond(capCx, gemY, 8, 13, '#ffffff', 0.9);
@@ -61811,13 +61842,8 @@
                       5 + gemPulse * 3, '#ffd166',
                       gemPulse * 0.85);
         ctx.restore();
-        /* TANPA overhang 'legend': shard kristal ungu-cyan +
-           ring rune putus-putus itu ornamen Ambalamuse LEGEND,
-           bukan istana (Kathleen 1175: obstacle King Eja
-           bersih total dari garis titik ungu). Pilar sudah
-           hidup dari banner goyang + mawar merambat + gem
-           kapital berdenyut + sparkle emas. */
-        ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+        drawObstacleOverhang('legend', ob, isTop, prof, prox);
+        ctx.strokeStyle = 'rgba(255,209,102,0.55)';
         ctx.lineWidth = 1.6;
         silhouettePath(ob, isTop, prof, 0);
         ctx.stroke();
@@ -63568,7 +63594,7 @@
           ctx.fillStyle = sg;
           ctx.fillRect(x - 14, Math.min(edgeY, at(h)),
                        w + 28, h);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(214,228,218,0.4)';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.arc(cx, at(46), w * 0.27,
@@ -63651,7 +63677,7 @@
           ctx.translate(fogX, at(fogD));
           ctx.scale(1, 0.30);
           ctx.translate(-fogX, -at(fogD));
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = fg2;
           ctx.beginPath();
           ctx.arc(fogX, at(fogD), w * 0.85, 0, Math.PI * 2);
           ctx.fill();
@@ -63665,7 +63691,7 @@
             cg.addColorStop(0, 'rgba(255,196,116,' +
               (0.10 + prox * 0.13) + ')');
             cg.addColorStop(1, 'rgba(255,196,116,0)');
-            ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+            ctx.fillStyle = cg;
             ctx.beginPath();
             ctx.arc(cx, canY, w * 0.62, 0, Math.PI * 2);
             ctx.fill();
@@ -64122,7 +64148,8 @@
                         rnd(mi) * 3, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(94,234,212,' +
+            (0.20 + prox * 0.38) + ')';
           ctx.lineWidth = 1.4;
           for (var cr2 = 0; cr2 < 4; cr2++) {
             var crx = x + rnd(cr2 + 3) * w;
@@ -64136,7 +64163,7 @@
           }
           /* ukiran nisan emas: lengkung + garis nama kuno */
           var carveCx = cxAt(62);
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,209,102,0.75)';
           ctx.lineWidth = 1.9;
           ctx.beginPath();
           ctx.arc(carveCx, at(56), Math.min(w * 0.30, 21),
@@ -64158,7 +64185,7 @@
           eyeGlow.addColorStop(0, 'rgba(45,212,191,' +
             (0.45 * eyeOpen) + ')');
           eyeGlow.addColorStop(1, 'rgba(45,212,191,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = eyeGlow;
           ctx.fillRect(carveCx - 30, eyeY - 30, 60, 60);
           ctx.fillStyle = 'rgba(94,234,212,' +
             (0.45 + prox * 0.55) + ')';
@@ -64222,7 +64249,7 @@
           lanGlow2.addColorStop(0, 'rgba(255,209,102,' +
             (0.40 + prox * 0.30) + ')');
           lanGlow2.addColorStop(1, 'rgba(255,209,102,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = lanGlow2;
           ctx.fillRect(lanCx - 40, lanCy - 40, 80, 80);
           ctx.fillStyle = '#3a2a10';
           rr(lanCx - 10, lanCy - 14, 20, 28, 5); ctx.fill();
@@ -64833,7 +64860,8 @@
                         rnd(mi) * 3, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(56,225,255,' +
+            (0.18 + prox * 0.36) + ')';
           ctx.lineWidth = 1.4;
           for (var cr2 = 0; cr2 < 4; cr2++) {
             var crx = x + rnd(cr2 + 3) * w;
@@ -64853,7 +64881,7 @@
           cresGlow.addColorStop(0, 'rgba(165,243,252,' +
             (0.35 + prox * 0.4) + ')');
           cresGlow.addColorStop(1, 'rgba(165,243,252,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = cresGlow;
           ctx.fillRect(carveCx - 34, cresY - 34, 68, 68);
           ctx.fillStyle = 'rgba(224,251,255,' +
             (0.75 + prox * 0.25) + ')';
@@ -64863,7 +64891,7 @@
                   Math.PI * 2, true);
           ctx.fill('evenodd');
           /* garis nama kuno di bawah sabit */
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(165,243,252,0.65)';
           ctx.lineWidth = 1.8;
           for (var ln = 0; ln < 3; ln++) {
             var lw = Math.min(w * 0.42, 32) * (1 - ln * 0.18);
@@ -64880,7 +64908,7 @@
           eyeGlow.addColorStop(0, 'rgba(56,225,255,' +
             (0.45 * eyeOpen) + ')');
           eyeGlow.addColorStop(1, 'rgba(56,225,255,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = eyeGlow;
           ctx.fillRect(carveCx - 30, eyeY - 30, 60, 60);
           ctx.fillStyle = 'rgba(165,243,252,' +
             (0.45 + prox * 0.55) + ')';
@@ -64939,7 +64967,7 @@
           lanGlow.addColorStop(0, 'rgba(190,242,255,' +
             (0.42 + prox * 0.32) + ')');
           lanGlow.addColorStop(1, 'rgba(190,242,255,0)');
-          ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+          ctx.fillStyle = lanGlow;
           ctx.fillRect(lanCx - 42, lanCy - 42, 84, 84);
           ctx.fillStyle = '#12303f';
           rr(lanCx - 10, lanCy - 14, 20, 28, 5); ctx.fill();
@@ -69031,7 +69059,7 @@
                      uy + uh - depth3d * 0.55);
           ctx.lineTo(ux + uw, uy + uh - 4);
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(103,232,249,0.40)';
           ctx.lineWidth = 1.1; ctx.stroke();
           ctx.fillStyle = '#14344c';
           ctx.beginPath();
@@ -69060,7 +69088,7 @@
           if (scrH > 26) {
             ctx.fillStyle = '#03141f';
             rr(scrX, scrY, scrW, scrH, 6); ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(94,234,212,0.42)';
             ctx.lineWidth = 1;
             rr(scrX, scrY, scrW, scrH, 6); ctx.stroke();
             ctx.save();
@@ -69124,7 +69152,7 @@
                 if (gx3 === 0) ctx.moveTo(scrX + 7 + gx3, gy3);
                 else ctx.lineTo(scrX + 7 + gx3, gy3);
               }
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = '#2dd4bf';
               ctx.lineWidth = 2; ctx.stroke();
               ctx.lineTo(scrX + scrW - 7, gY2 + gH2);
               ctx.lineTo(scrX + 7, gY2 + gH2);
@@ -69293,16 +69321,29 @@
           ctx.restore();
           /* rim unit opaque */
           ctx.save();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = acc;
           ctx.lineWidth = band.idx === 0 ? 1.9 : 1.5;
           rr(ux + 0.8, uy + 0.8, uw - 1.6, uh - 1.6, 8);
           ctx.stroke();
           ctx.restore();
         }
         drawObstacleOverhang('vm', ob, isTop, prof, prox);
-        /* cap trim tepi celah DIHAPUS redesign kolom
-           solid (1199): tepi celah = ujung kolom +
-           strip solid rata drawObstacleLive. */
+        /* cap tepi celah: trim cyan + emas + putih */
+        var p0 = profileAt(prof, 7);
+        var capCx = x + w / 2 + p0.center * w;
+        var capHalf = p0.half * w / 2;
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(capCx - capHalf,
+                     isTop ? edgeY - 3.4 : edgeY,
+                     capHalf * 2, 3.4);
+        ctx.fillStyle = '#f5c86b';
+        ctx.fillRect(capCx - capHalf,
+                     isTop ? edgeY - 5 : edgeY + 3.4,
+                     capHalf * 2, 1.6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(capCx - capHalf,
+                     isTop ? edgeY - 1.4 : edgeY,
+                     capHalf * 2, 1.4);
       }
 
       /* ============================================================
@@ -70921,22 +70962,6 @@
       var obFxTimer = 0;
 
       function obstacleProfile(theme, variant, isTop, seed) {
-        /* SILUET ORGANIK SEMUA TEMA (Kathleen
-           2026-12-18 "lu gabisa bikin model lain
-           selain kotak?"): early-return kolom kotak
-           DIHAPUS, profil bentuk per tema di bawah
-           hidup lagi + tema LEGEND/MYTHIC yang dulu
-           full-width sekarang punya bentuk sendiri
-           (karang bercabang, speaker meruncing, rak
-           server bevel, awan puff, tebing jagged,
-           botol, nisan arch, kristal, dst). SATU
-           profil menggerakkan gambar DAN collision:
-           hitbox selalu DI DALAM siluet visual
-           (inset adil 4px di obstacleHit), tidak ada
-           dinding tak terlihat, tidak ada tembus
-           sisi. half selalu <= 1,0 jadi siluet tidak
-           pernah keluar rect obstacle / masuk celah
-           melebihi tepi celah. */
         function j(k, amt) {
           return (hash1(seed * 0.311 + k * 13.73) - 0.5) * 2 * amt;
         }
@@ -70951,7 +70976,7 @@
              bongkahan membulat berfaset. Opaque, siluet =
              collision, tidak ada dinding tak terlihat. */
           return variant === 0
-            ? step(58, [[0.97, 0], [0.74, 0.05],
+            ? step(58, [[0.96, 0], [0.86, 0.02],
                         [0.94, -0.02], [0.87, 0]])
             : smooth([[0, 0.60, 0], [28, 0.92, j(1, 0.03)],
                       [72, 0.82, j(2, 0.03)], [124, 0.98, 0],
@@ -70959,16 +70984,11 @@
                       [900, 0.94, 0]]);
         }
         if (theme === 'graveyard') {
-          /* varian 0 NISAN ARCH: kepala lengkung sempit
-             di tepi celah melebar ke badan slab, varian 1
-             gerbang kuburan bertingkat bevel */
           return variant === 0
-            ? smooth([[0, 0.40, 0], [18, 0.66, j(1, 0.03)],
-                      [48, 0.78, 0], [104, 0.70, j(2, 0.03)],
-                      [176, 0.84, 0], [280, 0.76, j(3, 0.03)],
-                      [900, 0.88, 0]])
-            : step(46, [[0.88, 0], [0.68, 0.05], [0.94, -0.03],
-                        [0.78, 0], [0.88, 0.02]]);
+            ? smooth([[0, 0.36, 0], [38, 0.64, j(1, 0.05)], [84, 0.54, 0],
+                      [140, 0.74, j(2, 0.04)], [210, 0.50, 0],
+                      [300, 0.62, j(3, 0.04)], [900, 0.70, 0]])
+            : step(42, [[0.88, 0], [0.76, 0.03], [0.90, -0.02], [0.78, 0]]);
         }
         if (theme === 'bamboo') {
           return variant === 0
@@ -70979,7 +70999,7 @@
         }
         if (theme === 'disco') {
           return variant === 0
-            ? step(62, [[0.98, 0], [0.72, 0.06], [0.96, -0.03],
+            ? step(62, [[1.0, 0], [0.84, 0.04], [0.95, -0.03],
                         [0.78, 0.05], [0.92, 0], [0.82, -0.04]])
             : smooth([[0, 0.66, 0], [40, 0.58, 0], [78, 0.84, 0],
                       [118, 0.58, 0], [156, 0.84, 0], [196, 0.58, 0],
@@ -70987,12 +71007,12 @@
         }
         if (theme === 'vm') {
           var flip = hash1(seed * 0.531) < 0.5 ? 1 : -1;
-          return step(96, [[0.84, -0.04 * flip], [0.76, 0.06 * flip],
-                           [0.86, -0.05 * flip], [0.74, 0.06 * flip],
-                           [0.82, 0]]);
+          return step(96, [[0.86, -0.05 * flip], [0.80, 0.07 * flip],
+                           [0.88, -0.08 * flip], [0.78, 0.05 * flip],
+                           [0.84, 0]]);
         }
         if (theme === 'stream') {
-          return step(64, [[0.94, -0.03], [0.70, 0.06], [0.96, -0.02],
+          return step(64, [[0.94, -0.02], [0.84, 0.05], [0.92, -0.04],
                            [0.80, 0.03]]);
         }
         if (theme === 'lake') {
@@ -71003,7 +71023,7 @@
             ? smooth([[0, 0.68, 0], [30, 0.88, j(1, 0.03)],
                       [92, 0.97, 0], [180, 0.92, j(2, 0.02)],
                       [900, 0.95, 0]])
-            : step(56, [[0.96, 0], [0.72, 0.05], [0.94, -0.03],
+            : step(56, [[0.97, 0], [0.86, 0.03], [0.95, -0.02],
                         [0.87, 0]]);
         }
         if (theme === 'ceremony') {
@@ -71020,9 +71040,9 @@
              unit bertumpuk berundak, varian 1 UPS+CHIP modul
              baterai bertumpuk. Opaque, siluet = collision. */
           return variant === 0
-            ? step(68, [[0.96, 0], [0.72, 0.05], [0.94, -0.03],
+            ? step(68, [[0.95, 0], [0.84, 0.03], [0.92, -0.02],
                         [0.82, 0]])
-            : step(58, [[0.95, 0], [0.74, 0.05], [0.94, -0.03],
+            : step(58, [[0.95, 0], [0.86, 0.02], [0.93, -0.02],
                         [0.87, 0]]);
         }
         if (theme === 'hall') {
@@ -71034,26 +71054,25 @@
                       [66, 0.82, 0], [104, 0.98, j(2, 0.03)],
                       [142, 0.84, 0], [182, 0.97, 0],
                       [224, 0.86, j(3, 0.02)], [900, 0.92, 0]])
-            : step(62, [[0.96, 0], [0.74, 0.05],
+            : step(62, [[0.95, 0], [0.86, 0.02],
                         [0.94, -0.02], [0.87, 0]]);
         }
         if (theme === 'mountain') {
           return variant === 0
             ? smooth([[0, 0.40, j(1, 0.05)], [46, 0.76, j(2, 0.05)],
                       [110, 0.92, j(3, 0.04)], [200, 1.0, 0], [900, 1.0, 0]])
-            : step(64, [[0.97, 0], [0.74, 0.05], [0.95, -0.03], [0.80, 0.02]]);
+            : step(64, [[0.96, 0], [0.84, 0.03], [0.94, -0.02], [0.86, 0]]);
         }
         if (theme === 'gerhana') {
           /* balok pilar tulang blueprint OBST_BP_001: persegi
              lurus selebar balok, tengkorak + balok tulang
              horizontal + rantai sisi di dalam siluet */
           return variant === 0
-            ? smooth([[0, 0.72, 0], [34, 0.90, 0],
-                      [96, 0.80, j(1, 0.02)], [180, 0.94, 0],
-                      [320, 0.84, j(2, 0.02)], [900, 0.92, 0]])
-            : smooth([[0, 0.64, 0], [42, 0.86, 0],
-                      [120, 0.74, j(1, 0.02)], [220, 0.90, 0],
-                      [900, 0.88, 0]]);
+            ? smooth([[0, 0.97, 0], [36, 0.99, 0],
+                      [140, 0.97, j(1, 0.01)], [320, 0.98, 0],
+                      [900, 0.98, 0]])
+            : smooth([[0, 0.95, 0], [44, 0.98, 0],
+                      [180, 0.96, j(1, 0.01)], [900, 0.97, 0]]);
         }
         if (theme === 'ratu') {
           /* siluet art nisan vgl8: kepala lengkung sempit di
@@ -71068,7 +71087,7 @@
                          [330, 0.86, 0], [900, 0.92, 0]]);
         }
         if (theme === 'legend' || theme === 'putribulan' ||
-            theme === 'kuburan' || theme === 'istana') {
+            theme === 'kuburan') {
           return smooth([[0, 0.30, 0], [36, 0.70, 0], [92, 0.90, j(1, 0.04)],
                          [160, 0.76, 0], [240, 0.86, j(2, 0.03)],
                          [900, 0.94, 0]]);
@@ -71080,9 +71099,9 @@
              bertumpuk berundak. Keduanya opaque, siluet =
              collision, tidak ada dinding tak terlihat. */
           return variant === 0
-            ? step(62, [[0.95, 0], [0.74, 0.05],
+            ? step(62, [[0.94, 0], [0.86, 0.02],
                         [0.96, -0.02], [0.88, 0]])
-            : step(56, [[0.95, 0], [0.72, 0.05],
+            : step(56, [[0.94, 0], [0.84, 0.02],
                         [0.95, -0.02], [0.86, 0.01],
                         [0.92, 0]]);
         }
@@ -71090,9 +71109,9 @@
           /* karang dasar danau: ujung celah membulat berkarang,
              badan bergelombang kayak batu karang hidup */
           return variant === 0
-            ? smooth([[0, 0.62, 0], [30, 0.90, j(1, 0.03)],
-                      [84, 0.78, 0], [150, 0.94, j(2, 0.02)],
-                      [230, 0.84, 0], [900, 0.94, 0]])
+            ? smooth([[0, 0.62, 0], [30, 0.92, j(1, 0.04)],
+                      [84, 0.78, 0], [150, 0.98, j(2, 0.04)],
+                      [230, 0.84, 0], [900, 0.96, 0]])
             : smooth([[0, 0.48, 0], [42, 0.80, j(1, 0.05)],
                       [110, 0.66, 0], [190, 0.92, j(2, 0.04)],
                       [900, 0.88, 0]]);
@@ -71102,82 +71121,63 @@
              berflensa, varian 1 pipa besi bundar berflange
              baut di tepi celah */
           return variant === 0
-            ? step(58, [[0.97, 0], [0.74, 0.05], [0.95, -0.03],
+            ? step(58, [[0.96, 0], [0.84, 0.03], [0.94, -0.02],
                         [0.86, 0]])
-            : smooth([[0, 0.70, 0], [30, 0.96, 0],
-                      [92, 0.82, j(1, 0.02)], [184, 0.94, 0],
-                      [900, 0.88, 0]]);
+            : smooth([[0, 0.88, 0], [30, 0.96, 0],
+                      [90, 0.92, j(1, 0.02)], [900, 0.94, 0]]);
         }
         if (theme === 'pasar') {
           /* Pasar Pagi: varian 0 tumpukan kukusan bambu
              (segmen bertingkat), varian 1 ketel tembaga
              raksasa (badan bundar lebar) */
           return variant === 0
-            ? step(46, [[0.98, 0], [0.74, 0.05], [0.94, -0.03],
+            ? step(46, [[0.98, 0], [0.86, 0.02], [0.96, -0.02],
                         [0.84, 0]])
             : smooth([[0, 0.70, 0], [34, 0.98, 0],
                       [100, 0.96, j(1, 0.02)], [900, 0.92, 0]]);
         }
         if (theme === 'penggembala') {
-          /* Penggembala Awan: varian 0 rumpun bambu
-             lonceng meruncing di ujung, varian 1 kolom
-             awan puff bergelombang. */
-          return variant === 0
-            ? smooth([[0, 0.58, 0], [36, 0.84, j(1, 0.03)],
-                      [88, 0.74, 0], [150, 0.92, j(2, 0.02)],
-                      [240, 0.82, 0], [900, 0.90, 0]])
-            : smooth([[0, 0.70, 0], [30, 0.96, j(1, 0.03)],
-                      [66, 0.80, 0], [104, 0.98, j(2, 0.03)],
-                      [142, 0.82, 0], [186, 0.96, 0],
-                      [900, 0.90, 0]]);
+          /* Penggembala Awan: tiang bambu lonceng /
+             kolom awan padat digambar opaque
+             full-width, profil collision full-width
+             juga (half 1,06 kompensasi inset 4px). */
+          return step(54, [[1.06, 0], [1.06, 0],
+                           [1.06, 0], [1.06, 0]]);
         }
         if (theme === 'arsitek') {
-          /* Arsitek Mainframe: rak server bertingkat
-             bevel, unit beda lebar + geser pusat. */
-          return step(58, [[0.94, 0], [0.80, 0.04],
-                           [0.96, -0.03], [0.84, 0.02],
-                           [0.92, -0.02]]);
+          /* Arsitek Mainframe: rak server frame
+             tembaga opaque full-width, profil
+             collision full-width juga. */
+          return step(54, [[1.06, 0], [1.06, 0],
+                           [1.06, 0], [1.06, 0]]);
         }
         if (theme === 'raja-lantai') {
-          /* Raja Lantai: speaker stack meruncing
-             (tapered), kabinet beda lebar bertumpuk. */
-          return variant === 0
-            ? step(66, [[0.78, 0], [0.94, 0.02],
-                        [0.84, -0.03], [0.98, 0],
-                        [0.88, 0.03]])
-            : smooth([[0, 0.62, 0], [40, 0.56, 0],
-                      [78, 0.86, 0], [118, 0.58, 0],
-                      [156, 0.88, 0], [196, 0.60, 0],
-                      [900, 0.66, 0]]);
+          /* Raja Lantai: speaker stack digambar
+             opaque full-width, profil collision
+             full-width juga. */
+          return step(54, [[1.06, 0], [1.06, 0],
+                           [1.06, 0], [1.06, 0]]);
         }
         if (theme === 'penjaga') {
-          /* Penjaga Puncak: tebing slate jagged,
-             ujung runcing di tepi celah melebar
-             bergerigi ke pangkal. */
-          return variant === 0
-            ? smooth([[0, 0.38, j(1, 0.05)],
-                      [42, 0.72, j(2, 0.05)],
-                      [88, 0.58, j(3, 0.04)],
-                      [140, 0.90, 0], [210, 0.78, j(4, 0.03)],
-                      [300, 0.98, 0], [900, 0.96, 0]])
-            : smooth([[0, 0.52, j(1, 0.04)],
-                      [52, 0.84, j(2, 0.04)],
-                      [112, 0.68, 0], [190, 0.94, j(3, 0.03)],
-                      [900, 0.92, 0]]);
+          /* Penjaga Puncak: tebing slate digambar
+             opaque full-width, profil collision
+             full-width juga. */
+          return step(54, [[1.06, 0], [1.06, 0],
+                           [1.06, 0], [1.06, 0]]);
         }
         if (theme === 'tongkang') {
-          /* Kapten Tongkang: krat bertumpuk beda
-             lebar bevel (varian 0) / tiang layar
-             meruncing (varian 1). Profil ini juga
-             collision-nya (inset adil 4px), jadi
-             tidak ada dinding tak terlihat / tembus
-             sisi kayak dulu pas jatuh ke profil kecap. */
-          return variant === 0
-            ? step(60, [[0.92, 0], [0.80, 0.04],
-                        [0.96, -0.03], [0.84, 0.02]])
-            : smooth([[0, 0.56, 0], [44, 0.78, j(1, 0.03)],
-                      [110, 0.68, 0], [190, 0.90, j(2, 0.02)],
-                      [900, 0.88, 0]]);
+          /* Kapten: krat kayu + tiang lentera digambar
+             opaque full-rect selebar ob.w, jadi profil
+             collision HARUS full-width juga. Dulu jatuh
+             ke profil kecap (leher botol 0,34 / gagang
+             sendok 0,34) = visual nabrak tapi collision
+             sempit, hero nembus sisi obstacle. half
+             1,06 mengompensasi inset adil 4px di
+             obstacleHit: tepi collision ~1-2px di
+             dalam tepi visual, tidak ada dinding
+             tak terlihat, tidak ada tembus. */
+          return step(54, [[1.06, 0], [1.06, 0],
+                           [1.06, 0], [1.06, 0]]);
         }
         if (theme === 'kecap') {
           /* Pabrik Kecap: varian 0 botol Kecap Bango raksasa
@@ -71192,16 +71192,7 @@
                       [140, 0.34, j(2, 0.03)], [260, 0.36, 0],
                       [900, 0.40, 0]]);
         }
-        if (theme === 'mythic') {
-          /* Mythic Ambalamuse: kristal data meruncing
-             di tepi celah, faset melebar-menyempit. */
-          return smooth([[0, 0.34, 0], [32, 0.68, 0],
-                         [78, 0.90, j(1, 0.03)],
-                         [136, 0.72, 0], [206, 0.92, j(2, 0.02)],
-                         [900, 0.94, 0]]);
-        }
-        return smooth([[0, 0.72, 0], [60, 0.92, 0],
-                       [160, 0.84, 0], [900, 0.94, 0]]);
+        return smooth([[0, 0.95, 0], [900, 0.95, 0]]);
       }
 
       /* {half, center} pada jarak d dari tepi celah */
@@ -71295,28 +71286,9 @@
         ctx.moveTo(left[0][0], left[0][1]);
         var i;
         if (prof.kind === 'step') {
-          /* sudut undakan di-BEVEL (potong sudut 4px =
-             inset adil collision): speaker/rak/monitor
-             kebaca benda berfaset, bukan kotak tajam,
-             dan bevel tidak pernah keluar hitbox. */
-          var poly = left.concat(right.slice().reverse());
-          var np = poly.length;
-          for (i = 0; i < np; i++) {
-            var pc = poly[i];
-            var pp = poly[(i + np - 1) % np];
-            var pn = poly[(i + 1) % np];
-            var dpx = pc[0] - pp[0], dpy = pc[1] - pp[1];
-            var dnx = pn[0] - pc[0], dny = pn[1] - pc[1];
-            var lp = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
-            var ln = Math.sqrt(dnx * dnx + dny * dny) || 1;
-            var cut = Math.min(4, lp * 0.45, ln * 0.45);
-            var ax = pc[0] - dpx / lp * cut;
-            var ay = pc[1] - dpy / lp * cut;
-            var bx = pc[0] + dnx / ln * cut;
-            var by = pc[1] + dny / ln * cut;
-            if (i === 0) ctx.moveTo(ax, ay);
-            else ctx.lineTo(ax, ay);
-            ctx.lineTo(bx, by);
+          for (i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+          for (i = right.length - 1; i >= 0; i--) {
+            ctx.lineTo(right[i][0], right[i][1]);
           }
         } else {
           for (i = 1; i < left.length - 1; i++) {
@@ -71355,8 +71327,12 @@
           if (halfPx < 1.5) continue;
           var centerX = ob.x + ob.w / 2 +
             ((pA.center + pM.center + pB.center) / 3) * ob.w;
-          var yA = edgeY + dir * d0; /* flush tepi celah,
-            lebar = profil siluet bentuk minus inset adil */
+          var yA = edgeY + dir * (d0 === 0 &&
+            theme !== 'tongkang' &&
+            theme !== 'arsitek' &&
+            theme !== 'raja-lantai' &&
+            theme !== 'penjaga' &&
+            theme !== 'penggembala' ? 4 : d0);
           var yB = edgeY + dir * d1;
           if (circleRect(cx, cy, r, centerX - halfPx, Math.min(yA, yB),
                          halfPx * 2, Math.abs(yB - yA))) return true;
@@ -71553,11 +71529,6 @@
          terasa hidup & spesial tanpa mengubah hitbox. prox 0..1
          = kedekatan pemain. */
       function drawObstacleOverhang(theme, ob, isTop, prof, prox) {
-        /* DIHAPUS TOTAL (build 1199, tetap mati di
-           1200): ornamen di luar siluet (rumput/cabang/
-           lentera/glow proximity) bikin gambar !=
-           hitbox bentuk tematik. */
-        return;
         var x = ob.x, w = ob.w;
         var edgeY = obstacleEdgeY(ob, isTop);
         var dir = isTop ? -1 : 1;
@@ -72560,12 +72531,6 @@
       /* tepi celah: garis rim terang selebar siluet di d=0 +
          detail cap khas tema — batas hitbox selalu terbaca */
       function drawObstacleCap(theme, ob, isTop, prof, prox) {
-        /* DIHAPUS TOTAL (build 1199, tetap mati di
-           1200): cap tepi celah nyala/menonjol dibuang
-           semua tema. Tepi celah = ujung siluet bentuk
-           itu sendiri + strip solid di
-           drawObstacleLive. */
-        return;
         var x = ob.x, w = ob.w;
         var edgeY = obstacleEdgeY(ob, isTop);
         var dir = isTop ? -1 : 1;
@@ -73018,191 +72983,19 @@
       }
 
       function drawObstacleLive(ob, isTop) {
-        /* BUILD 1200 OBSTACLE BENTUK TEMATIK PSEUDO-3D
-           SEMUA TEMA (Kathleen 2026-12-18 "benerin build
-           real skrg": kolom kotak 1199 SALAH publish tanpa
-           acc bentuk; bentuk siluet organik dari playtest
-           diport persis ke real, Iwak Samudra + Bos TIDAK
-           ikut). Siluet per tema dari obstacleProfile
-           (karang/bambu/nisan arch/speaker taper/rak
-           bevel/awan puff/tebing jagged/monitor trapezoid/
-           reed bundle/botol/kristal/dst), art tematik
-           di-clip siluet, tiga bidang pseudo-3D di dalam
-           siluet: atas paling terang, kanan sedang, kiri
-           paling gelap. Tanpa garis grid hitam, outline,
-           bayangan offset/shadowBlur, glow/halo, cap
-           menonjol/nyala, ornamen luar siluet. Satu profil
-           menggerakkan gambar DAN collision (hitbox di
-           dalam siluet, inset adil 4px). Wrapper cache
-           drawObstacle + bake anti-lag 1186/1198 tetap,
-           efek world tetap MATI (WORLD_FX_OFF). */
-        var ox = ob.x, ow = ob.w;
-        var oEdge = obstacleEdgeY(ob, isTop);
-        var oy0 = isTop ? -26 : oEdge;
-        var oy1 = isTop ? oEdge : playH + 26;
-        var oh = Math.max(6, oy1 - oy0);
-        var oTheme = (typeof obstacleThemeNow ===
-                      'function')
-          ? obstacleThemeNow() : selectedChar.theme;
-        /* PALETTE satu objek (procedural-art kit):
-           tiap tema satu keluarga hue + shade variants
-           deep/mid/lite + satu accent kontras + edge
-           terang buat tepi celah. Flat geometric:
-           solid fills, no strokes, siluet organik
-            dulu baru art tematik solid di dalamnya.
-           Background world lebih desaturasi/gelap dari
-            obstacle, jadi bentuknya pop tanpa outline. */
-        var oPal = {
-          penjaga: ['#2c3840', '#42525e', '#5f7482', '#d95d28', '#e8f2f8'],
-          'raja-lantai': ['#1d0b33', '#33124f', '#4d2470', '#ff2e88', '#ffd166'],
-          arsitek: ['#141e28', '#232f3c', '#35485c', '#d9a45b', '#d9a45b'],
-          penggembala: ['#7ba7cc', '#a9c8e4', '#cfe4f5', '#f5b301', '#fff3d6'],
-          tongkang: ['#2e1e0e', '#4a3419', '#6e4f27', '#c1272d', '#ffe1a0'],
-          mythic: ['#0a1a2e', '#12283d', '#1f4566', '#2dd4bf', '#67e8f9'],
-          legend: ['#1a0a38', '#2a1450', '#45247d', '#ffd166', '#ffd166'],
-          leviathan: ['#082a38', '#0e3a4a', '#1a5c70', '#f5c86b', '#a5f3fc'],
-          kuburan: ['#0b2422', '#14302e', '#214f4a', '#2dd4bf', '#94e8d4'],
-          putribulan: ['#0e1e33', '#16283d', '#274a73', '#38e1ff', '#a5f3fc'],
-          ratu: ['#111714', '#1c2420', '#33423a', '#9fd8cf', '#e8f2e4'],
-          gerhana: ['#1c110a', '#2a1c14', '#45301f', '#ff2e2e', '#f5d9b0'],
-          vm: ['#0e1f33', '#16283d', '#274a73', '#2dd4bf', '#67e8f9'],
-          stream: ['#170f2e', '#241a3d', '#3a2a63', '#f472b6', '#e9d5ff'],
-          lake: ['#0e2a1a', '#173d28', '#276644', '#f5d90a', '#d9f2c9'],
-          disco: ['#170826', '#24103d', '#3d1a63', '#ff2e88', '#ffd166'],
-          bamboo: ['#0b2413', '#14301e', '#215233', '#9be15d', '#d9f99d'],
-          ceremony: ['#4d5c68', '#6b7a86', '#93a5b3', '#c1272d', '#ffffff'],
-          graveyard: ['#101828', '#1a2436', '#2c3d5c', '#ffb7c9', '#e2ecff'],
-          cyber: ['#0a1a2e', '#12263d', '#1f4566', '#38bdf8', '#67e8f9'],
-          hall: ['#b39468', '#d9c4a3', '#eeddc0', '#b8860b', '#fff8e6'],
-          mountain: ['#2e2a20', '#4a4234', '#6b5f4a', '#7ac74f', '#f2e8d0'],
-          hutan: ['#33241a', '#4a3826', '#6e543a', '#c0392b', '#ffe1a0'],
-          tebing: ['#261a10', '#3d2c1c', '#5c4530', '#c98a3a', '#f2dfc0'],
-          kecap: ['#1c0e04', '#2e1a0e', '#4d2c14', '#0e7c6f', '#ffe1a0'],
-          bengkel: ['#1c1c22', '#26262e', '#3d3d47', '#e8762d', '#e8ecf2'],
-          pasar: ['#42300f', '#54381a', '#7a5527', '#c0392b', '#ffe9b8'],
-          istana: ['#2a060d', '#57101e', '#7d2438', '#ffd166', '#ffe9b8']
-        }[oTheme] || ['#1c2733', '#26313d', '#3a4a5c', '#f5c86b', '#e8f2f8'];
-        /* oPal = [deep, mid, lite, accent, edge] */
-        /* Tiga bidang pseudo-3D DI DALAM siluet
-           organik: bidang kiri/kanan adalah pita
-           ngikutin tepi siluet hasil sampling profil
-           (bukan jajar genjang rect), cap atas pita
-           di dekat tepi celah ngikutin lebar ujung
-           bentuknya. Urutan terang-gelap konsisten:
-           atas paling terang, kanan sedang, kiri
-           paling gelap. */
-        var oDir2 = isTop ? -1 : 1;
-        var oProf = obstacleProfile(oTheme,
-          obstacleVariantOf(ob, isTop), isTop,
-          obstacleSeedOf(ob, isTop));
-        var oDMax = Math.max(6, isTop ? oEdge - oy0
-                                      : oy1 - oEdge);
-        function oEdgeAt(d) {
-          var pp = profileAt(oProf, d);
-          var cx = ox + ow / 2 + pp.center * ow;
-          var hp = pp.half * ow / 2;
-          return { l: cx - hp, r: cx + hp, cx: cx,
-                   y: oEdge + oDir2 * d };
-        }
-        function oFace(pts, fill) {
-          if (pts.length < 3) return;
-          ctx.fillStyle = fill;
-          ctx.beginPath();
-          ctx.moveTo(pts[0][0], pts[0][1]);
-          for (var pi = 1; pi < pts.length; pi++) {
-            ctx.lineTo(pts[pi][0], pts[pi][1]);
-          }
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.save();
-        silhouettePath(ob, isTop, oProf, 0);
-        ctx.clip();
-        /* base solid warna tema di belakang art
-           tematik, terpotong siluet organik */
-        ctx.fillStyle = oPal[1];
-        ctx.fillRect(ox - 4, oy0, ow + 8, oh);
+        /* BUILD 1201 RESTORE WORLD AWAL (Kathleen
+           2026-12-18 "balikin sekalian worldnya di
+           real"): redesign obstacle kolom kotak 1199 +
+           siluet pseudo-3D tiga muka 1200 DIBUANG
+           TOTAL. Obstacle balik persis world awal
+           sebelum redesign: profil siluet awal
+           (obstacleProfile), art tematik tiap world
+           apa adanya dengan outline/stroke aslinya,
+           cap tepi celah + ornamen luar siluet hidup
+           lagi. Wrapper cache drawObstacle + bake
+           anti-lag tetap, efek world tetap MATI
+           (WORLD_FX_OFF = true, tidak dihidupkan). */
         drawObstacleThemed(ob, isTop);
-        /* emblem flat solid buat tema yang art-nya
-           polos di badan (chevron upacara, kristal
-           Legend), ikut terpotong siluet */
-        if (oTheme === 'ceremony' || oTheme === 'legend') {
-          for (var od = 54; od < oh; od += 96) {
-            var oy = oEdge + oDir2 * od;
-            if (oTheme === 'ceremony') {
-              ctx.fillStyle = oPal[3];
-              ctx.beginPath();
-              ctx.moveTo(ox + 6, oy - 14);
-              ctx.lineTo(ox + ow / 2, oy + 8);
-              ctx.lineTo(ox + ow - 6, oy - 14);
-              ctx.lineTo(ox + ow - 6, oy - 2);
-              ctx.lineTo(ox + ow / 2, oy + 20);
-              ctx.lineTo(ox + 6, oy - 2);
-              ctx.closePath(); ctx.fill();
-              ctx.fillStyle = oPal[4];
-              ctx.beginPath();
-              ctx.moveTo(ox + 6, oy + 12);
-              ctx.lineTo(ox + ow / 2, oy + 32);
-              ctx.lineTo(ox + ow - 6, oy + 12);
-              ctx.lineTo(ox + ow - 6, oy + 22);
-              ctx.lineTo(ox + ow / 2, oy + 42);
-              ctx.lineTo(ox + 6, oy + 22);
-              ctx.closePath(); ctx.fill();
-            } else {
-              ctx.fillStyle = oPal[2];
-              ctx.beginPath();
-              ctx.moveTo(ox + ow / 2, oy - 26);
-              ctx.lineTo(ox + ow * 0.74, oy);
-              ctx.lineTo(ox + ow / 2, oy + 30);
-              ctx.lineTo(ox + ow * 0.26, oy);
-              ctx.closePath(); ctx.fill();
-              ctx.fillStyle = oPal[3];
-              ctx.beginPath();
-              ctx.moveTo(ox + ow / 2, oy - 26);
-              ctx.lineTo(ox + ow * 0.74, oy);
-              ctx.lineTo(ox + ow / 2, oy + 6);
-              ctx.closePath(); ctx.fill();
-            }
-          }
-        }
-        /* bidang KIRI paling gelap + KANAN sedang:
-           pita selebar ~20% badan ngikutin tepi
-           siluet tiap 16px */
-        var oLeft = [], oLeftIn = [];
-        var oRightIn = [], oRight = [];
-        for (var fd = 0; fd <= oDMax + 16; fd += 16) {
-          var fe = oEdgeAt(Math.min(fd, oDMax));
-          var fw = clamp((fe.r - fe.l) * 0.20, 5, 16);
-          oLeft.push([fe.l, fe.y]);
-          oLeftIn.push([fe.l + fw, fe.y]);
-          oRightIn.push([fe.r - fw, fe.y]);
-          oRight.push([fe.r, fe.y]);
-          if (fd >= oDMax) break;
-        }
-        oFace(oLeft.concat(oLeftIn.reverse()),
-              'rgba(0,0,0,0.30)');
-        oFace(oRightIn.concat(oRight.reverse()),
-              'rgba(255,255,255,0.16)');
-        /* bidang ATAS paling terang: cap ngikutin
-           bentuk ujung siluet di tepi celah */
-        var oCapD = Math.min(oDMax, clamp(ow * 0.30, 14, 26));
-        var oCapL = [], oCapR = [];
-        for (var cd = 0; cd <= oCapD + 8; cd += 8) {
-          var ce = oEdgeAt(Math.min(cd, oCapD));
-          oCapL.push([ce.l, ce.y]);
-          oCapR.push([ce.r, ce.y]);
-          if (cd >= oCapD) break;
-        }
-        oFace(oCapL.concat(oCapR.reverse()),
-              'rgba(255,255,255,0.24)');
-        /* strip tepi celah solid selebar ujung
-           siluet (bukan selebar rect, bukan nyala) */
-        var oTip = oEdgeAt(0);
-        ctx.fillStyle = oPal[4];
-        ctx.fillRect(oTip.l, isTop ? oEdge - 4 : oEdge,
-                     Math.max(6, oTip.r - oTip.l), 4);
-        ctx.restore();
-        ctx.globalAlpha = 1;
       }
       function drawObstacleThemed(ob, isTop) {
         if (typeof mythicEquipped === 'function' &&
@@ -73293,7 +73086,7 @@
                                      bx4 + 3.4, at(h + 10));
                 ctx.closePath(); ctx.fill();
                 /* tulang daun pucat */
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(190,230,180,0.20)';
                 ctx.lineWidth = 1.1;
                 ctx.beginPath();
                 ctx.moveTo(bx4, at(h));
@@ -73307,7 +73100,7 @@
               var cx4 = x + w * (0.14 + i * 0.18) +
                         Math.sin(time * 0.9 + seed + i * 2.1) * 2.4;
               var cd = 34 + rnd(i * 13 + 5) * 54;
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = '#2a6b40';
               ctx.lineWidth = 2.6;
               ctx.lineCap = 'round';
               ctx.beginPath();
@@ -73374,8 +73167,8 @@
               }
               ctx.fillStyle = 'rgba(255,244,205,0.30)';
               ctx.fillRect(x - 14, py + 4, w + 28, 3.2);
-              /* garis hitam antar batang DIHAPUS; gradien
-                 batang sudah gelap di sisi bawah */
+              ctx.fillStyle = 'rgba(0,0,0,0.42)';
+              ctx.fillRect(x - 14, py + 32, w + 28, 3.4);
             }
             /* tiang bambu vertikal di atas tumpukan */
             for (i = 0; i < 3; i++) {
@@ -73412,7 +73205,7 @@
             for (yy = 52; yy < h; yy += 108) {
               for (i = 0; i < 3; i++) {
                 var tx5 = x + w * (0.16 + i * 0.34);
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = '#c9a86a';
                 ctx.lineWidth = 3.4;
                 ctx.lineCap = 'round';
                 ctx.beginPath();
@@ -73463,7 +73256,7 @@
               ctx.fillStyle = cabG;
               rr(cabCx - cabHalf + 2, cyy + 2, cabHalf * 2 - 4,
                  cabH - 4, 8); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(210,180,255,0.65)';
               ctx.lineWidth = 1.6;
               rr(cabCx - cabHalf + 2, cyy + 2, cabHalf * 2 - 4,
                  cabH - 4, 8); ctx.stroke();
@@ -73492,7 +73285,8 @@
               ctx.fillStyle = '#070116';
               ctx.beginPath(); ctx.arc(wcx, wcy, wr2, 0, Math.PI * 2);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = DISCO_COLS[
+                Math.abs(cidx + dbeat + seed) % 6];
               ctx.globalAlpha = 0.6 + dpulse * 0.4;
               ctx.lineWidth = 2.8;
               ctx.beginPath(); ctx.arc(wcx, wcy, wr2, 0, Math.PI * 2);
@@ -73504,11 +73298,11 @@
               coneG2.addColorStop(0, '#55349c');
               coneG2.addColorStop(0.55, '#2a1258');
               coneG2.addColorStop(1, '#0d0224');
-              ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+              ctx.fillStyle = coneG2;
               ctx.beginPath();
               ctx.arc(wcx, wcy, wr2 * 0.88, 0, Math.PI * 2);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(230,215,255,0.55)';
               ctx.lineWidth = 1.5;
               [0.66, 0.48].forEach(function (rf2) {
                 ctx.beginPath();
@@ -73528,7 +73322,7 @@
               ctx.fillStyle = '#0a0218';
               rr(wcx - hornW / 2, cyy + cabH * 0.07, hornW,
                  cabH * 0.20, 4); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(230,215,255,0.7)';
               ctx.lineWidth = 1.3;
               rr(wcx - hornW / 2, cyy + cabH * 0.07, hornW,
                  cabH * 0.20, 4); ctx.stroke();
@@ -73562,7 +73356,7 @@
             ctx.fillStyle = towerG;
             ctx.fillRect(x + w * 0.20, y0, w * 0.60, h);
             /* kabel daya berliku di tengah truss */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(10,2,24,0.9)';
             ctx.lineWidth = 3;
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -73586,7 +73380,7 @@
             });
             /* brace silang + palang horizontal */
             ctx.lineWidth = 2.6;
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(185,150,245,0.8)';
             for (yy = 0; yy < h + 46; yy += 46) {
               var ty0 = isTop ? edgeY - yy : edgeY + yy;
               var ty1 = isTop ? edgeY - yy - 46 : edgeY + yy + 46;
@@ -73623,7 +73417,7 @@
               ctx.closePath(); ctx.fill();
               ctx.restore();
               /* yoke gantung + badan PAR can */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(210,190,250,0.8)';
               ctx.lineWidth = 2.4;
               ctx.beginPath();
               ctx.moveTo(x + w / 2 - 17, pcy - dir * 16);
@@ -73640,7 +73434,7 @@
               parG.addColorStop(1, '#14062c');
               ctx.fillStyle = parG;
               rr(x + w / 2 - 16, pcy - 12, 32, 24, 6); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(230,215,255,0.75)';
               ctx.lineWidth = 1.5;
               rr(x + w / 2 - 16, pcy - 12, 32, 24, 6); ctx.stroke();
               /* barn door empat daun di muka lensa */
@@ -73671,7 +73465,7 @@
               ctx.beginPath();
               ctx.arc(x + w / 2, pcy, 10.5, 0, Math.PI * 2);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(230,215,255,0.8)';
               ctx.lineWidth = 1.6;
               ctx.beginPath();
               ctx.arc(x + w / 2, pcy, 10.5, 0, Math.PI * 2);
@@ -73682,7 +73476,7 @@
               ctx.arc(x + w / 2, pcy, 8, 0, Math.PI * 2);
               ctx.fill();
               ctx.globalAlpha = 1;
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(255,255,255,0.75)';
               ctx.lineWidth = 1.3;
               ctx.beginPath();
               ctx.arc(x + w / 2, pcy, 4.6, 0, Math.PI * 2);
@@ -73802,8 +73596,17 @@
               ctx.fillRect(slCx - slHalf + 7,
                            sy + (isTop ? 40 : 4),
                            slHalf * 2 - 14, 3);
+              ctx.fillStyle = 'rgba(0,0,0,0.38)';
+              ctx.fillRect(slCx - slHalf + 2,
+                           sy + (isTop ? 2 : 40),
+                           slHalf * 2 - 4, 4);
               if (yy < 140) {
                 /* panel ukiran + prasasti aus */
+                ctx.strokeStyle = 'rgba(16,28,26,0.55)';
+                ctx.lineWidth = 1.3;
+                rr(slCx - slHalf * 0.55, sy + 9,
+                   slHalf * 1.1, 28, 7);
+                ctx.stroke();
                 ctx.fillStyle = 'rgba(230,242,234,0.36)';
                 ctx.fillRect(slCx - slHalf * 0.34, sy + 17,
                              slHalf * 0.68, 2.6);
@@ -73829,7 +73632,7 @@
               }
             }
             /* retak rambut memanjang + lumut */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(12,22,20,0.6)';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
             var crx2 = cxAt(30) + (rnd(31) - 0.5) * w * 0.4;
@@ -73849,7 +73652,7 @@
               ctx.fill();
             }
             /* sulur melilit pilar, daun kecil di simpul */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(34,76,46,0.7)';
             ctx.lineWidth = 2.6;
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -73942,7 +73745,7 @@
               ctx.quadraticCurveTo(banX + banWave, banTop + banH / 2,
                                    banX, banTop);
               ctx.closePath(); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineWidth = 2.4; ctx.stroke();
+              ctx.strokeStyle = '#f5c86b'; ctx.lineWidth = 2.4; ctx.stroke();
             }
             var stx = x + w / 2, sty = at(112), sr = Math.min(15, w * 0.17);
             ctx.fillStyle = '#ffd166';
@@ -73965,7 +73768,7 @@
               ctx.fillRect(cxAt(17) - halfAt(17) + i * halfAt(17) * 0.42,
                            Math.min(at(0), at(34)), 3, 34);
             }
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineCap = 'round';
+            ctx.strokeStyle = '#6e5335'; ctx.lineCap = 'round';
             for (yy = 34; yy < h + 70; yy += 70) {
               var legL0 = cxAt(yy) - halfAt(yy) + 5;
               var legR0 = cxAt(yy) + halfAt(yy) - 5;
@@ -74014,7 +73817,7 @@
               ctx.fillStyle = unit % 2 ? '#142a47' : '#182f4e';
               rr(uCx - uHalf + 2, uy + 2.5, uHalf * 2 - 4, 29, 4);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(103,232,249,0.38)';
               ctx.lineWidth = 1.2;
               rr(uCx - uHalf + 2, uy + 2.5, uHalf * 2 - 4, 29, 4);
               ctx.stroke();
@@ -74033,7 +73836,7 @@
                 var scrW = uHalf * 0.82;
                 ctx.fillStyle = '#06202e';
                 rr(scrX, uy + 6, scrW, 22, 3); ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(103,232,249,0.7)';
                 ctx.lineWidth = 1.2;
                 rr(scrX, uy + 6, scrW, 22, 3); ctx.stroke();
                 ctx.font = '700 9.5px "IBM Plex Mono", monospace';
@@ -74057,10 +73860,10 @@
                 var monW = uHalf * 1.06;
                 ctx.fillStyle = '#06202e';
                 rr(monX, uy + 6, monW, 22, 3); ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(103,232,249,0.55)';
                 ctx.lineWidth = 1.1;
                 rr(monX, uy + 6, monW, 22, 3); ctx.stroke();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = '#3ddc84';
                 ctx.lineWidth = 1.7;
                 ctx.beginPath();
                 for (i = 0; i <= 6; i++) {
@@ -74077,7 +73880,7 @@
                   ctx.fillStyle = 'rgba(4,12,24,0.88)';
                   rr(bayX, uy + 7, uHalf * 0.52, 20, 3);
                   ctx.fill();
-                  ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                  ctx.strokeStyle = 'rgba(140,200,235,0.35)';
                   ctx.lineWidth = 1;
                   rr(bayX, uy + 7, uHalf * 0.52, 20, 3);
                   ctx.stroke();
@@ -74117,7 +73920,7 @@
             ctx.lineCap = 'round';
             for (i = 0; i < 3; i++) {
               var rcX = x + w * (0.90 - i * 0.045);
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = rackCables[i];
               ctx.lineWidth = 2.3;
               ctx.beginPath();
               ctx.moveTo(rcX, y0);
@@ -74148,7 +73951,7 @@
               ctx.fillStyle = mod % 2 ? '#1a2b3a' : '#20344a';
               rr(mCx - mHalf + 2, my + 3, mHalf * 2 - 4, 52, 6);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(245,200,107,0.40)';
               ctx.lineWidth = 1.3;
               rr(mCx - mHalf + 2, my + 3, mHalf * 2 - 4, 52, 6);
               ctx.stroke();
@@ -74169,12 +73972,14 @@
                 var pcbW2 = mHalf * 1.48;
                 ctx.fillStyle = '#063f36';
                 rr(pcbX, my + 8, pcbW2, 42, 5); ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(245,200,107,0.65)';
                 ctx.lineWidth = 1.3;
                 rr(pcbX, my + 8, pcbW2, 42, 5); ctx.stroke();
                 ctx.lineCap = 'round';
                 for (i = 0; i < 4; i++) {
-                  ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                  ctx.strokeStyle = i % 2
+                    ? 'rgba(103,232,249,0.65)'
+                    : 'rgba(245,200,107,0.65)';
                   ctx.lineWidth = 1.5;
                   ctx.beginPath();
                   ctx.moveTo(pcbX + 5, my + 14 + i * 9);
@@ -74201,7 +74006,7 @@
                 }
                 ctx.fillStyle = '#0b1226';
                 rr(mCx - 18, my + 18, 36, 22, 4); ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(103,232,249,0.9)';
                 ctx.lineWidth = 1.5;
                 rr(mCx - 18, my + 18, 36, 22, 4); ctx.stroke();
                 var corePulse = 0.5 + 0.5 *
@@ -74212,7 +74017,7 @@
                 ctx.arc(mCx, my + 29, 4.6 + corePulse * 1.6, 0,
                         Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(245,200,107,0.8)';
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
                 ctx.arc(mCx, my + 29, 9 + corePulse * 2.5, 0,
@@ -74224,7 +74029,7 @@
                   ctx.beginPath();
                   ctx.arc(capCx, my + 29, 7, 0, Math.PI * 2);
                   ctx.fill();
-                  ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                  ctx.strokeStyle = 'rgba(203,225,245,0.85)';
                   ctx.lineWidth = 1.2; ctx.stroke();
                   ctx.fillStyle = '#e2f4ff';
                   ctx.beginPath();
@@ -74238,7 +74043,7 @@
                   var cellW = mHalf * 0.68;
                   ctx.fillStyle = 'rgba(4,14,24,0.9)';
                   rr(cellX, my + 10, cellW, 30, 4); ctx.fill();
-                  ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                  ctx.strokeStyle = 'rgba(140,200,235,0.4)';
                   ctx.lineWidth = 1.1;
                   rr(cellX, my + 10, cellW, 30, 4); ctx.stroke();
                   var lit = 3 + Math.round(Math.sin(
@@ -74281,7 +74086,7 @@
             ctx.lineCap = 'round';
             for (i = 0; i < 2; i++) {
               var pwX = x + w * (0.10 + i * 0.05);
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = '#050d18';
               ctx.lineWidth = 6.5;
               ctx.beginPath();
               ctx.moveTo(pwX, y0);
@@ -74293,7 +74098,9 @@
                   pwX, y0 + h * (pseg + 1) / 4);
               }
               ctx.stroke();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = i === 0
+                ? 'rgba(245,200,107,0.85)'
+                : 'rgba(56,189,248,0.85)';
               ctx.lineWidth = 2;
               ctx.beginPath();
               ctx.moveTo(pwX - 1.6, y0);
@@ -74357,7 +74164,8 @@
                             puffRx, puffRy, 0, 0, Math.PI * 2);
                 ctx.fill();
                 /* rim emas sisi menghadap celah */
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(227,179,65,' +
+                  (0.55 + prox * 0.35).toFixed(3) + ')';
                 ctx.lineWidth = 3.4;
                 ctx.lineCap = 'round';
                 ctx.beginPath();
@@ -74371,7 +74179,7 @@
                 ctx.lineCap = 'butt';
                 /* pusaran awan di muka puff tengah */
                 if (i === 1) {
-                  ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                  ctx.strokeStyle = 'rgba(168,140,192,0.55)';
                   ctx.lineWidth = 1.8;
                   ctx.beginPath();
                   ctx.arc(puffCx, rowY + dir * 3, 10,
@@ -74387,7 +74195,7 @@
             /* orb emas berantai di sumbu pilar */
             for (yy = 52; yy < h; yy += 92) {
               var orbCx = cxAt(yy), orbY = at(yy);
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(160,120,50,0.65)';
               ctx.lineWidth = 1.6;
               ctx.beginPath();
               ctx.moveTo(orbCx, at(yy - 30));
@@ -74491,7 +74299,7 @@
               ctx.fillRect(gCx - gHalf + 1, gY0,
                            gHalf * 2 - 2, 2);
               /* ukiran bulu di pilar sisi */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(90,60,16,0.65)';
               ctx.lineWidth = 1.3;
               for (i = 0; i < 3; i++) {
                 var carveY = gY0 + 16 + i * 17;
@@ -74524,7 +74332,7 @@
                                        gIdx) * (2 + prox * 5);
                 var lnX = gCx + lnSwing;
                 var lnY = gY0 + (dir > 0 ? 20 : 42);
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(245,200,107,0.85)';
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
                 ctx.moveTo(gCx, gY0 + (dir > 0 ? 7 : 55));
@@ -74591,10 +74399,11 @@
               ctx.closePath(); ctx.fill();
               ctx.fillStyle = 'rgba(255,246,225,0.20)';
               ctx.fillRect(x - 10, ry + 2, w + 20, 3);
-              /* garis pemisah strata gelap DIHAPUS */
+              ctx.fillStyle = 'rgba(20,16,10,0.42)';
+              ctx.fillRect(x - 14, ry + 37, w + 28, 3.4);
             }
             /* retak batu berliku */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(28,22,16,0.7)';
             ctx.lineWidth = 1.8; ctx.lineCap = 'round';
             for (i = 0; i < 5; i++) {
               var crackX = x + w * (0.16 + rnd(i * 7 + 11) * 0.68);
@@ -74653,14 +74462,14 @@
                         Math.PI * 2);
             ctx.fill();
             /* tali panjat tetap + carabiner warna di muka */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#c9a86a';
             ctx.lineWidth = 2.8; ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(x + w * 0.74, y0);
             ctx.quadraticCurveTo(x + w * 0.60, (y0 + y1) / 2,
                                  x + w * 0.74, y1);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(84,60,28,0.8)';
             ctx.lineWidth = 2.8;
             ctx.setLineDash([4, 6]);
             ctx.beginPath();
@@ -74673,7 +74482,8 @@
             for (i = 0; i < 3; i++) {
               var carY = at(52 + i * 68);
               if (Math.abs(carY - edgeY) > h - 12) continue;
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = ['#38bdf8', '#e07b2a',
+                                 '#e8e2d0'][i % 3];
               ctx.lineWidth = 2.6;
               ctx.beginPath();
               ctx.ellipse(x + w * 0.705, carY, 4.8, 7.2,
@@ -74696,7 +74506,7 @@
                 ctx.fillStyle = pl2 % 2 ? '#4c3a26' : '#57432c';
                 ctx.fillRect(plx + 1, segTop,
                              scHalf * 0.4 - 2, 64);
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(30,20,10,0.45)';
                 ctx.lineWidth = 1.1;
                 ctx.beginPath();
                 ctx.moveTo(plx + scHalf * 0.2, segTop + 4);
@@ -74721,7 +74531,7 @@
                 ctx.fillRect(postX + 2, segTop, 2, 64);
               });
               /* brace silang */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineWidth = 5;
+              ctx.strokeStyle = '#7a5c38'; ctx.lineWidth = 5;
               ctx.lineCap = 'round';
               ctx.beginPath();
               ctx.moveTo(scCx - scHalf + 8, at(yy + 6));
@@ -74755,7 +74565,7 @@
                 ctx.fill();
               }
               /* tali pegangan sag antar tiang + lilitan */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineWidth = 2.6;
+              ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2.6;
               ctx.lineCap = 'round';
               ctx.beginPath();
               ctx.moveTo(scCx - scHalf + 7, at(yy + 20));
@@ -74763,7 +74573,7 @@
                                    scCx + scHalf - 7,
                                    at(yy + 20));
               ctx.stroke();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(84,60,28,0.75)';
               ctx.setLineDash([4, 5]);
               ctx.beginPath();
               ctx.moveTo(scCx - scHalf + 7, at(yy + 20));
@@ -74806,7 +74616,7 @@
             ctx.ellipse(x + w * 0.70, at(92), 5, 7, 0, 0,
                         Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(70,40,16,0.75)';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(x + w / 2, tentApex);
@@ -74827,7 +74637,7 @@
           ctx.save();
           ctx.fillStyle = '#3c4652';
           rr(anchX - 8, anchY - 8, 16, 16, 4); ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+          ctx.strokeStyle = 'rgba(255,217,138,0.9)';
           ctx.lineWidth = 1.6;
           rr(anchX - 8, anchY - 8, 16, 16, 4); ctx.stroke();
           ctx.fillStyle = '#ffd98a';
@@ -74890,7 +74700,7 @@
                                  tx + tw3, y0);
             ctx.closePath(); ctx.fill();
             /* alur kulit + lelehan air hujan di batang */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(16,10,14,0.65)';
             ctx.lineWidth = 2.4;
             for (i = 0; i < 4; i++) {
               var gx2 = tx + tw3 * (0.18 + i * 0.22);
@@ -74901,7 +74711,7 @@
                 gx2 + (rnd(i + 31) - 0.5) * 12, y1);
               ctx.stroke();
             }
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(196,224,250,0.34)';
             ctx.lineWidth = 1.7;
             ctx.lineCap = 'round';
             for (i = 0; i < 3; i++) {
@@ -74917,7 +74727,7 @@
             ctx.fillStyle = 'rgba(220,238,255,0.20)';
             ctx.fillRect(tx + tw3 * 0.30, y0, tw3 * 0.13, h);
             /* cabang menjulur ke sisi siluet + daun/bunga */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineCap = 'round';
+            ctx.strokeStyle = '#2a1e22'; ctx.lineCap = 'round';
             for (i = 0; i < 4; i++) {
               var bd = 40 + i * 66 + rnd(i + 41) * 26;
               if (bd > h - 8) continue;
@@ -75026,6 +74836,11 @@
                            gy + (isTop ? 31 : 8),
                            gHalf * 1.1, 1.8);
               if (yy < 126) {
+                ctx.strokeStyle = 'rgba(14,22,44,0.55)';
+                ctx.lineWidth = 1.3;
+                rr(gCx - gHalf * 0.55, gy + 8,
+                   gHalf * 1.1, 27, 7);
+                ctx.stroke();
                 ctx.fillStyle = 'rgba(232,242,255,0.36)';
                 ctx.fillRect(gCx - gHalf * 0.34, gy + 16,
                              gHalf * 0.68, 2.6);
@@ -75035,7 +74850,7 @@
               if (yy === 0) {
                 /* ukiran bulan sabit + kamboja di tepi celah */
                 var flY2 = gy + 21;
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(238,246,255,0.85)';
                 ctx.lineWidth = 2.6;
                 ctx.lineCap = 'round';
                 ctx.beginPath();
@@ -75062,7 +74877,7 @@
               }
             }
             /* lelehan hujan memanjang di muka pilar */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(196,224,250,0.30)';
             ctx.lineWidth = 1.7;
             ctx.lineCap = 'round';
             for (i = 0; i < 4; i++) {
@@ -75076,7 +74891,7 @@
             }
             ctx.lineCap = 'butt';
             /* retak rambut + lumut basah */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(10,16,34,0.6)';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
             var crx3 = cxAt(30) + (rnd(31) - 0.5) * w * 0.4;
@@ -75152,7 +74967,10 @@
               ctx.fillStyle = blkG;
               rr(blkCx - blkHalf, blkY + 2, blkHalf * 2, 54, 7);
               ctx.fill();
-              /* outline balok gelap DIHAPUS (garis hitam) */
+              ctx.strokeStyle = 'rgba(24,18,10,0.8)';
+              ctx.lineWidth = 2;
+              rr(blkCx - blkHalf, blkY + 2, blkHalf * 2, 54, 7);
+              ctx.stroke();
               /* faset cahaya sunset sisi kanan + kilau atas */
               ctx.fillStyle = 'rgba(255,190,110,0.16)';
               ctx.beginPath();
@@ -75181,6 +74999,11 @@
                   ctx.closePath(); ctx.fill();
                 }
                 ctx.restore();
+                ctx.strokeStyle = 'rgba(24,18,10,0.65)';
+                ctx.lineWidth = 1.4;
+                rr(blkCx - blkHalf + 3, blkY + 20,
+                   blkHalf * 2 - 6, 17, 3);
+                ctx.stroke();
                 /* kilau menyapu pita hazard: cat reflektif
                    kena sunset, bergerak terus */
                 var hzShine = ((time * 0.45 + blkIdx * 0.37 +
@@ -75203,7 +75026,7 @@
                 ctx.globalAlpha = 1;
               }
               /* retak beton + noda debu + baut sudut */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(30,24,16,0.6)';
               ctx.lineWidth = 1.4;
               ctx.beginPath();
               var crkX = blkCx + (rnd(blkIdx * 7 + 3) - 0.5) *
@@ -75230,7 +75053,7 @@
                 ctx.fill();
               }
               ctx.globalAlpha = 1;
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(150,84,40,0.55)';
               ctx.lineWidth = 2.6;
               ctx.beginPath();
               var rustLen = 12 + Math.sin(time * 1.3 +
@@ -75353,7 +75176,9 @@
               ctx.quadraticCurveTo(bldCx, bldY + 68,
                                    bldCx - bldHalf, bldY + 58);
               ctx.closePath(); ctx.fill();
-              /* outline bongkahan gelap DIHAPUS (garis hitam) */
+              ctx.strokeStyle = 'rgba(20,14,8,0.75)';
+              ctx.lineWidth = 2;
+              ctx.stroke();
               /* faset sunset kanan + rim amber atas */
               ctx.fillStyle = 'rgba(255,170,90,0.20)';
               ctx.beginPath();
@@ -75362,7 +75187,7 @@
               ctx.lineTo(bldCx + bldHalf, bldY + 58);
               ctx.lineTo(bldCx + bldHalf * 0.42, bldY + 58);
               ctx.closePath(); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(255,200,130,0.75)';
               ctx.lineWidth = 2.6; ctx.lineCap = 'round';
               ctx.beginPath();
               ctx.moveTo(bldCx - bldHalf * 0.34, bldY + 6);
@@ -75371,7 +75196,7 @@
               ctx.stroke();
               ctx.lineCap = 'butt';
               /* retak + lumut kering + kerikil nempel */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(26,18,12,0.7)';
               ctx.lineWidth = 1.7;
               ctx.beginPath();
               var bcX = bldCx + (rnd(bldIdx * 11 + 5) - 0.5) *
@@ -75404,7 +75229,7 @@
                 var glX = bldCx + bldHalf * 0.45;
                 var glY = bldY + 22;
                 ctx.globalAlpha = glint;
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = '#fff3d0';
                 ctx.lineWidth = 1.8; ctx.lineCap = 'round';
                 ctx.beginPath();
                 ctx.moveTo(glX - 7, glY); ctx.lineTo(glX + 7, glY);
@@ -75426,7 +75251,7 @@
                 ctx.fill();
               }
               /* rumput kering tumbuh di celah antar bongkahan */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = '#c98a3e';
               ctx.lineWidth = 1.9; ctx.lineCap = 'round';
               for (i = 0; i < 6; i++) {
                 if (rnd(bldIdx * 23 + i * 7) < 0.22) continue;
@@ -75519,7 +75344,7 @@
               ctx.fillStyle = plankG;
               ctx.fillRect(plankX2 + 1, y0, plankW - 2, h);
               /* serat kayu vertikal berliku */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(30,18,6,0.55)';
               ctx.lineWidth = 1.3;
               for (var grain = 0; grain < 2; grain++) {
                 var grainX = plankX2 + plankW *
@@ -75539,7 +75364,7 @@
               if (rnd(i * 13 + 4) > 0.45) {
                 var knotY = at(70 + rnd(i * 17) *
                                Math.max(40, h - 140));
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(40,24,8,0.8)';
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
                 ctx.ellipse(plankX2 + plankW / 2, knotY,
@@ -75567,12 +75392,16 @@
               rr(beamCx - beamHalf + 2, beamY - 14,
                  beamHalf * 2 - 4, 28, 5);
               ctx.fill();
-              /* outline palang gelap DIHAPUS (garis hitam) */
+              ctx.strokeStyle = 'rgba(24,14,4,0.75)';
+              ctx.lineWidth = 1.8;
+              rr(beamCx - beamHalf + 2, beamY - 14,
+                 beamHalf * 2 - 4, 28, 5);
+              ctx.stroke();
               ctx.fillStyle = 'rgba(255,205,150,0.28)';
               ctx.fillRect(beamCx - beamHalf + 4,
                            beamY - 12, beamHalf * 2 - 8, 3);
               /* ukiran sulur spiral sepanjang palang */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(232,196,130,0.85)';
               ctx.lineWidth = 1.9;
               for (var sulur = 0; sulur < 4; sulur++) {
                 var sulurX = beamCx - beamHalf * 0.72 +
@@ -75599,7 +75428,7 @@
                 ctx.beginPath();
                 ctx.arc(pegX, beamY, 4.4, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(40,24,8,0.85)';
                 ctx.lineWidth = 1.4; ctx.stroke();
                 ctx.fillStyle = '#c9a86a';
                 ctx.beginPath();
@@ -75616,7 +75445,7 @@
               rr(panelCx - panelHalf, panelY - 30,
                  panelHalf * 2, 60, 8);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(216,164,90,0.9)';
               ctx.lineWidth = 2;
               rr(panelCx - panelHalf, panelY - 30,
                  panelHalf * 2, 60, 8);
@@ -75628,7 +75457,7 @@
               ctx.beginPath();
               ctx.arc(panelCx, panelY, 4.6, 0, Math.PI * 2);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(232,196,130,0.9)';
               ctx.lineWidth = 2.2; ctx.lineCap = 'round';
               for (i = 0; i < 8; i++) {
                 var rayA = i * Math.PI / 4 +
@@ -75642,7 +75471,7 @@
               }
               ctx.lineCap = 'butt';
               /* sulur sudut panel */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(190,150,90,0.75)';
               ctx.lineWidth = 1.7;
               [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(
                 function (corner) {
@@ -75701,14 +75530,31 @@
               rr(blockCx - blockHalf + 2, blockY + 2,
                  blockHalf * 2 - 4, 52, 6);
               ctx.fill();
-              /* outline balok + nat grid DIHAPUS (garis
-                 hitam 2026-12-18): balok solid beda tone */
+              ctx.strokeStyle = 'rgba(22,16,8,0.72)';
+              ctx.lineWidth = 1.8;
+              rr(blockCx - blockHalf + 2, blockY + 2,
+                 blockHalf * 2 - 4, 52, 6);
+              ctx.stroke();
               /* bevel cahaya senja sisi atas balok */
               ctx.fillStyle = 'rgba(255,225,180,0.24)';
               ctx.fillRect(blockCx - blockHalf + 5,
                            blockY + 4, blockHalf * 2 - 10, 3.4);
+              ctx.fillStyle = 'rgba(0,0,0,0.34)';
+              ctx.fillRect(blockCx - blockHalf + 5,
+                           blockY + 49, blockHalf * 2 - 10, 3.4);
+              /* nat vertikal bergeser tiap baris */
+              var jointX = blockCx +
+                ((blockIdx % 2) ? -0.34 : 0.30) * blockHalf;
+              ctx.strokeStyle = 'rgba(22,16,8,0.62)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(jointX, blockY + 4);
+              ctx.lineTo(jointX +
+                         (rnd(blockIdx * 7) - 0.5) * 5,
+                         blockY + 52);
+              ctx.stroke();
               /* relief sulur ukir pucat di muka balok */
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(232,220,196,0.40)';
               ctx.lineWidth = 1.9;
               ctx.beginPath();
               ctx.arc(blockCx - blockHalf * 0.42,
@@ -75746,7 +75592,7 @@
               ctx.fill();
             }
             /* retak rambut menjalar */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(24,18,10,0.66)';
             ctx.lineWidth = 1.5;
             for (i = 0; i < 4; i++) {
               var crackX = x + w * (0.18 + rnd(i * 7 + 1) * 0.64);
@@ -75777,7 +75623,7 @@
               ctx.lineTo(nicheCx + nicheW / 2,
                          nicheY + dir * 26);
               ctx.closePath(); ctx.fill();
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(232,220,196,0.55)';
               ctx.lineWidth = 2;
               ctx.stroke();
               var candleBaseY = nicheY + dir * 24;
@@ -75882,7 +75728,7 @@
                 ctx.beginPath();
                 ctx.arc(bx4, fy + 4.5, 3.1, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+                ctx.strokeStyle = 'rgba(0,0,0,0.6)';
                 ctx.lineWidth = 1.1;
                 ctx.beginPath();
                 ctx.moveTo(bx4 - 2.2, fy + 4.5);
@@ -75951,7 +75797,7 @@
             }
             /* katup roda merah di badan pipa */
             var valveY = at(Math.min(h * 0.55, 190));
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = '#c0392b';
             ctx.lineWidth = 5;
             ctx.beginPath();
             ctx.arc(x + w * 0.5, valveY, Math.min(20, w * 0.24),
@@ -75993,8 +75839,15 @@
               bamG.addColorStop(1, juraganOb ? '#5c3f18' : '#77522c');
               ctx.fillStyle = bamG;
               ctx.fillRect(x - 12, ky, w + 24, 46);
-              /* anyaman garis vertikal DIHAPUS (grid);
-                 kukusan solid + pita segmen tetap */
+              /* anyaman vertikal */
+              ctx.strokeStyle = 'rgba(90,60,25,0.35)';
+              ctx.lineWidth = 1.6;
+              for (i = 1; i < 7; i++) {
+                ctx.beginPath();
+                ctx.moveTo(x - 12 + (w + 24) * i / 7, ky + 3);
+                ctx.lineTo(x - 12 + (w + 24) * i / 7, ky + 43);
+                ctx.stroke();
+              }
               /* pita segmen */
               ctx.fillStyle = juraganOb ? '#7c5a1e' : '#6e4f28';
               ctx.fillRect(x - 14, ky + 38, w + 28, 8);
@@ -76009,6 +75862,12 @@
             ctx.ellipse(x + w / 2, edgeY, w * 0.62, 13,
                         0, 0, Math.PI * 2);
             ctx.fill();
+            ctx.strokeStyle = 'rgba(90,60,25,0.6)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(x + w / 2, edgeY, w * 0.62, 13,
+                        0, 0, Math.PI * 2);
+            ctx.stroke();
             ctx.fillStyle = '#6e4f28';
             ctx.beginPath();
             ctx.arc(x + w / 2, edgeY + (isTop ? 8 : -8), 5,
@@ -76057,11 +75916,11 @@
             ctx.beginPath();
             ctx.arc(x + w * 0.5, gy, 17, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineWidth = 3;
+            ctx.strokeStyle = '#5c3a14'; ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.arc(x + w * 0.5, gy, 17, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */ ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.6;
             ctx.beginPath();
             ctx.moveTo(x + w * 0.5, gy);
             ctx.lineTo(x + w * 0.5 + 11, gy - 9);
@@ -76147,7 +76006,7 @@
             for (i = 0; i < 6; i++) {
               var bubP = ((time * 0.14 + rnd(i + 61)) % 1);
               var bubY = at(60 + bubP * Math.max(60, h - 90));
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(255,220,180,0.5)';
               ctx.lineWidth = 1.3;
               ctx.beginPath();
               ctx.arc(x + w * (0.24 + rnd(i + 3) * 0.52), bubY,
@@ -76175,7 +76034,7 @@
             ctx.fillStyle = woodG;
             ctx.fillRect(x - 14, y0, w + 28, h);
             /* serat kayu memanjang */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(60,38,18,0.55)';
             ctx.lineWidth = 1.6;
             for (i = 0; i < 7; i++) {
               var grainX = x + w * (0.10 + i * 0.135);
@@ -76191,7 +76050,7 @@
             for (i = 0; i < 3; i++) {
               var knotY = at(120 + i * 130 + rnd(i + 21) * 40);
               if (120 + i * 130 > h) continue;
-              ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+              ctx.strokeStyle = 'rgba(60,38,18,0.7)';
               ctx.beginPath();
               ctx.ellipse(cxAt(150) + (rnd(i + 31) - 0.5) * w * 0.3,
                           knotY, 7, 10, 0, 0, Math.PI * 2);
@@ -76219,12 +76078,13 @@
             poolG.addColorStop(0, '#4a2c14');
             poolG.addColorStop(0.55, '#241207');
             poolG.addColorStop(1, '#120802');
-            ctx.fillStyle = 'rgba(0,0,0,0)'; /* halo glow DIHAPUS kolom solid */
+            ctx.fillStyle = poolG;
             ctx.beginPath();
             ctx.ellipse(bowlCx, at(36), bowlHalf * 0.74, 19,
                         0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(226,240,236,' +
+              (0.30 + prox * 0.45) + ')';
             ctx.lineWidth = 2;
             var ripP = ((time * 0.8 + rnd(77)) % 1);
             ctx.beginPath();
@@ -76271,7 +76131,7 @@
             ctx.fill();
             ctx.restore();
             /* lelehan kecap di gagang */
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(28,15,8,0.8)';
             ctx.lineCap = 'round';
             for (i = 0; i < 3; i++) {
               ctx.lineWidth = 4.4 - i;
@@ -76294,7 +76154,8 @@
             ctx.fillStyle = 'rgba(255,230,200,' +
               (coatA * 0.5) + ')';
             ctx.fillRect(x + w * 0.14, y0, w * 0.12, h);
-            ctx.strokeStyle = 'rgba(0,0,0,0)'; /* flat geometric: no strokes */
+            ctx.strokeStyle = 'rgba(226,240,236,' +
+              (coatA * 0.9) + ')';
             ctx.lineWidth = 2.4;
             ctx.beginPath();
             ctx.moveTo(x + w * 0.08, at(8));
@@ -76308,16 +76169,6 @@
         drawObstacleOverhang(theme, ob, isTop, prof, prox);
         drawObstacleCap(theme, ob, isTop, prof, prox);
 
-        /* HUKUM OBSTACLE (Kathleen 2026-12-18, build
-           1200): bentuk tematik BUKAN kotak, siluet
-           organik per tema (obstacleProfile) + pseudo-3D
-           tiga muka di drawObstacleLive. JANGAN balikin
-           kolom kotak, garis grid hitam, outline badan/
-           blok, bayangan offset/shadowBlur, glow halo/
-           aura siluet/cap nyala, ornamen di luar siluet.
-           Tepi celah kebaca dari ujung siluet + strip
-           solid selebar ujung bentuk, bukan cap/nyala.
-           Satu profil = gambar + collision. */
       }
 
       /* Iwak Tempe flies outside his lake, so he wears a glass
@@ -96230,10 +96081,11 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
-          '★ BUILD 1200 — OBSTACLE BENTUK TEMATIK SEMUA TEMA, BUKAN KOTAK LAGI (perintah Kathleen 2026-12-18 "benerin build real skrg": obstacle kolom kotak build 1199 itu salah publish tanpa acc bentuknya, sekarang dibenerin di real pakai bentuk siluet organik yang dibikin di playtest; efek world tetap MATI): SEMUA obstacle sekarang punya BENTUK sendiri per tema, bukan kolom rect — karang bercabang/bongkahan reef, rumpun bambu meruncing + kolom awan puff Penggembala, nisan arch kepala lengkung + gerbang kuburan bertingkat bevel, speaker stack meruncing Raja Lantai Milos LEGEND, rak server bertingkat bevel Arsitek Mainframe, tebing slate jagged ujung runcing Penjaga Puncak, krat bertumpuk beda lebar + tiang layar meruncing Kapten Tongkang, kristal data meruncing Mythic, kristal Legend/Putri Bulan/Kuburan/Istana, botol Kecap, monitor trapezoid Stream, reed bundle Danau, alang-alang, tulang Gerhana, gerbang Desa Sepuh, hazard Jalan Liar, kukusan Pasar, flange Bengkel, dan semua tema lain. Art tematik tiap world tetap sama, sekarang di-clip mengikuti siluet bentuknya; sudut undakan di-bevel 4px biar kebaca benda berfaset, bukan kotak tajam.',
-          '★ PSEUDO-3D TIGA MUKA DI DALAM SILUET: tiap obstacle digambar tiga bidang solid mengikuti tepi bentuknya — bidang ATAS di dekat tepi celah paling terang, bidang KANAN sedang, bidang KIRI paling gelap — pita shading-nya ngikutin sampling profil siluet tiap 16px, jadi volumenya kebaca dari bentuknya sendiri. Strip tepi celah solid selebar UJUNG SILUET (bukan selebar rect, bukan nyala) biar celah tetap kebaca tegas di world gelap maupun terang. Yang tetap DIBUANG TOTAL: garis grid hitam, outline badan/blok, bayangan offset dan shadowBlur, glow halo/aura, cap tepi celah menonjol/nyala, ornamen di luar siluet. Satu profil bentuk menggerakkan gambar DAN collision sekaligus: hitbox selalu di dalam siluet visual dengan inset adil 4px, siluet tidak pernah keluar rect obstacle atau masuk celah melebihi tepi celah — tidak ada dinding tak terlihat, tidak ada tembus sisi. Mekanik skill, cooldown, gravitasi, ukuran celah, cache bake obstacle dan pacing anti-lag build 1186/1198 tidak berubah; efek world tetap mati, event Ratu Kliwon utuh, Iwak Kapten Samudra belum masuk real.',
-          '★ CHANGELOG DIGANTI TOTAL: semua entri APA YG BARU lama dihapus, isinya cuma entri update terbaru build 1200 ini saja secara detail — obstacle bentuk tematik bukan kotak semua tema, pseudo-3D tiga muka, daftar yang tetap dibuang, aturan satu profil gambar+collision, dan entri ini. Tidak ada entri lama tersisa di bawahnya.',
-        ];
+          '★ BUILD 1201 — WORLD + OBSTACLE DIBALIKIN KE AWAL DI REAL (perintah Kathleen 2026-12-18 "balikin sekalian worldnya di real"): redesign obstacle kolom kotak build 1199 dan siluet pseudo-3D tiga muka build 1200 DIBUANG TOTAL dari real. Semua world balik persis tampilan awal sebelum redesign — background tiap tema, obstacle tematik tiap world dengan bentuk/profil siluet awalnya, art obstacle apa adanya lengkap dengan outline dan stroke aslinya (garis antar batang bambu dermaga, nat + outline balok, outline bongkahan/palang, anyaman kukusan, trim cap VM cyan-emas-putih, outline modul Mythic, glow mata Gerhana, aura siluet Legend, halo Stream/Penjaga), cap tepi celah tiap tema hidup lagi (hazard Jalan Liar, LED Disco, puff awan Hall, cattail Danau, ruas bambu, rim nisan, tutup botol Kecap, dan lainnya), dan ornamen di luar siluet + reaksi proximity hidup lagi (rumput/gagak/rambu AWAS Jalan Liar, cincin suara + beam Disco, glitch + badge VM, bubble chat Stream, dan tema lain).',
+          '★ YANG TIDAK BERUBAH: efek world tetap MATI (WORLD_FX_OFF, ambient/weather/world-life tidak dihidupkan lagi demi smooth), collision balik ke aturan awal yang sejalan profil siluet awal, mekanik skill/cooldown/gravitasi/ukuran celah tidak berubah, cache bake obstacle + pacing anti-lag tetap jalan, roster/skin/pet/trail tetap, event Ratu Kliwon 18.00-24.00 WIB utuh, Iwak Kapten Samudra dan Bos tetap TIDAK masuk real (tetap di playtest).',
+          '★ FIX UPDATER — TAP MENERAPKAN TIDAK KE BROWSER LAGI (laporan Kathleen 2026-12-18, fix dari playtest diport ke real atas order langsung): akar bugnya watchdog anti-stuck updater — 8 detik sesudah tap TERAPKAN SEKARANG, watchdog lama navigasi ke URL baru (index.html?amba-build=...), dan karena shell APK tidak pasang WebViewClient, Android menyerahkan navigasi itu ke browser default, apalagi reload file gede di WebView gampang lewat 8 detik. Sekarang watchdog tidak pernah navigasi URL baru: 8 detik reload belum beres cuma reload ulang URL yang sama di tempat (tidak pernah keluar app), 20 detik berhenti rapi di tombol manual + instruksi tutup-buka app sekali, maks 2x auto per build tetap, tidak stuck, tidak loop.',
+          '★ CHANGELOG: entri build 1200 soal obstacle bentuk tematik pseudo-3D dihapus, diganti entri restore world awal build 1201 ini secara detail.',
+        ]
         /* daftar penuh bisa discroll: tiap item diukur dari
            jumlah baris wrap-nya sendiri, jadi teks panjang
            tidak pernah nabrak item di bawahnya.
@@ -102505,7 +102357,9 @@
          (selamat dari tutup app), bridge native
          AmbaNative.restartApp() dipanggil kalau shell
          nyediain (auto close+reopen beneran), fallback
-         reload + watchdog 8 dtk navigasi cache-bust +
+         reload + watchdog 8 dtk reload ulang URL sama
+         (DILARANG navigasi URL baru: shell tanpa
+         WebViewClient menyerahkan navigasi ke browser) +
          20 dtk berhenti di tombol manual (tidak pernah
          stuck, tidak loop: maks 2x auto per build).
          Reopen sesudah close di tengah applying =
@@ -102619,7 +102473,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1200; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1201; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
@@ -102908,18 +102762,27 @@
           } catch (e) { /* bridge gagal: jatuh ke reload */ }
           try { location.reload(); } catch (e) {}
         }, 700);
-        /* WATCHDOG anti-stuck MENERAPKAN: halaman yang
-           berhasil reload/restart membunuh timer ini.
-           Masih hidup 8 dtk = reload nyangkut -> navigasi
-           cache-bust paksa file baru dari server lokal.
-           Masih hidup 20 dtk = berhenti rapi di tombol
-           manual, tidak pernah stuck selamanya. */
+        /* WATCHDOG anti-stuck MENERAPKAN (fix laporan
+           Kathleen 2026-12-18 "tap menerapkan malah ke
+           browser", port persis dari playtest atas order
+           langsung ke real): halaman yang berhasil
+           reload/restart membunuh timer ini. Masih hidup
+           8 dtk = reload pertama belum commit (parse file
+           gede di WebView bisa lewat 8 dtk) -> coba
+           location.reload() SEKALI lagi. DILARANG
+           navigasi ke URL baru (location.replace/assign/
+           href, termasuk cache-bust query): shell APK
+           tidak pasang WebViewClient, jadi Android
+           menyerahkan SEMUA navigasi URL baru dari
+           halaman ke browser default — itu akar
+           "menerapkan malah ke browser". reload() URL
+           yang sama tidak pernah keluar app. Masih hidup
+           20 dtk = berhenti rapi di tombol manual +
+           instruksi tutup-buka sekali, tidak pernah
+           stuck, tidak pernah ke browser. */
         applyWatch1 = setTimeout(function () {
           if (mode !== 'applying') return;
-          try {
-            location.replace('index.html?amba-build=' +
-              remoteBuild + '&t=' + Date.now());
-          } catch (e) {}
+          try { location.reload(); } catch (e) {}
         }, 8000);
         applyWatch2 = setTimeout(function () {
           if (mode !== 'applying') return;
