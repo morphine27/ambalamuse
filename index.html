@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1185 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1186 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1251,11 +1251,20 @@
            terus dan cache tidak pernah nyala di APK —
            world full-redraw tiap frame, itu sisa
            freeze-nya. Browser playtest tidak berubah. */
+        /* 1186: cache TIDAK lagi dipaksa nyala di WebView.
+           Paksa-nyala bikin frame bergantian berat-ringan
+           (bake full background + blit, lalu blit saja) =
+           parallax 30fps + judder persis keluhan Kathleen,
+           padahal playtest browser gambar langsung stabil.
+           Governor sekarang baca interval antar-gambar +
+           work CPU (1178), jadi sinyal sehat itu nyata:
+           cache cuma nyala pas tier/work membuktikan perlu. */
         var heavy = (typeof perfTier === 'number' &&
                      perfTier >= 1) ||
                     (typeof perfEma === 'number' &&
                      perfEma > 19.5) ||
-                    (isWebViewUA &&
+                    (typeof perfWorkEma === 'number' &&
+                     perfWorkEma > 12.5 &&
                      (state === 'playing' ||
                       state === 'versus'));
         if (heavy) {
@@ -1289,7 +1298,7 @@
            patah sesekali persis keluhan Kathleen, plus
            visual lapisan jauh naik-turun. Sekarang ss
            tetap; tier cuma ngatur cadence + cap. */
-        var ss = clamp(DPR, 1, 2);
+        var ss = clamp(baseDPR, 1, 2); /* 1186: ss dari baseDPR, bukan DPR=baseDPR*perfScale — langkah governor tidak lagi mengubah key cache + rebake background/obstacle serentak */
         var key = bgCacheWorldKey() + '|' +
           Math.round(ss * 20);
         var cw = Math.max(2, Math.round(W * ss));
@@ -1355,7 +1364,7 @@
         if (c && c.charId === selectedChar.id &&
             c.vid === vid && c.theme === themeNow &&
             c.playH === playH && c.w === Math.round(ob.w) &&
-            c.dpr === Math.round(clamp(DPR, 1, 2) * 20) &&
+            c.dpr === Math.round(clamp(baseDPR, 1, 2) * 20) &&
             c.seed === obstacleSeedOf(ob, isTop)) {
           return c.key;
         }
@@ -1364,11 +1373,11 @@
           obstacleSeedOf(ob, isTop) + '|' +
           obstacleVariantOf(ob, isTop) + '|' +
           Math.round(ob.w) + '|' + playH + '|' +
-          Math.round(clamp(DPR, 1, 2) * 20);
+          Math.round(clamp(baseDPR, 1, 2) * 20);
         ob[mk] = { key: key, charId: selectedChar.id,
           vid: vid, theme: themeNow,
           playH: playH, w: Math.round(ob.w),
-          dpr: Math.round(clamp(DPR, 1, 2) * 20),
+          dpr: Math.round(clamp(baseDPR, 1, 2) * 20),
           seed: obstacleSeedOf(ob, isTop) };
         return key;
       }
@@ -1377,7 +1386,7 @@
            berubah) + canvas lama dipakai ulang (dulu
            createElement tiap refresh 8 frame = alloc
            raster gede + GC canvas lama = spike) */
-        var ss = clamp(DPR, 1, 2);
+        var ss = clamp(baseDPR, 1, 2); /* 1186: idem, anti rebake-storm governor */
         var padX = 48;
         var edgeY = obstacleEdgeY(ob, isTop);
         var x0 = ob.x - padX;
@@ -1442,8 +1451,12 @@
            internal obstacle tetap gerak ~7-8Hz, dressing
            live 60fps), atau langsung kalau gap geser
            jauh (bend/drift) */
+        /* 1186: slot refresh yg kelewat karena budget
+           habis tidak nunggu siklus 8 frame berikutnya
+           (label/animasi internal obstacle lompat =
+           ghosting di video Mythic Kathleen) */
         var wantBake = !cache || cache.key !== key ||
-          Math.abs(dy) > 64 ||
+          Math.abs(dy) > 64 || age >= 12 ||
           (age >= 8 &&
            ((frameCounter + (ob.seed || 0) +
              (isTop ? 0 : 4)) % 8) === 0);
@@ -3878,6 +3891,13 @@
         if (state === 'title' || state === 'characters' ||
             state === 'playing' || state === 'paused' ||
             state === 'dead' || state === 'versus') {
+          lazyImgSchedule(600);
+          return;
+        }
+        /* 1186: decode lazy jangan berebut frame idle
+           yg sudah berat (halaman non-hero) */
+        if (typeof perfWorkEma === 'number' &&
+            perfWorkEma > 11) {
           lazyImgSchedule(600);
           return;
         }
@@ -8641,7 +8661,7 @@
           /* resident animasi umum: set frame karakter
              terpilih selalu di-boost pas dipilih (akar
              kelock flexing Reza Kecap 2026-12-16) */
-          boostCharAnimResident(selectedChar, false);
+          boostCharAnimResident(selectedChar, true);
         boostBatchWorld(selectedChar);
           if (typeof boostSharedAccAssets === 'function') {
             boostSharedAccAssets(selectedChar);
@@ -8839,7 +8859,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-defrag-card-fix-1185';
+      var BUILD_VERSION = '2026.12.17-packaged-feel-fix-1186';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -22074,10 +22094,11 @@
            death 1176x1316, panel mati menggambar jauh
            lebih besar dari gameplay, bake kecil bikin
            burem (verdict Kathleen 2026-12-17) */
-        PENGGEMBALA_DEATH_IMGS.forEach(function (im) {
-          lazyBoostImg(im); decodeImg(im);
-          bakeOnLoad(im, 1024);
-        });
+        /* 1186: death set 6 frame 1176x1316 TIDAK
+           decode+bake 1024 di awal run — itu spike
+           persis jendela entrance/GO/cooldown pertama.
+           Poster tetap resident; frame death di-boost
+           pas die() (panel mati drain bake di sana). */
       }
       function penggembalaEntrancePlay() {
         penggembalaEntranceStart = previewNow();
@@ -23237,10 +23258,8 @@
             lazyBoostImg(im); decodeImg(im);
             bakeOnLoad(im, 512);
           });
-        ARSITEK_DEATH_IMGS.forEach(function (im) {
-          lazyBoostImg(im); decodeImg(im);
-          bakeOnLoad(im, 1024);
-        });
+        /* 1186: death set ditunda ke die(), sama
+           alasan Penggembala — entrance window bersih */
       }
       function arsitekEntrancePlay() {
         arsitekEntranceStart = previewNow();
@@ -44822,7 +44841,11 @@
         runMode = 'normal'; bossRush = false;
         rogueReset();
         reset(true);
-        boostCharAnimResident(selectedChar, false);
+        /* 1186: run-set skin terpasang resident sejak
+           Beranda (decode+bake idle di menu, drain
+           ter-throttle), bukan baru di-boost pas MAIN
+           lalu berebut countdown 1,95 dtk */
+        boostCharAnimResident(selectedChar, true);
         boostBatchWorld(selectedChar);
         bgmUpdate();
       }
@@ -46180,6 +46203,24 @@
         if (selectedChar.deathSrc &&
             typeof lazyBoost === 'function') {
           lazyBoost(selectedChar.deathSrc);
+        }
+        /* 1186: death set skin besar baru resident
+           sekarang (bukan awal run) */
+        if (typeof penggembalaEquipped === 'function' &&
+            penggembalaEquipped(selectedChar) &&
+            typeof PENGGEMBALA_DEATH_IMGS !== 'undefined') {
+          PENGGEMBALA_DEATH_IMGS.forEach(function (im) {
+            lazyBoostImg(im); decodeImg(im);
+            bakeOnLoad(im, 1024);
+          });
+        }
+        if (typeof arsitekEquipped === 'function' &&
+            arsitekEquipped(selectedChar) &&
+            typeof ARSITEK_DEATH_IMGS !== 'undefined') {
+          ARSITEK_DEATH_IMGS.forEach(function (im) {
+            lazyBoostImg(im); decodeImg(im);
+            bakeOnLoad(im, 1024);
+          });
         }
         if (did !== 'ambatron') {
           /* RATU nabrak: kabut putih pecah + kelopak,
@@ -90162,6 +90203,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1186: fix lag + feel aneh build asli/APK (laporan Kathleen: Beranda/Karakter/gameplay tidak smooth, animasi skin ngeframe pas masuk world sebelum cooldown, mati di 2-5 rintangan; playtest smooth). Akarnya jalur packaged, bukan HP: pacing gambar 60fps dulu memacing semua permukaan selamanya (sekarang cuma in-game, menu full-refresh kayak playtest), background solo sekarang lewat cache adaptif yg cuma nyala pas frame terbukti berat (tidak dipaksa di WebView jadi tidak judder 30fps), langkah governor tidak lagi rebake background+obstacle serentak, death set skin besar tidak decode+bake di awal run, run-set skin terpasang resident sejak Beranda, drain bake/decode menu di-throttle, shade menu dari cache. Visual, gap, hitbox, physics tap, cooldown, harga tidak berubah',
           '★ BUILD 1185: fix deskripsi skill kepotong di kartu KARAKTER — tinggi kartu SKILL TAP sekarang dihitung dari jumlah baris deskripsi asli + padding bawah, jadi DEFRAG RONGAWI (dan skill panjang lain: JEMBATAN AWAN, PANGGILAN KUBURAN, SIRAM KECAP) kebaca utuh sampai akhir, panel SKIN/PET/TRAILS di bawahnya kegeser scroll tanpa overlap hero/pet/tombol. Preview karakter terkunci juga dihitung dari baris teks asli. Mekanik DEFRAG/UPS, harga, cooldown tidak berubah',
           '★ BUILD 1184: AMBATRON LEGEND ARSITEK MAINFRAME RONGAWI masuk game — klaim 2.500 total tempe di LIST SKIN Ambatron (LEGEND biasa, bukan LIMITED, bukan gacha). Tap PULSE THRUSTER ring hex cyan dari thruster telapak, skill baru DEFRAG RONGAWI (CD 12 detik): stream data menggeser 3 rintangan berikutnya sampai celahnya sejajar jadi terowongan lurus, ukuran celah tetap, telegraph garis + gembok kebaca sebelum geser. Pet eksklusif UPS Mini sepaket: FAST CHARGE lari colok kabel ke core, cooldown skill kepotong 2 detik. World Ruang Mainframe Rongawi + obstacle rak server frame tembaga + trail hex/spark/data + poster mati HD',
           '★ BUILD 1183: fix Domba Awan Mini ilang di semua aspek + animasi Penggembala diam di APK (laporan Kathleen). Akarnya path gambar frame Penggembala + domba ditulis hasil gabungan string, jadi tidak ikut terkemas ke file APK dan gambarnya 404 selamanya di HP walau di browser normal — hero jatuh ke gambar diam, domba jatuh ke titik putih + elips bayangan tanpa pet. Sekarang semua frame path lengkap: domba tampil + animasi trot/sundul di Beranda, Karakter, gameplay, versus, panel mati, skill GIRING TEMPE jalan, artefak titik/bayangan dihapus. Notif update juga dicek ulang beberapa kali di awal buka app biar tidak kelewat, tetap tidak mengganggu pas main',
@@ -92191,47 +92233,29 @@
             else if (browseSukiRoad) drawSukiRoadBackground();
             else if (browseBasicReza) drawStreamBackground();
             else drawMountainBackground();
-            var kShade = ctx.createLinearGradient(0, 0, 0,
-                                                  playH);
-            if (browseSukiRoad) {
-              kShade.addColorStop(0, 'rgba(26,14,32,0.42)');
-              kShade.addColorStop(0.45, 'rgba(26,14,32,0.30)');
-              kShade.addColorStop(1, 'rgba(24,12,6,0.64)');
-            } else if (browseArsitek) {
-              kShade.addColorStop(0, 'rgba(6,16,26,0.30)');
-              kShade.addColorStop(0.45, 'rgba(6,16,26,0.20)');
-              kShade.addColorStop(1, 'rgba(4,10,18,0.55)');
-            } else if (browsePenggembala) {
-              kShade.addColorStop(0, 'rgba(10,32,64,0.30)');
-              kShade.addColorStop(0.45, 'rgba(10,32,64,0.22)');
-              kShade.addColorStop(1, 'rgba(6,18,40,0.55)');
-            } else if (browseTongkang) {
-              kShade.addColorStop(0, 'rgba(4,26,34,0.26)');
-              kShade.addColorStop(0.45, 'rgba(4,26,34,0.17)');
-              kShade.addColorStop(1, 'rgba(6,14,20,0.50)');
-            } else if (browseKecapWarung) {
-              kShade.addColorStop(0, 'rgba(8,38,34,0.40)');
-              kShade.addColorStop(0.45, 'rgba(8,38,34,0.26)');
-              kShade.addColorStop(1, 'rgba(18,10,3,0.62)');
-            } else if (browseBasicReza) {
-              kShade.addColorStop(0, 'rgba(14,8,34,0.44)');
-              kShade.addColorStop(0.45, 'rgba(14,8,34,0.34)');
-              kShade.addColorStop(1, 'rgba(10,5,26,0.66)');
-            } else {
-              kShade.addColorStop(0, 'rgba(10,24,16,0.42)');
-              kShade.addColorStop(0.45, 'rgba(10,24,16,0.34)');
-              kShade.addColorStop(1, 'rgba(8,18,12,0.66)');
-            }
-            ctx.fillStyle = kShade;
-            ctx.fillRect(0, 0, W, playH);
+            /* 1186: shade menu dari cache layer statis,
+               bukan gradient baru + fill full-screen
+               tiap frame idle Beranda/Karakter */
+            var kShadeKey = 'amba', kStops = null;
+            if (browseSukiRoad) { kShadeKey = 'suki'; kStops = [[0, 'rgba(26,14,32,0.42)'], [0.45, 'rgba(26,14,32,0.30)'], [1, 'rgba(24,12,6,0.64)']]; }
+            if (browseArsitek) { kShadeKey = 'arsitek'; kStops = [[0, 'rgba(6,16,26,0.30)'], [0.45, 'rgba(6,16,26,0.20)'], [1, 'rgba(4,10,18,0.55)']]; }
+            if (browsePenggembala) { kShadeKey = 'penggembala'; kStops = [[0, 'rgba(10,32,64,0.30)'], [0.45, 'rgba(10,32,64,0.22)'], [1, 'rgba(6,18,40,0.55)']]; }
+            if (browseTongkang) { kShadeKey = 'tongkang'; kStops = [[0, 'rgba(4,26,34,0.26)'], [0.45, 'rgba(4,26,34,0.17)'], [1, 'rgba(6,14,20,0.50)']]; }
+            if (browseKecapWarung) { kShadeKey = 'kecap'; kStops = [[0, 'rgba(8,38,34,0.40)'], [0.45, 'rgba(8,38,34,0.26)'], [1, 'rgba(18,10,3,0.62)']]; }
+            if (browseBasicReza) { kShadeKey = 'reza'; kStops = [[0, 'rgba(14,8,34,0.44)'], [0.45, 'rgba(14,8,34,0.34)'], [1, 'rgba(10,5,26,0.66)']]; }
+            if (!kStops) { kShadeKey = 'amba'; kStops = [[0, 'rgba(10,24,16,0.42)'], [0.45, 'rgba(10,24,16,0.34)'], [1, 'rgba(8,18,12,0.66)']]; }
+            ctx.drawImage(shadeLayer('menu:' + kShadeKey, kStops), 0, 0, W, playH);
           } else {
             drawMenuBackdrop();
           }
           drawCharShadow();
         } else {
-          drawBackground();
-          drawPolishAmbientBack();
-          drawReactiveBack();
+          /* 1186: solo juga lewat jalur background adaptif
+             (dulu cuma versus; solo full-redraw terus dan
+             cache tidak pernah kerja di mode utama).
+             Sehat = gambar langsung persis playtest,
+             berat berkelanjutan = cache cadence. */
+          drawGameplayBackground('solo');
           drawCharWorldLife(); /* aktor ambient world */
           drawCharShadow();
         }
@@ -92599,9 +92623,14 @@
              pacing 15,5ms tidak mengubah apa-apa
              (interval asli 16,7ms), di panel 90Hz yg
              seberat itu 60 stabil > 90 patah. */
-          var pace60 = refreshHigh ||
-            (frameIsWebView && perfInGame() &&
-             perfWorkEma > 8.5);
+          /* 1186: pacing 60 cuma in-game/countdown.
+             Beranda/Karakter/menu gambar full-refresh
+             persis playtest browser — latch refreshHigh
+             dulu memacing SEMUA permukaan selamanya,
+             idle animasi menu kerasa beda/aneh di APK. */
+          var pace60 = (perfInGame() || countdown) &&
+            (refreshHigh ||
+             (frameIsWebView && perfWorkEma > 8.5));
           if (!pace60 || ts - lastDrawTs >= 15.5) {
             var drawInterval = lastDrawTs
               ? ts - lastDrawTs : 16.7;
@@ -92616,7 +92645,14 @@
             /* 1180: countdown kuras bake 3/frame biar
                frame tap resident+terbake sebelum GO */
             if (!bakeDeferredNow()) {
-              drainBakeQueue(countdown ? 3 : 1);
+              /* 1186: drain bake menu di-throttle —
+                 getImageData readback tiap frame gambar
+                 bikin idle Beranda/Karakter patah selama
+                 antrean browse belum habis. Countdown
+                 tetap 3/frame biar resident sebelum GO. */
+              drainBakeQueue(countdown ? 3
+                : (frameCounter % 3 === 0 &&
+                   perfWorkEma < 11) ? 1 : 0);
             }
             /* 1179: keluar gameplay = save tertunda
                langsung ditulis; di browser 60Hz tanpa
@@ -92635,7 +92671,9 @@
                Antrean bake dikuras di countdown/menu/
                death/pause saja; tengah run gambar asli
                resident yg digambar. */
-            drainBakeQueue(countdown ? 3 : 1);
+            drainBakeQueue(countdown ? 3
+              : (frameCounter % 3 === 0 &&
+                 perfWorkEma < 11) ? 1 : 0);
           } else if (deferredSaveSince &&
                      ts - deferredSaveSince > 2500) {
             /* slot selang pacing: tulis save gabungan
@@ -96364,7 +96402,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1185; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1186; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
