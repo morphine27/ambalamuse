@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1189 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1190 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8935,7 +8935,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-char-anim-1189';
+      var BUILD_VERSION = '2026.12.17-obstacle-glow-1190';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -68015,6 +68015,9 @@
                     grav: -18, sway: 20, tone: 587 },
         leviathan:{ cols: ['#7dd3fc', '#a5f3fc', '#fbbf24'], shape: 'drop',
                     grav: -30, sway: 10, tone: 494 },
+        tongkang: { cols: ['#f5b301', '#2dd4bf', '#ffe9b0'],
+                    shape: 'glow', grav: -16, sway: 8,
+                    tone: 740 },
         kecap:    { cols: ['#2dd4bf', '#f5b301', '#8a5a33'],
                     shape: 'drop', grav: 90, sway: 5, tone: 660 },
         kuburan:  { cols: ['#5eead4', '#ffd166', '#f8fafc'],
@@ -68134,19 +68137,48 @@
         ctx.globalAlpha = 1;
       }
 
-      /* GLOW TEPI OBSTACLE TIPIS (build 1189, port
-         playtest 2026-12-17, perintah Kathleen: efek
-         tambahan cuma tipis di obstacle): garis tepi
-         celah + sisi pendek warna tema, menguat pas
-         hero dekat, cuma 2 obstacle terdekat, tanpa
-         shadowBlur/partikel ambient. Ini efek obstacle,
-         bukan world ambient — tetap jalan walau
-         WORLD_FX_OFF. */
+      /* GLOW TEPI OBSTACLE NGIKUTIN SILUET (build 1190,
+         verdict Kathleen: glow 1189 bentuknya cuma kotak,
+         ga ngikutin bentuk obstacle lain, garisnya
+         ganggu). Akarnya: glow lama nyambung 2 titik
+         profil (d=2 ke d=44) pakai garis lurus = trapesium
+         kotak di semua world. Sekarang per tipe:
+         (1) obstacle berprofil (mayoritas world + legend/
+             gerhana/ratu/kuburan/putribulan/leviathan/
+             sepuh legend/king eja/stream): stroke jalur
+             silhouettePath ASLI yang sama persis dengan
+             clip gambarnya — lengkung smooth, undakan
+             step, leher botol kecap, kepala nisan ratu
+             semua keikut — cuma pita dekat celah, alpha
+             gradient memudar masuk badan, tipis.
+         (2) obstacle full-rect (tongkang/arsitek/
+             penggembala/penjaga + pilar Ki Penuh):
+             garis nempel tepi rect aslinya (x..x+w),
+             BUKAN profil half 1,06 yang dulu melayang
+             di luar badan.
+         (3) Mythic + VM basic: modulnya offset/miring/
+             jitter per unit, ga ada siluet tunggal yang
+             jujur — glow dihapus total di dua tipe ini
+             daripada garis kotak ganggu (cap emas Mythic
+             + aksen window VM sudah jadi penanda celah).
+         Tetap efek obstacle tipis, bukan world ambient —
+         jalan walau WORLD_FX_OFF, cuma 2 obstacle
+         terdekat, tanpa shadowBlur/partikel. */
       function drawObstacleEdgeGlow() {
         if (state !== 'playing' && state !== 'paused' &&
             state !== 'dead') return;
+        /* tipe modul miring/offset: tanpa glow kotak */
+        if (typeof mythicEquipped === 'function' &&
+            mythicEquipped(selectedChar)) return;
         var theme = obstacleThemeNow();
-        var col = themeFx(theme).cols[0];
+        if (theme === 'vm') return;
+        var kiPenuh = typeof sepuhKiPenuhEquipped === 'function' &&
+                      sepuhKiPenuhEquipped(selectedChar);
+        var rectBody = kiPenuh || theme === 'tongkang' ||
+                       theme === 'arsitek' ||
+                       theme === 'penggembala' ||
+                       theme === 'penjaga';
+        var col = kiPenuh ? '#ffd98a' : themeFx(theme).cols[0];
         var drawn = 0;
         for (var oi = 0; oi < obstacles.length && drawn < 2;
              oi++) {
@@ -68157,38 +68189,49 @@
           var prox = obstacleProx(ob);
           if (prox < 0.18) continue;
           drawn++;
-          var a = Math.pow(prox, 1.5) * 0.55;
-          ctx.save();
-          ctx.strokeStyle = col;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          for (var pass = 0; pass < 2; pass++) {
-            ctx.globalAlpha = a * (pass ? 1 : 0.20);
-            ctx.lineWidth = pass ? 2 : 5.5;
+          var a = Math.pow(prox, 1.5) * 0.50;
+          for (var side = 0; side < 2; side++) {
+            var isTop = side === 0;
+            var edgeY = obstacleEdgeY(ob, isTop);
+            var dir = isTop ? -1 : 1;
+            var fade = Math.min(118, obstacleH(ob, isTop));
+            if (fade < 14) continue;
+            var prof = rectBody ? null : obstacleProfile(
+              theme, obstacleVariantOf(ob, isTop), isTop,
+              obstacleSeedOf(ob, isTop));
+            ctx.save();
+            /* pita dekat celah saja: badan jauh ga digaris */
             ctx.beginPath();
-            for (var side = 0; side < 2; side++) {
-              var isTop = side === 0;
-              var edgeY = obstacleEdgeY(ob, isTop);
-              var dir = isTop ? -1 : 1;
-              var prof = obstacleProfile(
-                theme, obstacleVariantOf(ob, isTop), isTop,
-                obstacleSeedOf(ob, isTop));
-              var p0 = profileAt(prof, 2);
-              var p1 = profileAt(prof, 44);
-              var cx0 = ob.x + ob.w / 2 + p0.center * ob.w;
-              var half0 = Math.max(8, p0.half * ob.w / 2 - 2);
-              var cx1 = ob.x + ob.w / 2 + p1.center * ob.w;
-              var half1 = Math.max(8, p1.half * ob.w / 2 - 2);
-              ctx.moveTo(cx0 - half0, edgeY);
-              ctx.lineTo(cx0 + half0, edgeY);
-              ctx.moveTo(cx0 - half0, edgeY);
-              ctx.lineTo(cx1 - half1, edgeY + dir * 44);
-              ctx.moveTo(cx0 + half0, edgeY);
-              ctx.lineTo(cx1 + half1, edgeY + dir * 44);
+            ctx.rect(ob.x - 18,
+                     Math.min(edgeY - dir * 3,
+                              edgeY + dir * fade),
+                     ob.w + 36, fade + 3);
+            ctx.clip();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (var pass = 0; pass < 2; pass++) {
+              var grad = ctx.createLinearGradient(
+                0, edgeY, 0, edgeY + dir * fade);
+              var ga = a * (pass ? 1 : 0.16);
+              grad.addColorStop(0, hexA(col, ga));
+              grad.addColorStop(0.55, hexA(col, ga * 0.45));
+              grad.addColorStop(1, hexA(col, 0));
+              ctx.strokeStyle = grad;
+              ctx.lineWidth = pass ? 1.8 : 5;
+              if (rectBody) {
+                ctx.beginPath();
+                ctx.moveTo(ob.x + 1, edgeY + dir * fade);
+                ctx.lineTo(ob.x + 1, edgeY);
+                ctx.lineTo(ob.x + ob.w - 1, edgeY);
+                ctx.lineTo(ob.x + ob.w - 1,
+                           edgeY + dir * fade);
+              } else {
+                silhouettePath(ob, isTop, prof, 0);
+              }
+              ctx.stroke();
             }
-            ctx.stroke();
+            ctx.restore();
           }
-          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -92402,6 +92445,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1190: glow tepi obstacle ga kotak lagi (verdict Kathleen: bentuknya cuma kotak, ga ngikutin obstacle lain, garisnya ganggu) — sekarang garisnya ngikutin siluet asli tiap obstacle: lengkung/undakan/leher botol/kepala nisan keikut persis, memudar tipis masuk badan dekat celah; obstacle full-rect (Tongkang/Arsitek/Penggembala/Penjaga) garisnya nempel tepi badan aslinya; Mythic + VM basic glow-nya dihapus karena modulnya miring-offset ga punya siluet tunggal. Efek world tetap mati, smooth 1188 dipertahankan',
           '★ BUILD 1189: sistem animasi karakter dari playtest masuk build real (perintah Kathleen "gas ke real build") — pose tap 3 fase semua hero/skin (crouch anticipation, launch stretch, settle overshoot) + apex hang di puncak lompatan + lean ikut fase tap, trail ikut kecepatan (makin kencang dunia/vy makin panjang rapat), glow tepi celah obstacle tipis warna tema cuma 2 obstacle terdekat pas hero dekat, pet lebih ekspresif (melesat skill memanjang miring, hop tertinggal sesaat pas hero tap). Efek world TETAP MATI baseline smooth 1188, kode efek world lama tidak dihapus, backup 1187 tetap tersimpan. Physics, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1188: semua efek world dimatikan di build real (perintah Kathleen buat ngerasain feel-nya) — partikel ambient, hujan/kabut/weather, aktor world-life, reactive, foreground parallax, glow/grade + reaksi world mati di menu, gameplay, versus; art background + lantai tetap tampil tapi animasinya dibekukan, parallax scroll tetap jalan. Efek hero tap/skill/trail/pet + rintangan tidak berubah. Backup 1187 tersimpan buat balikin kapan pun',
           '★ BUILD 1187: MAS AMBA LEGEND PENJAGA PUNCAK RONGAWI masuk game real dari playtest — klaim 2.500 total tempe di LIST SKIN Mas Amba (LEGEND biasa, bukan LIMITED, bukan gacha). Sheet Gemini Kathleen idle 8 + tap ANGIN DAUN PUNCAK 6 spiral daun dari kincir bambu backpack + skill UPDRAFT PUNCAK CD 11 area tornado daun lebar nutup 3 rintangan berikutnya (gravitasi di dalam area 0,65x + tap 0,85x sampai lewat rintangan ke-3 maks 5 detik, chip sisa rintangan, tidak kebal/slow/hancur/melebar, celah tetap) + entrance zipline 6 + death 6 + poster HD + pet eksklusif Kambing Batu Mini TENDANG TEMPE CD 14 lari manjat tepi rintangan nendang tempe bonus ke hero tanpa teleport + world Puncak Rongawi sunrise laut awan rintangan tebing slate + trail daun/edelweiss/kristal salju/pita angin. Tap semua skin LEGEND/MYTHIC dibersihkan: ring/glow/ripple generik basic tidak bocor lagi ke skin tier atas (basic + varian EPIK biasa tidak berubah). Baseline smooth 1186 dipertahankan.',
@@ -98747,7 +98791,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1189; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1190; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
