@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1199 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1200 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -9005,7 +9005,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-redesign-obstacle-kolom-solid-semua-tema-changelog-total-1199';
+      var BUILD_VERSION = '2026.12.18-obstacle-bentuk-tematik-pseudo3d-semua-tema-changelog-total-1200';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -70921,20 +70921,22 @@
       var obFxTimer = 0;
 
       function obstacleProfile(theme, variant, isTop, seed) {
-        /* REDESIGN KOLOM SOLID SEMUA TEMA (Kathleen
-           2026-12-18, build 1199 port dari playtest):
-           semua obstacle = kolom solid tematik selebar
-           rect hitbox. Profil lama (botol leher sempit,
-           nisan ramping, kristal meruncing, undakan)
-           pensiun — hitbox = gambar persis, celah
-           kebaca tegas, tidak ada dinding tak terlihat /
-           tembus sisi. half 1,06 mengompensasi inset
-           adil 4px di obstacleHit jadi tepi collision
-           ~1-2px di dalam tepi visual. */
-        return { kind: 'step', bandH: 54,
-                 bands: [[1.06, 0], [1.06, 0],
-                         [1.06, 0], [1.06, 0]],
-                 off: 0 };
+        /* SILUET ORGANIK SEMUA TEMA (Kathleen
+           2026-12-18 "lu gabisa bikin model lain
+           selain kotak?"): early-return kolom kotak
+           DIHAPUS, profil bentuk per tema di bawah
+           hidup lagi + tema LEGEND/MYTHIC yang dulu
+           full-width sekarang punya bentuk sendiri
+           (karang bercabang, speaker meruncing, rak
+           server bevel, awan puff, tebing jagged,
+           botol, nisan arch, kristal, dst). SATU
+           profil menggerakkan gambar DAN collision:
+           hitbox selalu DI DALAM siluet visual
+           (inset adil 4px di obstacleHit), tidak ada
+           dinding tak terlihat, tidak ada tembus
+           sisi. half selalu <= 1,0 jadi siluet tidak
+           pernah keluar rect obstacle / masuk celah
+           melebihi tepi celah. */
         function j(k, amt) {
           return (hash1(seed * 0.311 + k * 13.73) - 0.5) * 2 * amt;
         }
@@ -70949,7 +70951,7 @@
              bongkahan membulat berfaset. Opaque, siluet =
              collision, tidak ada dinding tak terlihat. */
           return variant === 0
-            ? step(58, [[0.96, 0], [0.86, 0.02],
+            ? step(58, [[0.97, 0], [0.74, 0.05],
                         [0.94, -0.02], [0.87, 0]])
             : smooth([[0, 0.60, 0], [28, 0.92, j(1, 0.03)],
                       [72, 0.82, j(2, 0.03)], [124, 0.98, 0],
@@ -70957,11 +70959,16 @@
                       [900, 0.94, 0]]);
         }
         if (theme === 'graveyard') {
+          /* varian 0 NISAN ARCH: kepala lengkung sempit
+             di tepi celah melebar ke badan slab, varian 1
+             gerbang kuburan bertingkat bevel */
           return variant === 0
-            ? smooth([[0, 0.36, 0], [38, 0.64, j(1, 0.05)], [84, 0.54, 0],
-                      [140, 0.74, j(2, 0.04)], [210, 0.50, 0],
-                      [300, 0.62, j(3, 0.04)], [900, 0.70, 0]])
-            : step(42, [[0.88, 0], [0.76, 0.03], [0.90, -0.02], [0.78, 0]]);
+            ? smooth([[0, 0.40, 0], [18, 0.66, j(1, 0.03)],
+                      [48, 0.78, 0], [104, 0.70, j(2, 0.03)],
+                      [176, 0.84, 0], [280, 0.76, j(3, 0.03)],
+                      [900, 0.88, 0]])
+            : step(46, [[0.88, 0], [0.68, 0.05], [0.94, -0.03],
+                        [0.78, 0], [0.88, 0.02]]);
         }
         if (theme === 'bamboo') {
           return variant === 0
@@ -70972,7 +70979,7 @@
         }
         if (theme === 'disco') {
           return variant === 0
-            ? step(62, [[1.0, 0], [0.84, 0.04], [0.95, -0.03],
+            ? step(62, [[0.98, 0], [0.72, 0.06], [0.96, -0.03],
                         [0.78, 0.05], [0.92, 0], [0.82, -0.04]])
             : smooth([[0, 0.66, 0], [40, 0.58, 0], [78, 0.84, 0],
                       [118, 0.58, 0], [156, 0.84, 0], [196, 0.58, 0],
@@ -70980,12 +70987,12 @@
         }
         if (theme === 'vm') {
           var flip = hash1(seed * 0.531) < 0.5 ? 1 : -1;
-          return step(96, [[0.86, -0.05 * flip], [0.80, 0.07 * flip],
-                           [0.88, -0.08 * flip], [0.78, 0.05 * flip],
-                           [0.84, 0]]);
+          return step(96, [[0.84, -0.04 * flip], [0.76, 0.06 * flip],
+                           [0.86, -0.05 * flip], [0.74, 0.06 * flip],
+                           [0.82, 0]]);
         }
         if (theme === 'stream') {
-          return step(64, [[0.94, -0.02], [0.84, 0.05], [0.92, -0.04],
+          return step(64, [[0.94, -0.03], [0.70, 0.06], [0.96, -0.02],
                            [0.80, 0.03]]);
         }
         if (theme === 'lake') {
@@ -70996,7 +71003,7 @@
             ? smooth([[0, 0.68, 0], [30, 0.88, j(1, 0.03)],
                       [92, 0.97, 0], [180, 0.92, j(2, 0.02)],
                       [900, 0.95, 0]])
-            : step(56, [[0.97, 0], [0.86, 0.03], [0.95, -0.02],
+            : step(56, [[0.96, 0], [0.72, 0.05], [0.94, -0.03],
                         [0.87, 0]]);
         }
         if (theme === 'ceremony') {
@@ -71013,9 +71020,9 @@
              unit bertumpuk berundak, varian 1 UPS+CHIP modul
              baterai bertumpuk. Opaque, siluet = collision. */
           return variant === 0
-            ? step(68, [[0.95, 0], [0.84, 0.03], [0.92, -0.02],
+            ? step(68, [[0.96, 0], [0.72, 0.05], [0.94, -0.03],
                         [0.82, 0]])
-            : step(58, [[0.95, 0], [0.86, 0.02], [0.93, -0.02],
+            : step(58, [[0.95, 0], [0.74, 0.05], [0.94, -0.03],
                         [0.87, 0]]);
         }
         if (theme === 'hall') {
@@ -71027,25 +71034,26 @@
                       [66, 0.82, 0], [104, 0.98, j(2, 0.03)],
                       [142, 0.84, 0], [182, 0.97, 0],
                       [224, 0.86, j(3, 0.02)], [900, 0.92, 0]])
-            : step(62, [[0.95, 0], [0.86, 0.02],
+            : step(62, [[0.96, 0], [0.74, 0.05],
                         [0.94, -0.02], [0.87, 0]]);
         }
         if (theme === 'mountain') {
           return variant === 0
             ? smooth([[0, 0.40, j(1, 0.05)], [46, 0.76, j(2, 0.05)],
                       [110, 0.92, j(3, 0.04)], [200, 1.0, 0], [900, 1.0, 0]])
-            : step(64, [[0.96, 0], [0.84, 0.03], [0.94, -0.02], [0.86, 0]]);
+            : step(64, [[0.97, 0], [0.74, 0.05], [0.95, -0.03], [0.80, 0.02]]);
         }
         if (theme === 'gerhana') {
           /* balok pilar tulang blueprint OBST_BP_001: persegi
              lurus selebar balok, tengkorak + balok tulang
              horizontal + rantai sisi di dalam siluet */
           return variant === 0
-            ? smooth([[0, 0.97, 0], [36, 0.99, 0],
-                      [140, 0.97, j(1, 0.01)], [320, 0.98, 0],
-                      [900, 0.98, 0]])
-            : smooth([[0, 0.95, 0], [44, 0.98, 0],
-                      [180, 0.96, j(1, 0.01)], [900, 0.97, 0]]);
+            ? smooth([[0, 0.72, 0], [34, 0.90, 0],
+                      [96, 0.80, j(1, 0.02)], [180, 0.94, 0],
+                      [320, 0.84, j(2, 0.02)], [900, 0.92, 0]])
+            : smooth([[0, 0.64, 0], [42, 0.86, 0],
+                      [120, 0.74, j(1, 0.02)], [220, 0.90, 0],
+                      [900, 0.88, 0]]);
         }
         if (theme === 'ratu') {
           /* siluet art nisan vgl8: kepala lengkung sempit di
@@ -71072,9 +71080,9 @@
              bertumpuk berundak. Keduanya opaque, siluet =
              collision, tidak ada dinding tak terlihat. */
           return variant === 0
-            ? step(62, [[0.94, 0], [0.86, 0.02],
+            ? step(62, [[0.95, 0], [0.74, 0.05],
                         [0.96, -0.02], [0.88, 0]])
-            : step(56, [[0.94, 0], [0.84, 0.02],
+            : step(56, [[0.95, 0], [0.72, 0.05],
                         [0.95, -0.02], [0.86, 0.01],
                         [0.92, 0]]);
         }
@@ -71082,9 +71090,9 @@
           /* karang dasar danau: ujung celah membulat berkarang,
              badan bergelombang kayak batu karang hidup */
           return variant === 0
-            ? smooth([[0, 0.62, 0], [30, 0.92, j(1, 0.04)],
-                      [84, 0.78, 0], [150, 0.98, j(2, 0.04)],
-                      [230, 0.84, 0], [900, 0.96, 0]])
+            ? smooth([[0, 0.62, 0], [30, 0.90, j(1, 0.03)],
+                      [84, 0.78, 0], [150, 0.94, j(2, 0.02)],
+                      [230, 0.84, 0], [900, 0.94, 0]])
             : smooth([[0, 0.48, 0], [42, 0.80, j(1, 0.05)],
                       [110, 0.66, 0], [190, 0.92, j(2, 0.04)],
                       [900, 0.88, 0]]);
@@ -71094,63 +71102,82 @@
              berflensa, varian 1 pipa besi bundar berflange
              baut di tepi celah */
           return variant === 0
-            ? step(58, [[0.96, 0], [0.84, 0.03], [0.94, -0.02],
+            ? step(58, [[0.97, 0], [0.74, 0.05], [0.95, -0.03],
                         [0.86, 0]])
-            : smooth([[0, 0.88, 0], [30, 0.96, 0],
-                      [90, 0.92, j(1, 0.02)], [900, 0.94, 0]]);
+            : smooth([[0, 0.70, 0], [30, 0.96, 0],
+                      [92, 0.82, j(1, 0.02)], [184, 0.94, 0],
+                      [900, 0.88, 0]]);
         }
         if (theme === 'pasar') {
           /* Pasar Pagi: varian 0 tumpukan kukusan bambu
              (segmen bertingkat), varian 1 ketel tembaga
              raksasa (badan bundar lebar) */
           return variant === 0
-            ? step(46, [[0.98, 0], [0.86, 0.02], [0.96, -0.02],
+            ? step(46, [[0.98, 0], [0.74, 0.05], [0.94, -0.03],
                         [0.84, 0]])
             : smooth([[0, 0.70, 0], [34, 0.98, 0],
                       [100, 0.96, j(1, 0.02)], [900, 0.92, 0]]);
         }
         if (theme === 'penggembala') {
-          /* Penggembala Awan: tiang bambu lonceng /
-             kolom awan padat digambar opaque
-             full-width, profil collision full-width
-             juga (half 1,06 kompensasi inset 4px). */
-          return step(54, [[1.06, 0], [1.06, 0],
-                           [1.06, 0], [1.06, 0]]);
+          /* Penggembala Awan: varian 0 rumpun bambu
+             lonceng meruncing di ujung, varian 1 kolom
+             awan puff bergelombang. */
+          return variant === 0
+            ? smooth([[0, 0.58, 0], [36, 0.84, j(1, 0.03)],
+                      [88, 0.74, 0], [150, 0.92, j(2, 0.02)],
+                      [240, 0.82, 0], [900, 0.90, 0]])
+            : smooth([[0, 0.70, 0], [30, 0.96, j(1, 0.03)],
+                      [66, 0.80, 0], [104, 0.98, j(2, 0.03)],
+                      [142, 0.82, 0], [186, 0.96, 0],
+                      [900, 0.90, 0]]);
         }
         if (theme === 'arsitek') {
-          /* Arsitek Mainframe: rak server frame
-             tembaga opaque full-width, profil
-             collision full-width juga. */
-          return step(54, [[1.06, 0], [1.06, 0],
-                           [1.06, 0], [1.06, 0]]);
+          /* Arsitek Mainframe: rak server bertingkat
+             bevel, unit beda lebar + geser pusat. */
+          return step(58, [[0.94, 0], [0.80, 0.04],
+                           [0.96, -0.03], [0.84, 0.02],
+                           [0.92, -0.02]]);
         }
         if (theme === 'raja-lantai') {
-          /* Raja Lantai: speaker stack digambar
-             opaque full-width, profil collision
-             full-width juga. */
-          return step(54, [[1.06, 0], [1.06, 0],
-                           [1.06, 0], [1.06, 0]]);
+          /* Raja Lantai: speaker stack meruncing
+             (tapered), kabinet beda lebar bertumpuk. */
+          return variant === 0
+            ? step(66, [[0.78, 0], [0.94, 0.02],
+                        [0.84, -0.03], [0.98, 0],
+                        [0.88, 0.03]])
+            : smooth([[0, 0.62, 0], [40, 0.56, 0],
+                      [78, 0.86, 0], [118, 0.58, 0],
+                      [156, 0.88, 0], [196, 0.60, 0],
+                      [900, 0.66, 0]]);
         }
         if (theme === 'penjaga') {
-          /* Penjaga Puncak: tebing slate digambar
-             opaque full-width, profil collision
-             full-width juga. */
-          return step(54, [[1.06, 0], [1.06, 0],
-                           [1.06, 0], [1.06, 0]]);
+          /* Penjaga Puncak: tebing slate jagged,
+             ujung runcing di tepi celah melebar
+             bergerigi ke pangkal. */
+          return variant === 0
+            ? smooth([[0, 0.38, j(1, 0.05)],
+                      [42, 0.72, j(2, 0.05)],
+                      [88, 0.58, j(3, 0.04)],
+                      [140, 0.90, 0], [210, 0.78, j(4, 0.03)],
+                      [300, 0.98, 0], [900, 0.96, 0]])
+            : smooth([[0, 0.52, j(1, 0.04)],
+                      [52, 0.84, j(2, 0.04)],
+                      [112, 0.68, 0], [190, 0.94, j(3, 0.03)],
+                      [900, 0.92, 0]]);
         }
         if (theme === 'tongkang') {
-          /* Kapten: krat kayu + tiang lentera digambar
-             opaque full-rect selebar ob.w, jadi profil
-             collision HARUS full-width juga. Dulu jatuh
-             ke profil kecap (leher botol 0,34 / gagang
-             sendok 0,34) = visual nabrak tapi collision
-             sempit, hero nembus sisi obstacle. half
-             1,06 mengompensasi inset adil 4px di
-             obstacleHit: tepi collision ~1-2px di
-             dalam tepi visual, tidak ada dinding
-             tak terlihat, tidak ada tembus. */
-          return step(54, [[1.06, 0], [1.06, 0],
-                           [1.06, 0], [1.06, 0]]);
+          /* Kapten Tongkang: krat bertumpuk beda
+             lebar bevel (varian 0) / tiang layar
+             meruncing (varian 1). Profil ini juga
+             collision-nya (inset adil 4px), jadi
+             tidak ada dinding tak terlihat / tembus
+             sisi kayak dulu pas jatuh ke profil kecap. */
+          return variant === 0
+            ? step(60, [[0.92, 0], [0.80, 0.04],
+                        [0.96, -0.03], [0.84, 0.02]])
+            : smooth([[0, 0.56, 0], [44, 0.78, j(1, 0.03)],
+                      [110, 0.68, 0], [190, 0.90, j(2, 0.02)],
+                      [900, 0.88, 0]]);
         }
         if (theme === 'kecap') {
           /* Pabrik Kecap: varian 0 botol Kecap Bango raksasa
@@ -71165,7 +71192,16 @@
                       [140, 0.34, j(2, 0.03)], [260, 0.36, 0],
                       [900, 0.40, 0]]);
         }
-        return smooth([[0, 0.95, 0], [900, 0.95, 0]]);
+        if (theme === 'mythic') {
+          /* Mythic Ambalamuse: kristal data meruncing
+             di tepi celah, faset melebar-menyempit. */
+          return smooth([[0, 0.34, 0], [32, 0.68, 0],
+                         [78, 0.90, j(1, 0.03)],
+                         [136, 0.72, 0], [206, 0.92, j(2, 0.02)],
+                         [900, 0.94, 0]]);
+        }
+        return smooth([[0, 0.72, 0], [60, 0.92, 0],
+                       [160, 0.84, 0], [900, 0.94, 0]]);
       }
 
       /* {half, center} pada jarak d dari tepi celah */
@@ -71259,9 +71295,28 @@
         ctx.moveTo(left[0][0], left[0][1]);
         var i;
         if (prof.kind === 'step') {
-          for (i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
-          for (i = right.length - 1; i >= 0; i--) {
-            ctx.lineTo(right[i][0], right[i][1]);
+          /* sudut undakan di-BEVEL (potong sudut 4px =
+             inset adil collision): speaker/rak/monitor
+             kebaca benda berfaset, bukan kotak tajam,
+             dan bevel tidak pernah keluar hitbox. */
+          var poly = left.concat(right.slice().reverse());
+          var np = poly.length;
+          for (i = 0; i < np; i++) {
+            var pc = poly[i];
+            var pp = poly[(i + np - 1) % np];
+            var pn = poly[(i + 1) % np];
+            var dpx = pc[0] - pp[0], dpy = pc[1] - pp[1];
+            var dnx = pn[0] - pc[0], dny = pn[1] - pc[1];
+            var lp = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
+            var ln = Math.sqrt(dnx * dnx + dny * dny) || 1;
+            var cut = Math.min(4, lp * 0.45, ln * 0.45);
+            var ax = pc[0] - dpx / lp * cut;
+            var ay = pc[1] - dpy / lp * cut;
+            var bx = pc[0] + dnx / ln * cut;
+            var by = pc[1] + dny / ln * cut;
+            if (i === 0) ctx.moveTo(ax, ay);
+            else ctx.lineTo(ax, ay);
+            ctx.lineTo(bx, by);
           }
         } else {
           for (i = 1; i < left.length - 1; i++) {
@@ -71300,8 +71355,8 @@
           if (halfPx < 1.5) continue;
           var centerX = ob.x + ob.w / 2 +
             ((pA.center + pM.center + pB.center) / 3) * ob.w;
-          var yA = edgeY + dir * d0; /* flush tepi celah:
-            hitbox = gambar kolom solid */
+          var yA = edgeY + dir * d0; /* flush tepi celah,
+            lebar = profil siluet bentuk minus inset adil */
           var yB = edgeY + dir * d1;
           if (circleRect(cx, cy, r, centerX - halfPx, Math.min(yA, yB),
                          halfPx * 2, Math.abs(yB - yA))) return true;
@@ -71498,11 +71553,10 @@
          terasa hidup & spesial tanpa mengubah hitbox. prox 0..1
          = kedekatan pemain. */
       function drawObstacleOverhang(theme, ob, isTop, prof, prox) {
-        /* DIHAPUS TOTAL redesign kolom solid (build
-           1199): ornamen di luar siluet (rumput/cabang/
+        /* DIHAPUS TOTAL (build 1199, tetap mati di
+           1200): ornamen di luar siluet (rumput/cabang/
            lentera/glow proximity) bikin gambar !=
-           hitbox. Obstacle sekarang kolom solid persis
-           rect. */
+           hitbox bentuk tematik. */
         return;
         var x = ob.x, w = ob.w;
         var edgeY = obstacleEdgeY(ob, isTop);
@@ -72506,10 +72560,10 @@
       /* tepi celah: garis rim terang selebar siluet di d=0 +
          detail cap khas tema — batas hitbox selalu terbaca */
       function drawObstacleCap(theme, ob, isTop, prof, prox) {
-        /* DIHAPUS TOTAL redesign kolom solid (build
-           1199): cap tepi celah nyala/menonjol dibuang
-           semua tema. Tepi celah = ujung kolom solid
-           itu sendiri + strip solid rata di
+        /* DIHAPUS TOTAL (build 1199, tetap mati di
+           1200): cap tepi celah nyala/menonjol dibuang
+           semua tema. Tepi celah = ujung siluet bentuk
+           itu sendiri + strip solid di
            drawObstacleLive. */
         return;
         var x = ob.x, w = ob.w;
@@ -72964,19 +73018,24 @@
       }
 
       function drawObstacleLive(ob, isTop) {
-        /* BUILD 1199 REDESIGN OBSTACLE KOLOM SOLID
-           SEMUA TEMA (Kathleen 2026-12-18, port dari
-           playtest atas approve publish; Iwak Kapten
-           Samudra TIDAK ikut). Wrapper cache
-           drawObstacle + bake tetap seperti build
-           1186/1198, yang berubah gambar live-nya:
-           kolom solid flat geometric persis rect
-           hitbox, art tematik di dalamnya
-           (drawObstacleThemed), strip tepi celah
-           solid rata. Tanpa garis grid hitam,
-           outline, bayangan offset, glow/halo,
-           cap menonjol, ornamen luar siluet.
-           Efek world tetap MATI (WORLD_FX_OFF). */
+        /* BUILD 1200 OBSTACLE BENTUK TEMATIK PSEUDO-3D
+           SEMUA TEMA (Kathleen 2026-12-18 "benerin build
+           real skrg": kolom kotak 1199 SALAH publish tanpa
+           acc bentuk; bentuk siluet organik dari playtest
+           diport persis ke real, Iwak Samudra + Bos TIDAK
+           ikut). Siluet per tema dari obstacleProfile
+           (karang/bambu/nisan arch/speaker taper/rak
+           bevel/awan puff/tebing jagged/monitor trapezoid/
+           reed bundle/botol/kristal/dst), art tematik
+           di-clip siluet, tiga bidang pseudo-3D di dalam
+           siluet: atas paling terang, kanan sedang, kiri
+           paling gelap. Tanpa garis grid hitam, outline,
+           bayangan offset/shadowBlur, glow/halo, cap
+           menonjol/nyala, ornamen luar siluet. Satu profil
+           menggerakkan gambar DAN collision (hitbox di
+           dalam siluet, inset adil 4px). Wrapper cache
+           drawObstacle + bake anti-lag 1186/1198 tetap,
+           efek world tetap MATI (WORLD_FX_OFF). */
         var ox = ob.x, ow = ob.w;
         var oEdge = obstacleEdgeY(ob, isTop);
         var oy0 = isTop ? -26 : oEdge;
@@ -72989,10 +73048,10 @@
            tiap tema satu keluarga hue + shade variants
            deep/mid/lite + satu accent kontras + edge
            terang buat tepi celah. Flat geometric:
-           solid fills, no strokes, silhouette kolom
-           dulu baru emblem tematik solid di dalamnya.
+           solid fills, no strokes, siluet organik
+            dulu baru art tematik solid di dalamnya.
            Background world lebih desaturasi/gelap dari
-           kolom, jadi obstacle pop tanpa outline. */
+            obstacle, jadi bentuknya pop tanpa outline. */
         var oPal = {
           penjaga: ['#2c3840', '#42525e', '#5f7482', '#d95d28', '#e8f2f8'],
           'raja-lantai': ['#1d0b33', '#33124f', '#4d2470', '#ff2e88', '#ffd166'],
@@ -73024,41 +73083,52 @@
           istana: ['#2a060d', '#57101e', '#7d2438', '#ffd166', '#ffe9b8']
         }[oTheme] || ['#1c2733', '#26313d', '#3a4a5c', '#f5c86b', '#e8f2f8'];
         /* oPal = [deep, mid, lite, accent, edge] */
+        /* Tiga bidang pseudo-3D DI DALAM siluet
+           organik: bidang kiri/kanan adalah pita
+           ngikutin tepi siluet hasil sampling profil
+           (bukan jajar genjang rect), cap atas pita
+           di dekat tepi celah ngikutin lebar ujung
+           bentuknya. Urutan terang-gelap konsisten:
+           atas paling terang, kanan sedang, kiri
+           paling gelap. */
+        var oDir2 = isTop ? -1 : 1;
+        var oProf = obstacleProfile(oTheme,
+          obstacleVariantOf(ob, isTop), isTop,
+          obstacleSeedOf(ob, isTop));
+        var oDMax = Math.max(6, isTop ? oEdge - oy0
+                                      : oy1 - oEdge);
+        function oEdgeAt(d) {
+          var pp = profileAt(oProf, d);
+          var cx = ox + ow / 2 + pp.center * ow;
+          var hp = pp.half * ow / 2;
+          return { l: cx - hp, r: cx + hp, cx: cx,
+                   y: oEdge + oDir2 * d };
+        }
+        function oFace(pts, fill) {
+          if (pts.length < 3) return;
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (var pi = 1; pi < pts.length; pi++) {
+            ctx.lineTo(pts[pi][0], pts[pi][1]);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(ox, oy0, ow, oh);
+        silhouettePath(ob, isTop, oProf, 0);
         ctx.clip();
-        /* silhouette kolom: base mid solid, facet
-           deep diagonal kanan, facet lite kiri —
-           flat geometric shade variants, tanpa
-           gradien lembut/outline/shadow */
+        /* base solid warna tema di belakang art
+           tematik, terpotong siluet organik */
         ctx.fillStyle = oPal[1];
-        ctx.fillRect(ox, oy0, ow, oh);
-        ctx.fillStyle = oPal[0];
-        ctx.beginPath();
-        ctx.moveTo(ox + ow * 0.68, oy0);
-        ctx.lineTo(ox + ow, oy0);
-        ctx.lineTo(ox + ow, oy1);
-        ctx.lineTo(ox + ow * 0.52, oy1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = oPal[2];
-        ctx.beginPath();
-        ctx.moveTo(ox, oy0);
-        ctx.lineTo(ox + ow * 0.20, oy0);
-        ctx.lineTo(ox + ow * 0.10, oy1);
-        ctx.lineTo(ox, oy1);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(ox - 4, oy0, ow + 8, oh);
         drawObstacleThemed(ob, isTop);
         /* emblem flat solid buat tema yang art-nya
-           polos di badan kolom (silhouette + accent,
-           no strokes): chevron merah-putih upacara,
-           kristal berlian Legend */
+           polos di badan (chevron upacara, kristal
+           Legend), ikut terpotong siluet */
         if (oTheme === 'ceremony' || oTheme === 'legend') {
-          var oDir = isTop ? -1 : 1;
           for (var od = 54; od < oh; od += 96) {
-            var oy = oEdge + oDir * od;
+            var oy = oEdge + oDir2 * od;
             if (oTheme === 'ceremony') {
               ctx.fillStyle = oPal[3];
               ctx.beginPath();
@@ -73095,9 +73165,42 @@
             }
           }
         }
-        /* strip tepi celah solid rata di dalam rect */
+        /* bidang KIRI paling gelap + KANAN sedang:
+           pita selebar ~20% badan ngikutin tepi
+           siluet tiap 16px */
+        var oLeft = [], oLeftIn = [];
+        var oRightIn = [], oRight = [];
+        for (var fd = 0; fd <= oDMax + 16; fd += 16) {
+          var fe = oEdgeAt(Math.min(fd, oDMax));
+          var fw = clamp((fe.r - fe.l) * 0.20, 5, 16);
+          oLeft.push([fe.l, fe.y]);
+          oLeftIn.push([fe.l + fw, fe.y]);
+          oRightIn.push([fe.r - fw, fe.y]);
+          oRight.push([fe.r, fe.y]);
+          if (fd >= oDMax) break;
+        }
+        oFace(oLeft.concat(oLeftIn.reverse()),
+              'rgba(0,0,0,0.30)');
+        oFace(oRightIn.concat(oRight.reverse()),
+              'rgba(255,255,255,0.16)');
+        /* bidang ATAS paling terang: cap ngikutin
+           bentuk ujung siluet di tepi celah */
+        var oCapD = Math.min(oDMax, clamp(ow * 0.30, 14, 26));
+        var oCapL = [], oCapR = [];
+        for (var cd = 0; cd <= oCapD + 8; cd += 8) {
+          var ce = oEdgeAt(Math.min(cd, oCapD));
+          oCapL.push([ce.l, ce.y]);
+          oCapR.push([ce.r, ce.y]);
+          if (cd >= oCapD) break;
+        }
+        oFace(oCapL.concat(oCapR.reverse()),
+              'rgba(255,255,255,0.24)');
+        /* strip tepi celah solid selebar ujung
+           siluet (bukan selebar rect, bukan nyala) */
+        var oTip = oEdgeAt(0);
         ctx.fillStyle = oPal[4];
-        ctx.fillRect(ox, isTop ? oEdge - 5 : oEdge, ow, 5);
+        ctx.fillRect(oTip.l, isTop ? oEdge - 4 : oEdge,
+                     Math.max(6, oTip.r - oTip.l), 4);
         ctx.restore();
         ctx.globalAlpha = 1;
       }
@@ -76206,13 +76309,15 @@
         drawObstacleCap(theme, ob, isTop, prof, prox);
 
         /* HUKUM OBSTACLE (Kathleen 2026-12-18, build
-           1199): kolom solid flat geometric persis rect
-           hitbox semua tema. JANGAN balikin garis grid
-           hitam, outline badan/blok, bayangan offset/
-           shadowBlur, glow halo/aura siluet/cap nyala,
-           ornamen di luar siluet. Tepi celah kebaca
-           dari ujung kolom + strip solid rata di
-           drawObstacleLive, bukan cap/nyala. */
+           1200): bentuk tematik BUKAN kotak, siluet
+           organik per tema (obstacleProfile) + pseudo-3D
+           tiga muka di drawObstacleLive. JANGAN balikin
+           kolom kotak, garis grid hitam, outline badan/
+           blok, bayangan offset/shadowBlur, glow halo/
+           aura siluet/cap nyala, ornamen di luar siluet.
+           Tepi celah kebaca dari ujung siluet + strip
+           solid selebar ujung bentuk, bukan cap/nyala.
+           Satu profil = gambar + collision. */
       }
 
       /* Iwak Tempe flies outside his lake, so he wears a glass
@@ -96125,9 +96230,9 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
-          '★ BUILD 1199 — REDESIGN OBSTACLE SEMUA TEMA: KOLOM SOLID TEMATIK (perintah Kathleen 2026-12-18 redesign obstacles, diuji di playtest lalu diport ke real atas approve publish; efek world tetap MATI): SEMUA obstacle sekarang kolom solid tematik selebar rect hitbox persis — profil lama pensiun (leher botol sempit, nisan ramping, kristal meruncing, undakan berundak), gambar di-clip persis rect jadi tidak ada yang masuk celah atau keluar sisi, hitbox flush tepi celah = gambar persis, tidak ada dinding tak terlihat atau tembus sisi. Base solid warna tema di belakang art tematik tiap world: speaker-stack Istana Disco Milos LEGEND, rak server Arsitek Mainframe, tiang bambu Ambacong, krat Tongkang Kedelai, awan Penggembala, kristal Legend/Mythic, nisan Ratu Kliwon/Kuburan/Putri Bulan, tulang Gerhana, gerbang kayu+batu kuno Desa Sepuh, hazard+batu Jalan Liar Suki, kukusan Pasar, flange Bengkel, botol+sendok Kecap, monitor+speaker Stream, jendela VM Mesin Pencipta, alang-alang Danau Iwak basic, pilar marmer Istana King Eja, batu dermaga Penjaga Puncak, dan semua tema lain. Strip tepi celah SOLID rata di dalam rect biar celah kebaca di world gelap maupun terang — bukan cap menonjol, bukan nyala.',
-          '★ YANG DIBUANG TOTAL DARI OBSTACLE SEMUA TEMA: garis grid hitam internal (nat horizontal/vertikal antar blok), outline hitam badan/blok/modul, bayangan offset dan shadowBlur siluet, glow halo/aura siluet, cap tepi celah nyala/menonjol, dan ornamen di luar siluet (rumput/cabang/lentera proximity) yang bikin gambar tidak sama dengan hitbox. Bahasa visual barunya flat geometric: solid fills, NO STROKES sama sekali di art obstacle, satu palette per tema (satu keluarga hue dengan shade deep/mid/lite + satu accent kontras + edge terang), silhouette kolom dulu dengan facet shade diagonal flat, baru emblem tematik solid di dalamnya; background world lebih desaturasi/gelap dari kolom jadi obstacle pop tanpa outline. Mekanik skill, cooldown, gravitasi, dan ukuran celah tidak berubah; yang berubah siluet obstacle jadi kolom penuh jadi tepi celah sekarang selebar badan. Cache bake obstacle dan pacing anti-lag build 1186/1198 tetap dipakai, efek world tetap mati, event Ratu Kliwon utuh.',
-          '★ CHANGELOG DIGANTI TOTAL: semua entri APA YG BARU lama dihapus, isinya cuma entri update terbaru build 1199 ini saja secara detail — redesign obstacle kolom solid semua tema, daftar yang dibuang, bahasa visual flat geometric, dan entri ini. Tidak ada entri lama tersisa di bawahnya.',
+          '★ BUILD 1200 — OBSTACLE BENTUK TEMATIK SEMUA TEMA, BUKAN KOTAK LAGI (perintah Kathleen 2026-12-18 "benerin build real skrg": obstacle kolom kotak build 1199 itu salah publish tanpa acc bentuknya, sekarang dibenerin di real pakai bentuk siluet organik yang dibikin di playtest; efek world tetap MATI): SEMUA obstacle sekarang punya BENTUK sendiri per tema, bukan kolom rect — karang bercabang/bongkahan reef, rumpun bambu meruncing + kolom awan puff Penggembala, nisan arch kepala lengkung + gerbang kuburan bertingkat bevel, speaker stack meruncing Raja Lantai Milos LEGEND, rak server bertingkat bevel Arsitek Mainframe, tebing slate jagged ujung runcing Penjaga Puncak, krat bertumpuk beda lebar + tiang layar meruncing Kapten Tongkang, kristal data meruncing Mythic, kristal Legend/Putri Bulan/Kuburan/Istana, botol Kecap, monitor trapezoid Stream, reed bundle Danau, alang-alang, tulang Gerhana, gerbang Desa Sepuh, hazard Jalan Liar, kukusan Pasar, flange Bengkel, dan semua tema lain. Art tematik tiap world tetap sama, sekarang di-clip mengikuti siluet bentuknya; sudut undakan di-bevel 4px biar kebaca benda berfaset, bukan kotak tajam.',
+          '★ PSEUDO-3D TIGA MUKA DI DALAM SILUET: tiap obstacle digambar tiga bidang solid mengikuti tepi bentuknya — bidang ATAS di dekat tepi celah paling terang, bidang KANAN sedang, bidang KIRI paling gelap — pita shading-nya ngikutin sampling profil siluet tiap 16px, jadi volumenya kebaca dari bentuknya sendiri. Strip tepi celah solid selebar UJUNG SILUET (bukan selebar rect, bukan nyala) biar celah tetap kebaca tegas di world gelap maupun terang. Yang tetap DIBUANG TOTAL: garis grid hitam, outline badan/blok, bayangan offset dan shadowBlur, glow halo/aura, cap tepi celah menonjol/nyala, ornamen di luar siluet. Satu profil bentuk menggerakkan gambar DAN collision sekaligus: hitbox selalu di dalam siluet visual dengan inset adil 4px, siluet tidak pernah keluar rect obstacle atau masuk celah melebihi tepi celah — tidak ada dinding tak terlihat, tidak ada tembus sisi. Mekanik skill, cooldown, gravitasi, ukuran celah, cache bake obstacle dan pacing anti-lag build 1186/1198 tidak berubah; efek world tetap mati, event Ratu Kliwon utuh, Iwak Kapten Samudra belum masuk real.',
+          '★ CHANGELOG DIGANTI TOTAL: semua entri APA YG BARU lama dihapus, isinya cuma entri update terbaru build 1200 ini saja secara detail — obstacle bentuk tematik bukan kotak semua tema, pseudo-3D tiga muka, daftar yang tetap dibuang, aturan satu profil gambar+collision, dan entri ini. Tidak ada entri lama tersisa di bawahnya.',
         ];
         /* daftar penuh bisa discroll: tiap item diukur dari
            jumlah baris wrap-nya sendiri, jadi teks panjang
@@ -102514,7 +102619,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1199; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1200; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
