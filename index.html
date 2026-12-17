@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1193 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1194 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8935,7 +8935,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-entrance-death-1193';
+      var BUILD_VERSION = '2026.12.17-idle-showcase-petplay-collect-1194';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -22960,6 +22960,8 @@
                       runMode === 'daily' ? 2 : 1, 'add');
         earnTempe(value);
         sfxCollect();
+        if (typeof collectHopBegin === 'function')
+          collectHopBegin(1.15);
         juice.walletT = 0.34;
         burst(bird.x, bird.y, 14, '#f5c86b', 170, 0.55);
         popups.push({ x: bird.x + 30,
@@ -36270,17 +36272,50 @@
         var petTiltExtra = clamp((petPos.vx || 0) * 0.00018,
                                  -0.12, 0.16) * petSkillK -
                            petTapLag * 0.06;
+        /* PET IDLE PLAY + collect reaction (build 1194):
+           beat main berkala di menu (penuh) + gameplay
+           (redam); countdown/dead/skill-dash tidak
+           diganggu. Collect: pet hop nyusul hero. */
+        var petPlayDx = 0;
+        if (typeof petIdlePlayPose === 'function' &&
+            (state === 'title' || state === 'playing') &&
+            petSkillK <= 0.01 &&
+            !(typeof countdown !== 'undefined' &&
+              countdown && !countdown.go) &&
+            !(pet.id === 'pet-legend-naga' &&
+              legendPetBlendE() > 0.03)) {
+          var petPlayAmp = state === 'title' ? 1 : 0.45;
+          if (pet.id === 'pet-legend-naga')
+            petPlayAmp *= 0.4;
+          var petPlay = petIdlePlayPose(pet.id,
+                                        petPlayAmp);
+          petPlayDx = petPlay.dx * ps;
+          petHopY += petPlay.dy * ps;
+          petTiltExtra += petPlay.tilt;
+          petStretch += petPlay.stretch;
+          if (state === 'playing' &&
+              typeof collectHopPose === 'function') {
+            var petCollect = collectHopPose(0.55,
+              idleFx.collectT - 0.09);
+            petHopY += petCollect.dy * ps * 0.8;
+            petStretch += (petCollect.sy - 1) * 0.7;
+            petTiltExtra += petCollect.rot;
+          }
+        }
         if (sheetFade > 0.01) {
           ctx.save();
-          ctx.translate(petPos.x, petPos.y + petHopY);
+          ctx.translate(petPos.x + petPlayDx,
+                        petPos.y + petHopY);
           ctx.scale(1 - petStretch * 0.72, 1 + petStretch);
-          ctx.translate(-petPos.x, -(petPos.y + petHopY));
+          ctx.translate(-(petPos.x + petPlayDx),
+                        -(petPos.y + petHopY));
           /* Ghost Dragon follow alpha ~70%; pas riding
              (skin varian tanpa sheet) alpha turun ke ~45%
              ikut blend — rider-nya di drawBird */
           var ghostForm = pet.id === 'pet-legend-naga' &&
                           ghostDragonOn();
-          drawPetShape(pet.id, petPos.x, petPos.y + petHopY, ps,
+          drawPetShape(pet.id, petPos.x + petPlayDx,
+                       petPos.y + petHopY, ps,
                        { gold: isGold(pet.id),
                          tilt: petPos.tilt + petTiltExtra,
                          ghost: ghostForm,
@@ -48271,6 +48306,233 @@
           }
         }
         return out;
+      }
+      /* ===== IDLE MENU + SHOWCASE KARAKTER + PET IDLE
+         PLAY + COLLECT HOP (build 1194: port persis dari
+         playtest 2026-12-17 perintah Kathleen "gas";
+         efek world tetap MATI baseline smooth 1188)
+         Satu sistem umum semua hero/skin/pet, pose badan
+         prosedural di atas frame sheet (sheet tetap aktor
+         utama, amplitudo ter-cap anti-pumping/kedip):
+         - IDLE MENU (Beranda): napas ikut profil massa,
+           sway halus, look-around kiri-kanan berkala
+           (badan miring+geser+kompres tipis kayak nengok),
+           blink dip mikro, stretch/yawn sesekali.
+         - SHOWCASE (Karakter): idle di atas + siklus pose
+           11 dtk proud puff -> hop -> lean samping,
+           reset tiap ganti karakter/preview skin.
+         - PET IDLE PLAY: beat main berkala hop+tilt
+           wiggle+stretch, sway nengok hero; menu penuh,
+           gameplay diredam, mati/countdown/skill-travel
+           tidak diganggu (petLife/skill yg pegang).
+         - COLLECT HOP: ambil tempe = squash antisipasi
+           -> hop stretch senang -> landing squash settle,
+           power naik ikut combo/golden; pet hop nyusul
+           0,09 dtk kemudian. Fisika/hitbox/skor/CD utuh.
+         Milos idle amp 0 (dance murni), Ambacong diredam
+         (hop kaku), sheet 0,65, riding nol. */
+      var idleFx = { collectT: 9, collectPower: 1,
+                     showKey: '', showT0: 0 };
+      function idleSeed(id) {
+        var h = 0, str = String(id || '');
+        for (var i = 0; i < str.length; i++)
+          h = (h * 31 + str.charCodeAt(i)) % 997;
+        return h / 997 * 6.283;
+      }
+      function idleSmooth(a, b, x) {
+        var t = clamp((x - a) / Math.max(0.0001, b - a),
+                      0, 1);
+        return t * t * (3 - 2 * t);
+      }
+      /* pulse naik-tahan-turun di dalam satu periode */
+      function idlePulse(x, a, b, c, d) {
+        return idleSmooth(a, b, x) *
+               (1 - idleSmooth(c, d, x));
+      }
+      function idlePoseBase() {
+        return { phase: 'idle', dx: 0, dy: 0, sx: 1,
+                 sy: 1, rot: 0, look: 0, blink: 0 };
+      }
+      function menuIdlePose(c, amp, tOverride) {
+        var pose = idlePoseBase();
+        if (!amp) return pose;
+        var t = (tOverride != null ? tOverride : uiTime) +
+                idleSeed(c && c.id);
+        var w = charWeight(c && c.id);
+        /* napas: dada naik-turun ikut laju massa */
+        var breath = Math.sin(t * w.breath);
+        pose.sy += breath * 0.008;
+        pose.sx -= breath * 0.005;
+        pose.dy -= breath * 0.003;
+        /* sway badan halus, tidak sinkron napas */
+        pose.rot += Math.sin(t * 0.85) * 0.013;
+        pose.dx += Math.sin(t * 0.62 + 1.3) * 0.006;
+        /* look-around 7,2 dtk: nengok kiri, balik,
+           nengok kanan, balik — badan ikut, bukan mata
+           tempelan (tidak ada koordinat mata generik) */
+        var lp = ((t % 7.2) + 7.2) % 7.2;
+        var look = -idlePulse(lp, 1.5, 2.1, 3.1, 3.7) +
+                    idlePulse(lp, 4.5, 5.1, 6.1, 6.7);
+        pose.look = look;
+        pose.rot += look * 0.042;
+        pose.dx += look * 0.016;
+        pose.dy += Math.abs(look) * 0.004;
+        pose.sx -= Math.abs(look) * 0.011;
+        if (Math.abs(look) > 0.55)
+          pose.phase = look < 0 ? 'look-left'
+                                : 'look-right';
+        /* blink dip mikro 3,4 dtk (+ double-blink tiap
+           siklus ke-3): badan turun+kompres sangat tipis
+           0,14 dtk, kebaca kedip tanpa pumping */
+        var bp = ((t % 3.4) + 3.4) % 3.4;
+        var blink = bp < 0.14
+          ? Math.sin(bp / 0.14 * Math.PI) : 0;
+        if (Math.floor(t / 3.4) % 3 === 2 &&
+            bp > 0.22 && bp < 0.36)
+          blink = Math.max(blink,
+            Math.sin((bp - 0.22) / 0.14 * Math.PI));
+        pose.blink = blink;
+        pose.sy -= blink * 0.009;
+        pose.dy += blink * 0.004;
+        /* stretch/yawn sesekali 12,6 dtk: badan
+           memanjang naik lalu settle */
+        var sp = ((t % 12.6) + 12.6) % 12.6;
+        var stretch = idlePulse(sp, 10.7, 11.35, 11.95,
+                                12.55);
+        if (stretch > 0.02) {
+          pose.sy += stretch * 0.026;
+          pose.sx -= stretch * 0.017;
+          pose.dy -= stretch * 0.010;
+          pose.rot -= stretch * 0.020;
+          if (stretch > 0.55) pose.phase = 'stretch';
+        }
+        pose.dx *= amp; pose.dy *= amp;
+        pose.rot *= amp;
+        pose.sx = 1 + (pose.sx - 1) * amp;
+        pose.sy = 1 + (pose.sy - 1) * amp;
+        return pose;
+      }
+      /* SHOWCASE Karakter: siklus pose 11 dtk di atas
+         idle menu, reset pas ganti karakter/preview */
+      function showcasePose(c, previewKey, amp) {
+        var key = (c && c.id) + '|' + (previewKey || '');
+        if (idleFx.showKey !== key) {
+          idleFx.showKey = key;
+          idleFx.showT0 = uiTime;
+        }
+        var pose = menuIdlePose(c, amp);
+        if (!amp) return pose;
+        var tc = ((uiTime - idleFx.showT0) % 11 + 11) % 11;
+        /* proud puff: dada membusung sesaat */
+        var proud = idlePulse(tc, 3.0, 3.5, 4.4, 5.0);
+        if (proud > 0.02) {
+          pose.sx += proud * 0.030 * amp;
+          pose.sy += proud * 0.022 * amp;
+          pose.dy -= proud * 0.008 * amp;
+          pose.rot -= proud * 0.018 * amp;
+          if (proud > 0.55) pose.phase = 'proud';
+        }
+        /* hop kecil: naik stretch, mendarat squash */
+        var ht = (tc - 6.2) / 0.85;
+        if (ht > 0 && ht < 1) {
+          var hop = Math.sin(ht * Math.PI);
+          pose.dy -= hop * 0.055 * amp;
+          pose.sy += hop * 0.030 * amp;
+          pose.sx -= hop * 0.020 * amp;
+          pose.rot += Math.sin(ht * Math.PI * 2) *
+                      0.022 * amp;
+          pose.phase = 'hop';
+        }
+        var land = idlePulse(tc, 7.05, 7.18, 7.42, 7.68);
+        if (land > 0.02) {
+          pose.sy -= land * 0.034 * amp;
+          pose.sx += land * 0.027 * amp;
+          pose.dy += land * 0.010 * amp;
+          if (land > 0.55) pose.phase = 'land';
+        }
+        /* lean samping: pose pamer profil */
+        var lean = idlePulse(tc, 8.4, 9.0, 10.0, 10.6);
+        if (lean > 0.02) {
+          pose.rot += lean * 0.052 * amp;
+          pose.dx += lean * 0.019 * amp;
+          pose.sx -= lean * 0.010 * amp;
+          pose.dy -= lean * 0.005 * amp;
+          if (lean > 0.55) pose.phase = 'lean';
+        }
+        return pose;
+      }
+      /* PET IDLE PLAY: beat main 8,4 dtk (hop+wiggle)
+         + sway nengok; dx/dy fraksi ukuran pet */
+      function petIdlePlayPose(petId, amp, tOverride) {
+        var out = { phase: 'idle', dx: 0, dy: 0,
+                    tilt: 0, stretch: 0 };
+        if (!amp) return out;
+        var t = (tOverride != null ? tOverride : uiTime) +
+                idleSeed(petId);
+        out.dx = Math.sin(t * 0.6) * 0.030;
+        out.tilt = Math.sin(t * 1.7) * 0.030;
+        out.stretch = Math.sin(t * 2.3) * 0.012;
+        out.dy = Math.sin(t * 1.15 + 0.8) * 0.018;
+        var pp = ((t % 8.4) + 8.4) % 8.4;
+        var pt = (pp - 5.6) / 1.15;
+        if (pt > 0 && pt < 1) {
+          var hop = Math.sin(pt * Math.PI);
+          out.dy -= hop * 0.17;
+          out.tilt += Math.sin(pt * Math.PI * 2) * 0.16;
+          out.stretch += hop * 0.07;
+          out.dx += Math.sin(pt * Math.PI) * 0.05;
+          out.phase = 'play-hop';
+        }
+        var pland = idlePulse(pp, 6.75, 6.88, 7.12,
+                              7.38);
+        if (pland > 0.02) {
+          out.stretch -= pland * 0.055;
+          out.dy += pland * 0.02;
+          if (pland > 0.55) out.phase = 'play-land';
+        }
+        out.dx *= amp; out.dy *= amp;
+        out.tilt *= amp; out.stretch *= amp;
+        return out;
+      }
+      /* COLLECT HOP: reaksi ambil tempe, power ikut
+         combo/golden; tOverride buat QA deterministik */
+      function collectHopBegin(power) {
+        idleFx.collectT = 0;
+        idleFx.collectPower =
+          clamp(power || 1, 0.8, 1.6);
+      }
+      function collectHopPose(amp, tOverride,
+                              powerOverride) {
+        var pose = idlePoseBase();
+        pose.phase = 'none';
+        var t = tOverride != null ? tOverride
+                                  : idleFx.collectT;
+        if (!amp || t < 0 || t > 0.58) return pose;
+        var power = powerOverride != null
+          ? powerOverride : idleFx.collectPower;
+        var squashA = t < 0.10
+          ? Math.sin(t / 0.10 * Math.PI) : 0;
+        var hp = clamp((t - 0.07) / 0.34, 0, 1);
+        var hop = (t > 0.07 && t < 0.41)
+          ? Math.sin(hp * Math.PI) : 0;
+        var land = idlePulse(t, 0.41, 0.47, 0.52, 0.58);
+        pose.dy = (-0.050 * hop + 0.012 * squashA +
+                   0.014 * land) * power;
+        pose.sy = 1 + (-0.045 * squashA + 0.040 * hop -
+                       0.040 * land) * power;
+        pose.sx = 1 + (0.036 * squashA - 0.028 * hop +
+                       0.032 * land) * power;
+        pose.rot = Math.sin(clamp(t / 0.55, 0, 1) *
+                   Math.PI * 2) * 0.030 * power *
+                   (1 - clamp(t / 0.55, 0, 1));
+        pose.phase = hop > 0.25 ? 'collect-hop'
+          : land > 0.25 ? 'collect-land'
+          : 'collect-anticipation';
+        pose.dx *= amp; pose.dy *= amp;
+        pose.rot *= amp;
+        pose.sx = 1 + (pose.sx - 1) * amp;
+        pose.sy = 1 + (pose.sy - 1) * amp;
+        return pose;
       }
       /* aksen tematik tiap skin non-LEGEND: bentuk + warna
          dari tema skin-nya sendiri, bukan recolor generik */
@@ -60998,6 +61260,8 @@
                       'add');
         earnTempe(value);
         sfxCollect();
+        if (typeof collectHopBegin === 'function')
+          collectHopBegin(1.15);
         juice.walletT = 0.34;
         burst(bird.x, bird.y, 14, '#ffd166', 170, 0.55);
         popups.push({ x: bird.x + 30,
@@ -65101,6 +65365,8 @@
         var wProf = charWeight(selectedChar.id);
         var springK = wProf.k, springD = wProf.d;
         weightFx.anticipT += dt;
+        if (typeof idleFx !== 'undefined')
+          idleFx.collectT += dt;
         /* follow-through: kecepatan vertikal yg "dirasakan"
            badan mengejar vy asli dgn laju per massa —
            selisihnya jadi rotasi lag di drawBird */
@@ -66183,6 +66449,10 @@
               sfxCollect();
               sfxRarityAccent('collect');
               setExpression('happy', 0.9);
+              if (typeof collectHopBegin === 'function')
+                collectHopBegin(
+                  (1 + Math.min(combo, 10) * 0.04) *
+                  (col.golden || comboDouble ? 1.3 : 1));
               juice.walletT = 0.34;
               if (combo >= 2) juice.comboT = 0.34;
               burst(col.x, col.y, 14, col.golden ? '#ffd166' : selectedChar.accent, 130, 0.55);
@@ -75803,6 +76073,32 @@
           drawY += lifePose.dy * dh * birdScale;
           followRot += lifePose.rot;
         }
+        /* IDLE MENU + COLLECT HOP (build 1194): Beranda
+           napas/sway/look-around/blink/stretch; gameplay
+           hop senang pas ambil tempe. Di atas pose tap/
+           cast/life, ter-cap, riding nol, Milos idle nol
+           (dance murni) collect diredam. */
+        if (typeof menuIdlePose === 'function' &&
+            (state === 'title' || state === 'playing') &&
+            !inVersusDraw) {
+          var idleAmp = (milosFly ? 0
+            : selectedChar.id === 'ambacong' ? 0.45
+            : sheetK < 1 ? 0.65 : 1) * (1 - rideE);
+          var idlePoseDraw = state === 'title'
+            ? menuIdlePose(selectedChar, idleAmp)
+            : collectHopPose(milosFly ? 0.3 * (1 - rideE)
+                                      : idleAmp);
+          if (idlePoseDraw.phase !== 'none') {
+            sx *= idlePoseDraw.sx;
+            sy *= idlePoseDraw.sy;
+            sx = clamp(sx, 0.86, 1.18);
+            sy = clamp(sy, 0.86, 1.18);
+            drawX += idlePoseDraw.dx * dh * birdScale;
+            drawY += idlePoseDraw.dy * dh * birdScale;
+            followRot += idlePoseDraw.rot;
+          }
+        }
+        /* POSE DUDUK: pantat turun nempel pelana di punggung
         /* POSE DUDUK: pantat turun nempel pelana di punggung
            naga (sink ikut blend, jadi naik = melipat duduk
            pelan-pelan, turun = membuka lagi, tanpa loncat) */
@@ -91658,6 +91954,16 @@
             compW = fit.w + petGap + petW;
           }
         }
+        /* SHOWCASE pose cycle (build 1194): idle menu +
+           proud/hop/lean 11 dtk, pivot kaki; preview
+           skin terkunci ikut pamer (redam dikit) */
+        var showAmp = c.id === 'milos' ? 0.3
+          : c.id === 'ambacong' ? 0.45 : 1;
+        if (previewEntry) showAmp *= 0.8;
+        var showPose = (typeof showcasePose ===
+                        'function')
+          ? showcasePose(c, charSkinPreview, showAmp)
+          : { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0 };
         var compX = hero.centerX - compW / 2;
         compX = clamp(compX, hero.x + ui(6),
                       hero.x + hero.w - ui(6) - compW);
@@ -91695,13 +92001,29 @@
                   'legend-hambatuhan-penggembala')) {
             ctx.fillStyle = 'rgba(0,0,0,0.4)';
             ctx.beginPath();
-            ctx.ellipse(compX + compW / 2, feetY,
+            ctx.ellipse(compX + compW / 2 +
+                          showPose.dx * fit.h * 0.6, feetY,
                         Math.min(hero.w * 0.46,
-                                 compW / 2 + ui(16)),
-                        ui(11), 0, 0, Math.PI * 2);
+                                 compW / 2 + ui(16)) *
+                          clamp(1 + showPose.dy * 1.6,
+                                0.82, 1.05),
+                        ui(11) * clamp(1 + showPose.dy * 1.2,
+                                       0.85, 1.03),
+                        0, 0, Math.PI * 2);
             ctx.fill();
           }
         }
+        /* transform showcase satu pivot kaki: hero +
+           helm + aksesoris gerak bareng, kaki nempel
+           lantai elips (hop = kaki lepas, bayangan
+           menyusut di atas) */
+        ctx.save();
+        ctx.translate(charCx + showPose.dx * fit.h,
+                      feetY + bob +
+                      showPose.dy * fit.h);
+        ctx.rotate(showPose.rot);
+        ctx.scale(showPose.sx, showPose.sy);
+        ctx.translate(-charCx, -(feetY + bob));
         if (imgReady(heroImg)) {
           ctx.save();
           /* Putri Bulan tampil (equip/preview): TANPA
@@ -91839,13 +92161,24 @@
             ctx.restore();
           }
         }
+        ctx.restore(); /* showcase transform */
         if (pet) {
           var petBob = Math.sin(uiTime * 2.6) * ui(3);
           var petCx = compX + fit.w + petGap + petW / 2;
+          /* pet idle play di panggung Karakter: beat
+             hop/wiggle sama kayak Beranda */
+          var petShowPlay =
+            (typeof petIdlePlayPose === 'function')
+            ? petIdlePlayPose(pet.id, 1)
+            : { dx: 0, dy: 0, tilt: 0, stretch: 0 };
           ctx.save();
-          ctx.translate(petCx,
-                        feetY - petH / 2 + petBob);
-          ctx.rotate(Math.sin(uiTime * 2.6) * 0.05);
+          ctx.translate(petCx + petShowPlay.dx * petW,
+                        feetY - petH / 2 + petBob +
+                        petShowPlay.dy * petH);
+          ctx.rotate(Math.sin(uiTime * 2.6) * 0.05 +
+                     petShowPlay.tilt);
+          ctx.scale(1 - petShowPlay.stretch * 0.72,
+                    1 + petShowPlay.stretch);
           /* s dari petH yg DIRESERVE komposisi (petH/hk):
              hewan gede naga petH-nya sudah di-compScale
              biar muat stage, s lama dari petRefH mentah
@@ -94121,6 +94454,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1194: idle menu + showcase Karakter + pet idle play + collect hop masuk build real dari playtest (perintah Kathleen "gas") — Beranda hero hidup: napas ikut profil massa, sway halus, look-around nengok kiri-kanan berkala, blink dip mikro, stretch sesekali; panggung KARAKTER siklus pose 11 detik proud puff -> hop kecil mendarat squash -> lean pamer samping, reset tiap ganti karakter/preview skin, bayangan lantai ikut menyusut pas hop; pet idle play beat main berkala hop+wiggle+stretch di Beranda/Karakter penuh, gameplay diredam, tidak ganggu countdown/death/skill-travel; ambil tempe hero hop senang (power naik ikut combo/golden, termasuk tempe digiring Domba/dicolong Tuyul) pet hop nyusul. Milos idle nol (dance murni), Ambacong diredam, riding nol. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics gameplay, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1193: animasi entrance + death semua hero/skin masuk build real dari playtest (perintah Kathleen "gas") — entrance: arrival settle overshoot pas mendarat, anticipation crouch badan turun-mundur sebelum GO, launch stretch overshoot pas GO lalu settle; death: impact recoil, badan memanjang pas tumble jatuh, bounce squash settle tiap mantul lantai (mantul kedua lebih kecil), flop-to-rest sudut badan settle ke posisi rebah. Pet ikut reaksi: crouch+hop sinkron entrance, startle lompat mundur pas hero mati, hover mengelilingi jasad, droop settle di samping. Milos entrance tetap dance murni, Ambacong diredam, riding naga nol. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics gameplay, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1192: animasi skill cast semua hero/skin masuk build real dari playtest (perintah Kathleen "gas") — satu sistem fase buat semua skill: ANTICIPATION badan crouch mundur + mote/arc spin-up mengumpul ke socket logis skill, CAST stretch ke depan-atas + burst streak, HOLD lean ditahan selama efek skill aktif (dibaca dari timer asli tiap skill: fog/dance/gravitasi/kecap/jembatan/defrag/updraft/dst, skill instan pakai durasi profil), RECOVERY settle overshoot pas efek selesai. Profil per skill (timing, amplitudo, socket, warna, bentuk mote): Penjaga UPDRAFT daun dari kincir + label fase di pill area + frame sheet skill retime ke fase, Ratu PANGGILAN KUBURAN, Arsitek DEFRAG, Penggembala JEMBATAN AWAN, Tongkang BANJIR, Gerhana TEBAS, Mythic WORLD REWRITE, basic semua hero; skin murni ikut profil karakternya amplitudo naik tipis ikut rarity. Milos amp 0 dance 8 frame murni tanpa sway prosedural, basic Ambalamuse polos tanpa FX, Ambatron basic sheet saja. Solo + versus/bot/turnamen per lane. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1191: event Ratu Kliwon disiapin dari sekarang (perintah Kathleen) — chip countdown CD hidup di Beranda ngitung mundur ke 18 Des 18.00 WIB, CD habis event otomatis mulai tanpa refresh (banner + tempe x3 + boss Ambacong Raksasa skor 25 di kuburan langsung nyala, tutup 24.00 WIB), preview Ratu di LIST SKIN tetap terkunci sebelum jamnya + CD-nya kelihatan, menang boss pertama langsung panel KLAIM Ratu Kliwon + Tuyul sepaket (run beku, tap KLAIM lanjut main aman, klaim sekali saja). Efek world tetap mati baseline smooth 1188',
@@ -100096,6 +100430,37 @@
             })
           };
         },
+        /* QA IDLE/SHOWCASE/PET-PLAY/COLLECT pose murni
+           deterministik per t (tanpa gameplay) */
+        qaIdleAnim: function (t) {
+          var tt = t || 0;
+          var pet = (typeof activePet === 'function')
+            ? activePet() : null;
+          return {
+            worldFxOff: WORLD_FX_OFF,
+            state: state, charId: selectedChar.id,
+            menu: menuIdlePose(selectedChar, 1, tt),
+            showcaseNow: showcasePose(browseChar(),
+              charSkinPreview, 1),
+            pet: pet ? petIdlePlayPose(pet.id, 1, tt)
+                     : null,
+            petId: pet ? pet.id : null,
+            collect: collectHopPose(1, tt, 1.2),
+            collectT: idleFx.collectT,
+            collectPower: idleFx.collectPower,
+            samples: [0, 1.8, 3.4, 4.8, 6.6, 9.2, 11.2]
+              .map(function (st) {
+                return { t: st,
+                  menu: menuIdlePose(selectedChar, 1,
+                                     st).phase,
+                  pet: pet ? petIdlePlayPose(pet.id, 1,
+                                             st).phase
+                           : null,
+                  collect: collectHopPose(1,
+                    st < 1 ? st : 0.2, 1.2).phase };
+              })
+          };
+        },
         /* QA scene cast hero/skin apa pun deterministik:
            cast skill asli, timer/jam digeser ke fase yg
            diminta, frame dibekukan buat screenshot
@@ -100780,7 +101145,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1193; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1194; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
