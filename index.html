@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1191 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1192 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -8935,7 +8935,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-event-ratu-cd-1191';
+      var BUILD_VERSION = '2026.12.17-skill-cast-1192';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -16457,6 +16457,9 @@
                               ability) ? ability.ambaSkillT : 0;
         var keepRope = (typeof ability !== 'undefined' &&
                         ability) ? ability.rope : null;
+        var keepCastState = (typeof ability !==
+                             'undefined' && ability)
+          ? ability.castState : null;
         var keepVersusCtx = versusDrawCtx;
         var keepExpr = exprKind, keepInvuln = invulnT;
         selectedChar = pl.char;
@@ -16495,6 +16498,10 @@
           ability.tronSkillT = pl.tronSkillT || 0;
           ability.ambaSkillT = pl.ambaSkillT || 0;
           ability.rope = pl.rope || null;
+          /* pose cast + timer skill pemain ini: fase
+             anticipation/cast/hold/recovery lane ini
+             dibaca dari timer aslinya sendiri */
+          ability.castState = pl.castState || null;
         }
         versusDrawCtx = { obstacles: pl.obstacles,
                           laneTop: versusLaneTop(pl),
@@ -16526,6 +16533,7 @@
           ability.tronSkillT = keepTronSkillT;
           ability.ambaSkillT = keepAmbaSkillT;
           ability.rope = keepRope;
+          ability.castState = keepCastState;
         }
         versusDrawCtx = keepVersusCtx;
         exprKind = keepExpr; invulnT = keepInvuln;
@@ -16902,7 +16910,16 @@
           if (pl.kecapT > 0) pl.kecapT -= dt;
             if (pl.jembatanT > 0) pl.jembatanT -= dt;
             if (pl.defragT > 0) pl.defragT -= dt;
-            if (pl.updraftT > 0) pl.updraftT -= dt;
+            if (pl.updraftT > 0) {
+              pl.updraftT -= dt;
+              if (pl.updraftT <= 0) {
+                pl.updraftT = 0;
+                pl.updraftVisT = Math.max(
+                  pl.updraftVisT || 0,
+                  SKILL_CAST_PROFILES.penjagaUpdraft
+                    .recovery);
+              }
+            }
           if (pl.tronSkillT > 0) pl.tronSkillT -= dt;
           if (pl.ambaSkillT > 0) pl.ambaSkillT -= dt;
           if (pl.char.id === 'ambalamuse') {
@@ -17255,6 +17272,9 @@
         withVersusPlayer(pl, function () {
           drawPolishHeroGlow();
           drawBird();
+          if (typeof drawSkillCastFx === 'function')
+            drawSkillCastFx(charDrawW() * birdScale,
+                            charDrawH() * birdScale);
         });
         ctx.globalAlpha = 1;
       }
@@ -17336,7 +17356,13 @@
           drawUpdraftField(pl.updraftX,
             pl.updraftW || 0, laneTop, laneH,
             pl.updraftT, updraftLeftCount(pl),
-            pl.updraftVisT);
+            pl.updraftVisT,
+            (pl.char.id === 'mas-amba' &&
+             typeof penjagaEquipped === 'function' &&
+             penjagaEquipped(pl.char) &&
+             typeof penjagaCastPoseFromState ===
+               'function')
+              ? penjagaCastPoseFromState(pl).label : '');
         }
         drawVersusBird(pl);
         /* 1183: pet bound skin tampil di lane versus
@@ -24871,13 +24897,535 @@
         }
         return e;
       }
+      /* ============================================================
+         SISTEM UMUM ANIMASI SKILL CAST (build 1192: port persis dari playtest, contoh playtest
+         2026-12-17, permintaan Kathleen "contoh animasi
+         skill cast"): satu mesin fase buat semua skill —
+         ANTICIPATION (crouch + sumber efek spin-up) ->
+         CAST (stretch + burst) -> HOLD (lean selama efek
+         skill aktif) -> RECOVERY (settle overshoot pas
+         efek selesai). Profil per skill ngatur timing,
+         amplitudo pose, socket sumber efek, dan warna;
+         mesinnya sendiri tidak tahu karakter apa pun.
+         Contoh pertama: Mas Amba LEGEND Penjaga Puncak
+         UPDRAFT PUNCAK, di-approve Kathleen "ok gas"
+         2026-12-17 lalu diaktifkan SEMUA hero/skin:
+         profil per skill di bawah, pose dibaca dari
+         timer aktif ASLI tiap skill (fogT/danceT/
+         gravT/chargeT/kecapT/dst; skill instan pakai
+         activeDur profil), recovery settle sesudah
+         timer habis. Fisika/hitbox/CD/gravitasi tidak
+         disentuh; efek world tetap MATI, yang bergerak
+         cuma badan hero + FX tipis dari socket logis
+         skill-nya. */
+      /* Profil per skill (approve contoh Kathleen
+         2026-12-17 "ok gas": sistem diaktifkan SEMUA
+         hero/skin). amp = amplitudo pose badan,
+         holdAmp = redaman lean selama HOLD panjang,
+         socket = sumber logis efek (relatif dw/dh),
+         timer = field timer aktif ASLI skill di aktor
+         (ability solo / pl versus); timer null =
+         skill instan tanpa timer aktif, activeDur =
+         durasi pose cast-nya. Skin murni (tanpa skill
+         baru) ikut profil skill karakternya, amp naik
+         tipis ikut rarity skin. */
+      var SKILL_CAST_PROFILES = {
+        penjagaUpdraft: {
+          anticipation: 0.24, castEnd: 1.02,
+          holdSheetEnd: 1.30, recovery: 0.55, amp: 1,
+          socketX: -0.30, socketY: -0.39, shape: 'leaf',
+          timer: 'updraftT', activeDur: 5,
+          cols: ['#7ac74f', '#4e9a3d', '#a5d66d',
+                 '#f2e8c9', '#ffffff']
+        },
+        ambalamuseCtrlz: {
+          anticipation: 0.18, castEnd: 0.62,
+          recovery: 0.45, amp: 0.8, holdAmp: 0.7,
+          socketX: 0.18, socketY: -0.05, shape: 'ring',
+          timer: null, activeDur: 0.95,
+          cols: ['#2dd4bf', '#a7f3ea', '#ffffff']
+        },
+        ambalamuseMythic: {
+          anticipation: 0.22, castEnd: 0.95,
+          recovery: 0.55, amp: 1, holdAmp: 0.75,
+          socketX: 0.22, socketY: -0.08, shape: 'mandala',
+          timer: null, activeDur: 1.7,
+          cols: ['#67e8f9', '#a78bfa', '#ffffff']
+        },
+        iwakBubble: {
+          anticipation: 0.20, castEnd: 0.70,
+          recovery: 0.50, amp: 0.85, holdAmp: 0.7,
+          socketX: 0.34, socketY: -0.02, shape: 'bubble',
+          timer: null, activeDur: 1.15,
+          cols: ['#67e8f9', '#bae6fd', '#ffffff']
+        },
+        ambacongTeleport: {
+          anticipation: 0.16, castEnd: 0.52,
+          recovery: 0.45, amp: 0.4, holdAmp: 0.6,
+          socketX: 0, socketY: -0.30, shape: 'ring',
+          timer: null, activeDur: 0.9,
+          cols: ['#9be15d', '#d9f99d', '#ffffff']
+        },
+        kingFuadAfterburner: {
+          anticipation: 0.18, castEnd: 0.66,
+          recovery: 0.50, amp: 1, holdAmp: 0.8,
+          socketX: -0.36, socketY: 0.08, shape: 'flame',
+          timer: 'afterburnerT', activeDur: 4,
+          cols: ['#e84393', '#ff8c42', '#ffd166']
+        },
+        ambalanakFog: {
+          anticipation: 0.24, castEnd: 0.85,
+          recovery: 0.55, amp: 0.9, holdAmp: 0.6,
+          socketX: 0.30, socketY: -0.12, shape: 'mist',
+          timer: 'fogT', activeDur: 3,
+          cols: ['#c792ea', '#e9d5ff', '#ffffff']
+        },
+        ratuPanggilan: {
+          anticipation: 0.30, castEnd: 1.15,
+          recovery: 0.60, amp: 1, holdAmp: 0.65,
+          socketX: 0.36, socketY: -0.18, shape: 'mist',
+          timer: 'fogT', activeDur: 3,
+          cols: ['#a855f7', '#5eead4', '#f5f3ff']
+        },
+        ambatronShield: {
+          anticipation: 0.20, castEnd: 0.72,
+          recovery: 0.45, amp: 0.55, holdAmp: 0.7,
+          socketX: 0.16, socketY: -0.04, shape: 'hex',
+          timer: 'tronSkillT', activeDur: 0.96,
+          cols: ['#38bdf8', '#bae6fd', '#ffffff']
+        },
+        arsitekDefrag: {
+          anticipation: 0.26, castEnd: 1.00,
+          recovery: 0.55, amp: 0.8, holdAmp: 0.6,
+          socketX: 0.20, socketY: -0.34, shape: 'data',
+          timer: 'defragT', activeDur: 4.2,
+          cols: ['#67e8f9', '#d9a93b', '#ffffff']
+        },
+        hambaCahaya: {
+          anticipation: 0.26, castEnd: 0.90,
+          recovery: 0.55, amp: 0.85, holdAmp: 0.6,
+          socketX: 0.34, socketY: -0.30, shape: 'ray',
+          timer: 'slowT', activeDur: 3,
+          cols: ['#ffe9b8', '#f5c542', '#ffffff']
+        },
+        penggembalaJembatan: {
+          anticipation: 0.26, castEnd: 0.95,
+          recovery: 0.55, amp: 0.9, holdAmp: 0.65,
+          socketX: 0.36, socketY: -0.32, shape: 'cloud',
+          timer: 'jembatanT', activeDur: 3.2,
+          cols: ['#7dd3fc', '#e0f2fe', '#ffffff']
+        },
+        masAmbaTali: {
+          anticipation: 0.16, castEnd: 0.55,
+          recovery: 0.45, amp: 0.9, holdAmp: 0.85,
+          socketX: 0.34, socketY: -0.10, shape: 'rope',
+          timer: 'rope', activeDur: 1.2,
+          cols: ['#8bc34a', '#cbb590', '#ffffff']
+        },
+        lordRezaMute: {
+          anticipation: 0.18, castEnd: 0.66,
+          recovery: 0.50, amp: 0.8, holdAmp: 0.7,
+          socketX: 0.36, socketY: -0.14, shape: 'ring',
+          timer: 'rezaStopT', activeDur: 1.2,
+          cols: ['#c084fc', '#f472b6', '#ffffff']
+        },
+        milosDance: {
+          /* badan amp 0: dance 8 frame murni, tidak ada
+             sway/tilt prosedural (aturan Kathleen);
+             fase cast cuma not dari socket + lean nol */
+          anticipation: 0.20, castEnd: 0.70,
+          recovery: 0.50, amp: 0, holdAmp: 0,
+          socketX: -0.30, socketY: -0.30, shape: 'note',
+          timer: 'danceT', activeDur: 4,
+          cols: ['#ff4757', '#ffa502', '#ffffff']
+        },
+        sukiCharge: {
+          anticipation: 0.22, castEnd: 0.80,
+          recovery: 0.55, amp: 0.9, holdAmp: 0.85,
+          socketX: 0.40, socketY: -0.16, shape: 'flame',
+          timer: 'chargeT', activeDur: 1.4,
+          cols: ['#38bdf8', '#ffd166', '#ffffff']
+        },
+        gerhanaTebas: {
+          anticipation: 0.20, castEnd: 0.75,
+          recovery: 0.55, amp: 1, holdAmp: 0.85,
+          socketX: 0.42, socketY: -0.20, shape: 'slash',
+          timer: 'chargeT', activeDur: 3,
+          cols: ['#ff2e2e', '#ff8c42', '#ffffff']
+        },
+        sepuhGravitasi: {
+          anticipation: 0.30, castEnd: 1.05,
+          recovery: 0.60, amp: 0.85, holdAmp: 0.55,
+          socketX: 0.38, socketY: -0.10, shape: 'ring',
+          timer: 'gravT', activeDur: 5,
+          cols: ['#a855f7', '#d9a93b', '#ffffff']
+        },
+        rezaKecapSiram: {
+          anticipation: 0.20, castEnd: 0.80,
+          recovery: 0.50, amp: 0.95, holdAmp: 0.8,
+          socketX: 0.36, socketY: -0.14, shape: 'spray',
+          timer: 'kecapT', activeDur: 3.6,
+          cols: ['#14b8a6', '#7c4a21', '#f5b301']
+        },
+        tongkangBanjir: {
+          anticipation: 0.24, castEnd: 0.95,
+          recovery: 0.55, amp: 1, holdAmp: 0.8,
+          socketX: -0.28, socketY: -0.34, shape: 'spray',
+          timer: 'kecapT', activeDur: 3.6,
+          cols: ['#f5b301', '#7c4a21', '#14b8a6']
+        },
+        bangLasoLas: {
+          anticipation: 0.16, castEnd: 0.50,
+          recovery: 0.45, amp: 1, holdAmp: 0.8,
+          socketX: 0.44, socketY: -0.08, shape: 'flame',
+          timer: 'lasoT', activeDur: 0.55,
+          cols: ['#ff8c42', '#ffd166', '#fff3c4']
+        },
+        mangKetelUap: {
+          anticipation: 0.18, castEnd: 0.55,
+          recovery: 0.45, amp: 0.95, holdAmp: 0.8,
+          socketX: 0.42, socketY: -0.18, shape: 'steam',
+          timer: 'ketelT', activeDur: 0.55,
+          cols: ['#14b8a6', '#99f6e4', '#ffffff']
+        }
+      };
+      function skillCastEaseOut(t) {
+        t = clamp(t, 0, 1);
+        return 1 - Math.pow(1 - t, 3);
+      }
+      /* skala amplitudo profil: amp 1 = contoh Penjaga
+         persis; Milos amp 0 (dance murni frame), pocong
+         diredam (hop kaku), HOLD panjang diredam
+         holdAmp biar lean tidak ditahan penuh 3-5 dtk. */
+      function skillCastScalePose(pose, profile) {
+        var amp = profile.amp == null ? 1 : profile.amp;
+        if (pose.phase === 'hold' &&
+            profile.holdAmp != null) amp *= profile.holdAmp;
+        pose.dx *= amp; pose.dy *= amp; pose.rot *= amp;
+        pose.sx = 1 + (pose.sx - 1) * amp;
+        pose.sy = 1 + (pose.sy - 1) * amp;
+        return pose;
+      }
+      function skillCastIdlePose() {
+        return { phase: 'idle', label: '', progress: 0,
+                 elapsed: 0, recoveryElapsed: 0,
+                 crouch: 0, stretch: 0, hold: 0,
+                 settle: 0, spin: 0, burst: 0,
+                 dx: 0, dy: 0, sx: 1, sy: 1, rot: 0 };
+      }
+      /* pose murni dari (profil, elapsed aktif, sisa
+         recovery): bisa diuji QA tanpa gameplay, dan
+         profil hero lain tinggal nambah entri baru. */
+      function skillCastPose(profile, elapsed, active,
+                             recoveryElapsed, now) {
+        var pose = skillCastIdlePose();
+        pose.elapsed = Math.max(0, elapsed || 0);
+        pose.recoveryElapsed =
+          Math.max(0, recoveryElapsed || 0);
+        var t = pose.elapsed;
+        if (active && t < profile.anticipation) {
+          /* ANTICIPATION: badan crouch mundur menyerap
+             tenaga, kincir spin-up makin cepat (spin
+             kuadrat = akselerasi kerasa), daun mengumpul
+             ke socket sebelum dilepas. */
+          var ap = clamp(t / profile.anticipation, 0, 1);
+          var crouch = skillCastEaseOut(ap);
+          pose.phase = 'anticipation';
+          pose.label = 'ANTICIPATION';
+          pose.progress = ap;
+          pose.crouch = crouch;
+          pose.spin = ap * ap;
+          pose.dx = -0.024 * crouch;
+          pose.dy = 0.048 * crouch;
+          pose.sx = 1 + 0.058 * crouch;
+          pose.sy = 1 - 0.075 * crouch;
+          pose.rot = -0.065 * crouch;
+          return skillCastScalePose(pose, profile);
+        }
+        if (active && t < profile.castEnd) {
+          /* CAST: crouch dilepas, badan stretch ke
+             depan-atas, burst daun puncak di tengah
+             fase pas tornado sheet paling besar, lalu
+             mendarat ke lean HOLD tanpa loncat. */
+          var cq = clamp((t - profile.anticipation) /
+            Math.max(0.01,
+              profile.castEnd - profile.anticipation),
+            0, 1);
+          var holdIn = skillCastEaseOut(cq);
+          var crouchOut = 1 - skillCastEaseOut(
+            clamp(cq / 0.35, 0, 1));
+          var stretch = Math.pow(
+            Math.sin(cq * Math.PI), 0.8);
+          var burst = Math.sin(
+            clamp(cq / 0.62, 0, 1) * Math.PI);
+          pose.phase = 'cast';
+          pose.label = 'CAST';
+          pose.progress = cq;
+          pose.crouch = crouchOut;
+          pose.stretch = stretch;
+          pose.hold = holdIn;
+          pose.spin = 1;
+          pose.burst = burst;
+          pose.dx = lerp(-0.024, 0.020, holdIn) +
+            0.014 * burst;
+          pose.dy = lerp(0.048, -0.016, holdIn) -
+            0.040 * burst;
+          pose.sx = 1 + 0.058 * crouchOut -
+            0.052 * stretch + 0.006 * holdIn;
+          pose.sy = 1 - 0.075 * crouchOut +
+            0.090 * stretch - 0.004 * holdIn;
+          pose.rot = lerp(-0.065, 0.055, holdIn) +
+            0.040 * burst;
+          return skillCastScalePose(pose, profile);
+        }
+        if (active) {
+          /* HOLD: lean ke depan ditahan selama field
+             aktif, bob/sway tipis ikut angin area.
+             Frame tap/idle tetap jalan di bawah pose
+             ini, jadi hero tetap responsif pas tap. */
+          var sway = Math.sin((now || 0) * 2.7);
+          var bob = Math.sin((now || 0) * 3.4);
+          pose.phase = 'hold';
+          pose.label = 'HOLD';
+          pose.progress = 1;
+          pose.hold = 1;
+          pose.spin = 0.72 + sway * 0.08;
+          pose.dx = 0.020 +
+            Math.sin((now || 0) * 2.2) * 0.004;
+          pose.dy = -0.016 + bob * 0.006;
+          pose.sx = 1.006 + bob * 0.004;
+          pose.sy = 0.996 - bob * 0.004;
+          pose.rot = 0.055 + sway * 0.008;
+          return skillCastScalePose(pose, profile);
+        }
+        if (pose.recoveryElapsed < profile.recovery) {
+          /* RECOVERY: lean dilepas, badan settle
+             overshoot teredam, spin kincir melambat,
+             daun jatuh di sekitar kaki. */
+          var rp = clamp(pose.recoveryElapsed /
+            profile.recovery, 0, 1);
+          var holdOut = 1 - skillCastEaseOut(
+            clamp(rp / 0.45, 0, 1));
+          var settle = Math.sin(rp * Math.PI * 2) *
+            (1 - rp);
+          pose.phase = 'recovery';
+          pose.label = 'RECOVERY';
+          pose.progress = rp;
+          pose.hold = holdOut;
+          pose.settle = settle;
+          pose.spin = Math.pow(1 - rp, 2) * 0.7;
+          pose.dx = 0.020 * holdOut - 0.008 * settle;
+          pose.dy = -0.016 * holdOut +
+            0.020 * Math.sin(rp * Math.PI) *
+              (1 - rp * 0.35);
+          pose.sx = 1 + 0.006 * holdOut +
+            0.020 * settle;
+          pose.sy = 1 - 0.004 * holdOut -
+            0.026 * settle;
+          pose.rot = 0.055 * holdOut - 0.020 * settle;
+          return skillCastScalePose(pose, profile);
+        }
+        return pose;
+      }
+      /* pose dari state field UPDRAFT milik aktor mana
+         pun (solo ability / versus pl): elapsed =
+         durasi field - sisa field, recovery = sisa
+         fade field. Satu jam buat semua permukaan. */
+      function penjagaCastPoseFromState(st) {
+        var profile = SKILL_CAST_PROFILES.penjagaUpdraft;
+        if (!st) return skillCastIdlePose();
+        var active = (st.updraftT || 0) > 0;
+        var elapsed = active
+          ? clamp(UPDRAFT_DUR - st.updraftT,
+                  0, UPDRAFT_DUR)
+          : UPDRAFT_DUR;
+        var recoveryElapsed = (!active &&
+            (st.updraftVisT || 0) > 0)
+          ? clamp(profile.recovery - st.updraftVisT,
+                  0, profile.recovery)
+          : profile.recovery;
+        return skillCastPose(profile, elapsed, active,
+                             recoveryElapsed, time);
+      }
+      function penjagaCastPose() {
+        if (!penjagaEquipped(selectedChar) ||
+            typeof ability === 'undefined' || !ability ||
+            (state !== 'playing' && state !== 'paused' &&
+             state !== 'versus')) {
+          return skillCastIdlePose();
+        }
+        return penjagaCastPoseFromState(ability);
+      }
+      /* ===== AKTIVASI SEMUA HERO/SKIN (approve contoh
+         Kathleen 2026-12-17) =====
+         Kunci profil dari skill yang BENAR-BENAR dipakai
+         skin terpasang; skin murni tanpa skill baru ikut
+         profil karakter, amp naik tipis ikut rarity. */
+      function skillCastKeyFor(c) {
+        if (!c) return 'ambalamuseCtrlz';
+        var id = c.id;
+        if (id === 'ambalanak' &&
+            typeof ratuKliwonEquipped === 'function' &&
+            ratuKliwonEquipped(c)) return 'ratuPanggilan';
+        if (id === 'ambatron' &&
+            typeof arsitekEquipped === 'function' &&
+            arsitekEquipped(c)) return 'arsitekDefrag';
+        if (id === 'mas-amba' &&
+            typeof penjagaEquipped === 'function' &&
+            penjagaEquipped(c)) return 'penjagaUpdraft';
+        if (id === 'hambatuhan' &&
+            typeof penggembalaEquipped === 'function' &&
+            penggembalaEquipped(c))
+          return 'penggembalaJembatan';
+        if (id === 'reza-kecap' &&
+            typeof tongkangEquipped === 'function' &&
+            tongkangEquipped(c)) return 'tongkangBanjir';
+        if (id === 'suki-liar' &&
+            typeof gerhanaEquipped === 'function' &&
+            gerhanaEquipped(c)) return 'gerhanaTebas';
+        if (id === 'ambalamuse' &&
+            typeof mythicEquipped === 'function' &&
+            mythicEquipped(c)) return 'ambalamuseMythic';
+        var base = {
+          'ambalamuse': 'ambalamuseCtrlz',
+          'iwak-tempe': 'iwakBubble',
+          'ambacong': 'ambacongTeleport',
+          'king-fuad': 'kingFuadAfterburner',
+          'ambalanak': 'ambalanakFog',
+          'ambatron': 'ambatronShield',
+          'hambatuhan': 'hambaCahaya',
+          'mas-amba': 'masAmbaTali',
+          'lord-reza': 'lordRezaMute',
+          'milos': 'milosDance',
+          'suki-liar': 'sukiCharge',
+          'sepuh-sakti': 'sepuhGravitasi',
+          'reza-kecap': 'rezaKecapSiram',
+          'bang-laso': 'bangLasoLas',
+          'bang-laso-clone': 'bangLasoLas',
+          'mang-ketel': 'mangKetelUap',
+          'mang-ketel-clone': 'mangKetelUap'
+        };
+        return base[id] || 'ambalamuseCtrlz';
+      }
+      function skillCastProfileFor(c) {
+        var key = skillCastKeyFor(c);
+        var prof = SKILL_CAST_PROFILES[key];
+        var out = Object.assign({}, prof);
+        out.key = key;
+        /* skin murni LEGEND/MYTHIC/EPIK: amplitudo naik
+           tipis, timing/socket/warna tetap skill-nya */
+        try {
+          var v = (typeof variantFor === 'function' && c)
+            ? variantFor(c) : null;
+          if (v && out.amp > 0) {
+            var r = String(v.rarity || '').toLowerCase();
+            if (r === 'mythic') out.amp *= 1.15;
+            else if (r === 'legend') out.amp *= 1.10;
+            else if (r === 'epic' || r === 'epik')
+              out.amp *= 1.05;
+          }
+        } catch (e) { /* profil dasar tetap jalan */ }
+        return out;
+      }
+      /* mulai cast di aktor mana pun (ability solo /
+         pl versus) SESUDAH mekanik skill jalan, jadi
+         timer aktif asli sudah terisi: elapsed dibaca
+         dari sisa timer itu tiap frame, bukan jam
+         animasi sendiri. Skill instan/timer tidak ada
+         di versus = activeDur profil. */
+      function skillCastBegin(actor, c) {
+        if (!actor || !c) return null;
+        var prof = skillCastProfileFor(c);
+        var timerDur = 0;
+        if (prof.timer && prof.timer !== 'rope' &&
+            typeof actor[prof.timer] === 'number' &&
+            actor[prof.timer] > 0) {
+          timerDur = actor[prof.timer];
+        }
+        actor.castState = {
+          key: prof.key, charId: c.id,
+          startT: time, timer: prof.timer,
+          timerDur: timerDur,
+          activeDur: prof.activeDur || 1,
+          recoveryStartT: null
+        };
+        return actor.castState;
+      }
+      function skillCastPoseFor(actor, c) {
+        if (!actor || !c || !actor.castState)
+          return skillCastIdlePose();
+        var cs = actor.castState;
+        if (cs.charId !== c.id) return skillCastIdlePose();
+        /* Penjaga: jalur contoh asli persis (recovery
+           dari updraftVisT), tidak diganti generik */
+        if (cs.key === 'penjagaUpdraft')
+          return penjagaCastPoseFromState(actor);
+        var prof = skillCastProfileFor(c);
+        var active = false, elapsed = 0, recElapsed = 99;
+        if (cs.timer === 'rope') {
+          active = !!actor.rope;
+          elapsed = Math.max(0, time - cs.startT);
+          if (!active) {
+            if (cs.recoveryStartT == null)
+              cs.recoveryStartT = time;
+            recElapsed = Math.max(0,
+              time - cs.recoveryStartT);
+            elapsed = Math.max(elapsed, prof.castEnd);
+          }
+        } else if (cs.timer && cs.timerDur > 0) {
+          var remain = actor[cs.timer];
+          if (typeof remain === 'number' && remain > 0) {
+            active = true;
+            elapsed = clamp(cs.timerDur - remain,
+                            0, cs.timerDur);
+          } else {
+            if (cs.recoveryStartT == null)
+              cs.recoveryStartT = time;
+            recElapsed = Math.max(0,
+              time - cs.recoveryStartT);
+            elapsed = cs.timerDur;
+          }
+        } else {
+          elapsed = Math.max(0, time - cs.startT);
+          active = elapsed < cs.activeDur;
+          if (!active) recElapsed = elapsed - cs.activeDur;
+        }
+        var pose = skillCastPose(prof, elapsed, active,
+                                 recElapsed, time);
+        pose.key = cs.key;
+        pose.profile = prof;
+        return pose;
+      }
+      /* pose cast aktor yang sedang digambar: solo =
+         ability, versus = ability.castState hasil swap
+         withVersusPlayer (state='playing' di lane) */
+      function skillCastCurrentPose() {
+        if (typeof ability === 'undefined' || !ability ||
+            (state !== 'playing' && state !== 'paused' &&
+             state !== 'versus')) {
+          return skillCastIdlePose();
+        }
+        return skillCastPoseFor(ability, selectedChar);
+      }
       function penjagaFrameKind() {
         if (state === 'dead' &&
             !(typeof inVersusDraw !== 'undefined' &&
               inVersusDraw)) return 'death';
-        if (penjagaSkillActive() &&
-            previewNow() - penjagaSkillStart < 1.26)
+        /* frame skill sheet ikut fase cast: anticipation
+           + cast + awal hold pakai frame skill, sesudah
+           itu tap/idle jalan lagi di bawah pose HOLD;
+           recovery sebentar frame 6 sebelum bebas. */
+        var castPose = penjagaCastPose();
+        if (castPose.phase === 'anticipation' ||
+            castPose.phase === 'cast' ||
+            (castPose.phase === 'hold' &&
+             castPose.elapsed <
+               SKILL_CAST_PROFILES.penjagaUpdraft
+                 .holdSheetEnd) ||
+            (castPose.phase === 'recovery' &&
+             castPose.recoveryElapsed < 0.28)) {
           return 'skill';
+        }
         if (penjagaEntranceActive()) return 'entrance';
         if ((state === 'playing' || state === 'paused' ||
              state === 'versus') &&
@@ -24936,8 +25484,16 @@
           img = PENJAGA_DEATH_IMGS[di];
         } else if (kind === 'skill') {
           penjagaWasDead = false;
-          var si = Math.min(5, Math.floor(
-            (previewNow() - penjagaSkillStart) / 0.21));
+          /* retime frame sheet ke fase: 1 anticipation
+             (kincir mulai, pusaran kecil), 2-4 cast
+             (tornado membesar), 5 awal hold (tornado
+             reda), 6 recovery (pusaran hilang). */
+          var castPose2 = penjagaCastPose();
+          var si = castPose2.phase === 'recovery' ? 5
+            : castPose2.elapsed < 0.24 ? 0
+            : castPose2.elapsed < 0.48 ? 1
+            : castPose2.elapsed < 0.72 ? 2
+            : castPose2.elapsed < 1.02 ? 3 : 4;
           img = PENJAGA_SKILL_IMGS[si];
         } else if (kind === 'entrance') {
           penjagaWasDead = false;
@@ -25115,7 +25671,8 @@
         });
         if ((st.updraftPassed || 0) >= UPDRAFT_COVER) {
           st.updraftT = 0;
-          st.updraftVisT = 0.45;
+          st.updraftVisT =
+            SKILL_CAST_PROFILES.penjagaUpdraft.recovery;
         }
       }
       function updraftLeftCount(st) {
@@ -25142,14 +25699,17 @@
          label pill di bawah HUD nunjukin sisa
          rintangan. */
       function drawUpdraftField(cx0, cw, topY, colH,
-                                tLeft, left, visT) {
+                                tLeft, left, visT,
+                                phaseLabel) {
         var active = tLeft > 0;
         var fadeIn = active
           ? clamp((UPDRAFT_DUR - tLeft + 0.35) / 0.35,
                   0, 1) : 1;
         var fadeOut = active
           ? clamp(tLeft / 0.35, 0, 1)
-          : clamp((visT || 0) / 0.45, 0, 1);
+          : clamp((visT || 0) /
+              SKILL_CAST_PROFILES.penjagaUpdraft
+                .recovery, 0, 1);
         var fade = Math.min(fadeIn, fadeOut);
         if (fade <= 0) return;
         var vx0 = Math.max(cx0, -40);
@@ -25367,8 +25927,11 @@
            ~64px), tengah bagian area yg kelihatan,
            nunjukin sisa rintangan yg ketutup */
         var lab = active
-          ? 'UPDRAFT PUNCAK ↑ · ' + left + ' RINTANGAN'
-          : 'UPDRAFT PUNCAK ↑ SELESAI';
+          ? 'UPDRAFT PUNCAK ↑' +
+            (phaseLabel ? ' · ' + phaseLabel : '') +
+            ' · ' + left + ' RINTANGAN'
+          : 'UPDRAFT PUNCAK ↑ · ' +
+            (phaseLabel || 'SELESAI');
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
@@ -25953,8 +26516,301 @@
         ctx.fill();
         ctx.restore();
       }
+      function drawCastLeaf(x, y, size, rot, col, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size, size * 0.46, 0, 0,
+                    Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(46,74,47,0.75)';
+        ctx.lineWidth = Math.max(0.7, size * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(-size * 0.82, size * 0.30);
+        ctx.lineTo(size * 0.82, -size * 0.30);
+        ctx.stroke();
+        ctx.restore();
+      }
+      /* FX cast Penjaga dari socket kincir backpack:
+         anticipation daun mengumpul + arc spin-up,
+         cast burst daun ke depan-atas, hold daun naik
+         tipis, recovery daun jatuh. Deterministik dari
+         fase (tanpa state partikel baru, baseline
+         smooth tetap ringan), bukan efek world. */
+      function drawPenjagaCastFx(dw, dh) {
+        var pose = penjagaCastPose();
+        if (pose.phase === 'idle') return;
+        var profile = SKILL_CAST_PROFILES.penjagaUpdraft;
+        var millX = bird.x + pose.dx * dw +
+          profile.socketX * dw;
+        var millY = bird.y + pose.dy * dh +
+          profile.socketY * dh;
+        var i, seed, ang, rad, lx, ly, size;
+        if (pose.phase === 'anticipation' ||
+            pose.phase === 'cast') {
+          /* arc spin-up kincir: makin cepat + panjang
+             pas anticipation, paling lebar pas burst */
+          for (i = 0; i < 3; i++) {
+            var arcR = dh * (0.105 + i * 0.038) *
+              (1 + pose.burst * 0.35);
+            var arcA = -time * (2 + pose.spin * 11) +
+              i * 2.1;
+            ctx.save();
+            ctx.globalAlpha = (0.22 + pose.spin * 0.55) *
+              (1 - i * 0.18);
+            ctx.strokeStyle = i % 2 ? '#f2e8c9'
+                                    : '#a5d66d';
+            ctx.lineWidth = 2.3 - i * 0.45;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(millX, millY, arcR, arcA,
+                    arcA + 1.05 + pose.spin * 1.75);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        if (pose.phase === 'anticipation') {
+          for (i = 0; i < 10; i++) {
+            seed = hash1(i * 17.3 + 4.1);
+            ang = seed * Math.PI * 2 +
+              time * (3 + pose.spin * 9);
+            rad = dh * (0.23 - pose.progress * 0.085 +
+                        seed * 0.05);
+            lx = millX + Math.cos(ang) * rad;
+            ly = millY + Math.sin(ang) * rad * 0.82;
+            size = dh * (0.016 + seed * 0.012);
+            drawCastLeaf(lx, ly, size, ang + Math.PI / 2,
+              profile.cols[i % profile.cols.length],
+              0.35 + pose.progress * 0.6);
+          }
+        } else if (pose.phase === 'cast') {
+          var q = pose.progress;
+          /* pita angin dari kincir ke arah field */
+          for (i = 0; i < 2; i++) {
+            ctx.save();
+            ctx.globalAlpha = pose.burst * (0.75 - i * 0.22);
+            ctx.strokeStyle = i ? '#a5d66d' : '#f2e8c9';
+            ctx.lineWidth = 2.6 - i * 0.7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(millX, millY + dh * (0.05 + i * 0.10));
+            ctx.quadraticCurveTo(
+              millX + dw * (0.55 + q * 0.45),
+              millY - dh * (0.16 - i * 0.08),
+              millX + dw * (1.05 + q * 0.75),
+              millY + dh * (0.20 + i * 0.16));
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (i = 0; i < 20; i++) {
+            seed = hash1(i * 23.7 + 9.4);
+            ang = -0.4 + seed * Math.PI * 1.55 +
+              q * (2.2 + seed * 2.4);
+            rad = dh * (0.07 + q * (0.24 + seed * 0.20));
+            lx = millX + Math.cos(ang) * rad +
+              q * dh * (0.10 + seed * 0.22);
+            ly = millY + Math.sin(ang) * rad * 0.80 -
+              q * dh * (0.10 + seed * 0.24) +
+              dh * 0.10;
+            size = dh * (0.017 + seed * 0.015) *
+              (1 + pose.burst * 0.35);
+            drawCastLeaf(lx, ly, size,
+              ang + time * (4 + seed * 5),
+              profile.cols[i % profile.cols.length],
+              Math.sin(clamp(q, 0, 1) * Math.PI) * 0.95);
+          }
+        } else if (pose.phase === 'hold') {
+          for (i = 0; i < 8; i++) {
+            seed = hash1(i * 29.1 + 2.7);
+            var cyc = (time * 0.55 + seed) % 1;
+            lx = bird.x - dw * 0.28 + seed * dw * 0.78 +
+              Math.sin(time * 3 + i * 1.7) * dh * 0.025;
+            ly = bird.y + dh * 0.44 - cyc * dh * 0.88;
+            size = dh * (0.014 + seed * 0.010);
+            drawCastLeaf(lx, ly, size,
+              time * (2 + seed * 3) + i,
+              profile.cols[i % profile.cols.length],
+              Math.sin(cyc * Math.PI) * 0.55);
+          }
+        } else if (pose.phase === 'recovery') {
+          var rp2 = pose.progress;
+          for (i = 0; i < 10; i++) {
+            seed = hash1(i * 31.7 + 6.2);
+            lx = bird.x - dw * 0.34 + seed * dw * 0.95 +
+              Math.sin(time * 4 + i * 2.1) * dh * 0.03;
+            ly = bird.y + dh * (0.02 + rp2 * 0.44) +
+              (seed - 0.5) * dh * 0.16;
+            size = dh * (0.015 + seed * 0.011);
+            drawCastLeaf(lx, ly, size,
+              time * (1.5 + seed * 2.5) + i * 1.3,
+              profile.cols[i % profile.cols.length],
+              (1 - rp2) * 0.75);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+      /* FX cast generik semua hero dari socket logis
+         profil: anticipation mote mengumpul ke socket +
+         arc spin-up tipis, cast streak burst ke depan,
+         hold mote naik tipis, recovery mote jatuh.
+         Deterministik dari fase (tanpa state partikel
+         baru, baseline smooth), BUKAN efek world.
+         Penjaga pakai FX daunnya sendiri; basic
+         Ambalamuse polos total tanpa FX; Ambatron
+         non-Arsitek tanpa FX prosedural (sheet saja). */
+      function drawSkillCastFx(dw, dh) {
+        if (state !== 'playing' && state !== 'paused' &&
+            state !== 'versus') return;
+        var pose = skillCastCurrentPose();
+        if (!pose || pose.phase === 'idle' ||
+            pose.key === 'penjagaUpdraft') return;
+        if (typeof ambalamuseBasicPolos === 'function' &&
+            ambalamuseBasicPolos()) return;
+        if (selectedChar.id === 'ambatron' &&
+            pose.key === 'ambatronShield') return;
+        var profile = pose.profile ||
+          skillCastProfileFor(selectedChar);
+        var cols = profile.cols || ['#ffffff'];
+        var sxp = bird.x + pose.dx * dw +
+          profile.socketX * dw;
+        var syp = bird.y + pose.dy * dh +
+          profile.socketY * dh;
+        var i, seed, ang, rad, lx, ly, size;
+        function mote(x, y, r, col, alpha) {
+          ctx.save();
+          ctx.globalAlpha = clamp(alpha, 0, 1);
+          ctx.fillStyle = col;
+          if (profile.shape === 'bubble' ||
+              profile.shape === 'ring' ||
+              profile.shape === 'mandala' ||
+              profile.shape === 'cloud') {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = Math.max(1, r * 0.32);
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (profile.shape === 'data' ||
+                     profile.shape === 'hex') {
+            ctx.beginPath();
+            for (var k = 0; k < 6; k++) {
+              var ha = k * Math.PI / 3 + time * 2;
+              var hx = x + Math.cos(ha) * r;
+              var hy = y + Math.sin(ha) * r;
+              if (k === 0) ctx.moveTo(hx, hy);
+              else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath(); ctx.fill();
+          } else if (profile.shape === 'note') {
+            ctx.font = '700 ' + Math.round(r * 3.2) +
+              'px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('♪', x, y);
+          } else {
+            ctx.beginPath();
+            ctx.ellipse(x, y, r * 1.5, r * 0.62,
+                        -0.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        if (pose.phase === 'anticipation' ||
+            pose.phase === 'cast') {
+          for (i = 0; i < 2; i++) {
+            var arcR = dh * (0.10 + i * 0.04) *
+              (1 + pose.burst * 0.3);
+            var arcA = -time * (2 + pose.spin * 10) +
+              i * 2.4;
+            ctx.save();
+            ctx.globalAlpha = (0.18 + pose.spin * 0.45) *
+              (1 - i * 0.25);
+            ctx.strokeStyle = cols[i % cols.length];
+            ctx.lineWidth = 2 - i * 0.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(sxp, syp, arcR, arcA,
+                    arcA + 1 + pose.spin * 1.6);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        if (pose.phase === 'anticipation') {
+          for (i = 0; i < 9; i++) {
+            seed = hash1(i * 19.7 + 3.3);
+            ang = seed * Math.PI * 2 +
+              time * (3 + pose.spin * 8);
+            rad = dh * (0.22 - pose.progress * 0.08 +
+                        seed * 0.05);
+            mote(sxp + Math.cos(ang) * rad,
+                 syp + Math.sin(ang) * rad * 0.82,
+                 dh * (0.014 + seed * 0.011),
+                 cols[i % cols.length],
+                 0.3 + pose.progress * 0.6);
+          }
+        } else if (pose.phase === 'cast') {
+          var q = pose.progress;
+          for (i = 0; i < 2; i++) {
+            ctx.save();
+            ctx.globalAlpha = pose.burst * (0.6 - i * 0.2);
+            ctx.strokeStyle = cols[i % cols.length];
+            ctx.lineWidth = 2.4 - i * 0.7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(sxp, syp + dh * (0.03 + i * 0.08));
+            ctx.quadraticCurveTo(
+              sxp + dw * (0.5 + q * 0.4),
+              syp - dh * (0.14 - i * 0.07),
+              sxp + dw * (0.95 + q * 0.65),
+              syp + dh * (0.16 + i * 0.13));
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (i = 0; i < 16; i++) {
+            seed = hash1(i * 27.3 + 8.1);
+            ang = -0.5 + seed * Math.PI * 1.5 +
+              q * (2 + seed * 2.2);
+            rad = dh * (0.06 + q * (0.22 + seed * 0.18));
+            size = dh * (0.015 + seed * 0.013) *
+              (1 + pose.burst * 0.3);
+            mote(sxp + Math.cos(ang) * rad +
+                   q * dh * (0.08 + seed * 0.2),
+                 syp + Math.sin(ang) * rad * 0.8 -
+                   q * dh * (0.08 + seed * 0.2) +
+                   dh * 0.08,
+                 size, cols[i % cols.length],
+                 Math.sin(clamp(q, 0, 1) * Math.PI) * 0.9);
+          }
+        } else if (pose.phase === 'hold') {
+          for (i = 0; i < 7; i++) {
+            seed = hash1(i * 31.9 + 5.7);
+            var cyc = (time * 0.5 + seed) % 1;
+            lx = bird.x - dw * 0.26 + seed * dw * 0.72 +
+              Math.sin(time * 3 + i * 1.9) * dh * 0.02;
+            ly = bird.y + dh * 0.42 - cyc * dh * 0.84;
+            mote(lx, ly, dh * (0.012 + seed * 0.009),
+                 cols[i % cols.length],
+                 Math.sin(cyc * Math.PI) * 0.45);
+          }
+        } else if (pose.phase === 'recovery') {
+          var rp3 = pose.progress;
+          for (i = 0; i < 8; i++) {
+            seed = hash1(i * 37.1 + 2.9);
+            lx = bird.x - dw * 0.3 + seed * dw * 0.85 +
+              Math.sin(time * 4 + i * 2.3) * dh * 0.025;
+            ly = bird.y + dh * (0.02 + rp3 * 0.42) +
+              (seed - 0.5) * dh * 0.14;
+            mote(lx, ly, dh * (0.013 + seed * 0.01),
+                 cols[i % cols.length],
+                 (1 - rp3) * 0.65);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
       /* FX depan Penjaga: spiral daun tap dari kincir
-         + area UPDRAFT PUNCAK solo */
+         + area UPDRAFT PUNCAK solo + FX fase cast */
       function drawPenjagaFx() {
         if (!penjagaEquipped(selectedChar)) return;
         if (state !== 'playing' && state !== 'paused' &&
@@ -26002,8 +26858,10 @@
             ability.updraftW || 0,
             0, playH, ability.updraftT,
             updraftLeftCount(ability),
-            ability.updraftVisT);
+            ability.updraftVisT,
+            penjagaCastPose().label);
         }
+        drawPenjagaCastFx(dw, dh);
       }
 
 
@@ -37511,6 +38369,7 @@
         ability.readyFlashT = 0; ability.denyT = 0;
         ability.graceT = 0; ability.lastTapT = -9;
         ability.pressT = 0;
+        ability.castState = null;
         /* CTRL+Z tanpa ghost visual sama sekali (Kathleen:
            ring + label "balik ke sini" + ikon dihapus total;
            ability-nya tetap mundur 2 detik pas tombol ditekan) */
@@ -38374,6 +39233,10 @@
             }
           }
         }
+        /* pose cast semua hero: mulai sesudah mekanik
+           jalan, timer aktif asli jadi jam fasenya */
+        if (typeof skillCastBegin === 'function')
+          skillCastBegin(ability, selectedChar);
         return true;
       }
       function abilityButtonRect() {
@@ -39374,7 +40237,7 @@
         pl.rope = null; pl.ropeRel = null;
         pl.history = []; pl.histT = 0;
         pl.lastTapT = -9; pl.readyFlashT = 0; pl.denyT = 0;
-        pl.pressT = 0;
+        pl.pressT = 0; pl.castState = null;
       }
       /* chip ability versus = tombol beneran (zona tap
          terpisah dari flap lane), geometri satu sumber
@@ -39594,6 +40457,8 @@
             pl.obstacles.splice(pl.obstacles.indexOf(nextOb), 1);
           }
         }
+        if (typeof skillCastBegin === 'function')
+          skillCastBegin(pl, pl.char);
         return true;
       }
 
@@ -64263,6 +65128,15 @@
             ability.updraftT -= dt;
             ability.updraftX -= currentSpeed() * dt;
             updraftStep(ability, obstacles, bird.x);
+            if (ability.updraftT <= 0) {
+              /* field habis waktu: recovery settle +
+                 fade area jalan, bukan hilang mendadak */
+              ability.updraftT = 0;
+              ability.updraftVisT = Math.max(
+                ability.updraftVisT || 0,
+                SKILL_CAST_PROFILES.penjagaUpdraft
+                  .recovery);
+            }
           }
           if (ability.updraftVisT > 0) {
             ability.updraftVisT -= dt;
@@ -74576,6 +75450,29 @@
         var drawX = bird.x, drawY = bird.y +
           (anticip * 0.95 - launchStretch * 0.60) *
           dh * birdScale;
+        /* POSE SKILL CAST semua hero/skin: crouch
+           anticipation -> stretch cast -> lean hold ->
+           settle recovery nempel di atas pose tap yang
+           sudah ada (sheet frame tetap aktor utama,
+           amplitudo per profil ter-cap anti-pumping/
+           kedip; Milos amp 0 dance murni). Riding
+           meredam pose sampai nol kayak pose lain. */
+        var castPoseDraw =
+          typeof skillCastCurrentPose === 'function'
+          ? skillCastCurrentPose() : null;
+        if (castPoseDraw &&
+            castPoseDraw.phase !== 'idle') {
+          var castK = 1 - rideE;
+          sx *= lerp(1, castPoseDraw.sx, castK);
+          sy *= lerp(1, castPoseDraw.sy, castK);
+          sx = clamp(sx, 0.88, 1.16);
+          sy = clamp(sy, 0.88, 1.16);
+          drawX += castPoseDraw.dx * dw * birdScale *
+            castK;
+          drawY += castPoseDraw.dy * dh * birdScale *
+            castK;
+          followRot += castPoseDraw.rot * castK;
+        }
         /* POSE DUDUK: pantat turun nempel pelana di punggung
            naga (sink ikut blend, jadi naik = melipat duduk
            pelan-pelan, turun = membuka lagi, tanpa loncat) */
@@ -92894,6 +93791,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1192: animasi skill cast semua hero/skin masuk build real dari playtest (perintah Kathleen "gas") — satu sistem fase buat semua skill: ANTICIPATION badan crouch mundur + mote/arc spin-up mengumpul ke socket logis skill, CAST stretch ke depan-atas + burst streak, HOLD lean ditahan selama efek skill aktif (dibaca dari timer asli tiap skill: fog/dance/gravitasi/kecap/jembatan/defrag/updraft/dst, skill instan pakai durasi profil), RECOVERY settle overshoot pas efek selesai. Profil per skill (timing, amplitudo, socket, warna, bentuk mote): Penjaga UPDRAFT daun dari kincir + label fase di pill area + frame sheet skill retime ke fase, Ratu PANGGILAN KUBURAN, Arsitek DEFRAG, Penggembala JEMBATAN AWAN, Tongkang BANJIR, Gerhana TEBAS, Mythic WORLD REWRITE, basic semua hero; skin murni ikut profil karakternya amplitudo naik tipis ikut rarity. Milos amp 0 dance 8 frame murni tanpa sway prosedural, basic Ambalamuse polos tanpa FX, Ambatron basic sheet saja. Solo + versus/bot/turnamen per lane. Efek world TETAP MATI baseline smooth 1188, event Ratu countdown + klaim 1191 tidak berubah. Physics, hitbox, gap, skor, cooldown, harga tidak berubah',
           '★ BUILD 1191: event Ratu Kliwon disiapin dari sekarang (perintah Kathleen) — chip countdown CD hidup di Beranda ngitung mundur ke 18 Des 18.00 WIB, CD habis event otomatis mulai tanpa refresh (banner + tempe x3 + boss Ambacong Raksasa skor 25 di kuburan langsung nyala, tutup 24.00 WIB), preview Ratu di LIST SKIN tetap terkunci sebelum jamnya + CD-nya kelihatan, menang boss pertama langsung panel KLAIM Ratu Kliwon + Tuyul sepaket (run beku, tap KLAIM lanjut main aman, klaim sekali saja). Efek world tetap mati baseline smooth 1188',
           '★ BUILD 1190: glow tepi obstacle ga kotak lagi (verdict Kathleen: bentuknya cuma kotak, ga ngikutin obstacle lain, garisnya ganggu) — sekarang garisnya ngikutin siluet asli tiap obstacle: lengkung/undakan/leher botol/kepala nisan keikut persis, memudar tipis masuk badan dekat celah; obstacle full-rect (Tongkang/Arsitek/Penggembala/Penjaga) garisnya nempel tepi badan aslinya; Mythic + VM basic glow-nya dihapus karena modulnya miring-offset ga punya siluet tunggal. Efek world tetap mati, smooth 1188 dipertahankan',
           '★ BUILD 1189: sistem animasi karakter dari playtest masuk build real (perintah Kathleen "gas ke real build") — pose tap 3 fase semua hero/skin (crouch anticipation, launch stretch, settle overshoot) + apex hang di puncak lompatan + lean ikut fase tap, trail ikut kecepatan (makin kencang dunia/vy makin panjang rapat), glow tepi celah obstacle tipis warna tema cuma 2 obstacle terdekat pas hero dekat, pet lebih ekspresif (melesat skill memanjang miring, hop tertinggal sesaat pas hero tap). Efek world TETAP MATI baseline smooth 1188, kode efek world lama tidak dihapus, backup 1187 tetap tersimpan. Physics, hitbox, gap, skor, cooldown, harga tidak berubah',
@@ -95148,6 +96046,9 @@
           drawArsitekFx();
           drawKambingFx();
           drawPenjagaFx();
+          if (typeof drawSkillCastFx === 'function')
+            drawSkillCastFx(charDrawW() * birdScale,
+                            charDrawH() * birdScale);
           }
           drawWorldReactionFront();
         }
@@ -98784,6 +99685,26 @@
               inside: updraftInside(ability, bird.x),
               invulnT: Math.round(invulnT * 10) / 10,
               ready: abilityReady() },
+            castPose: (function () {
+              var cp = penjagaCastPose();
+              function r3(v) {
+                return Math.round(v * 1000) / 1000;
+              }
+              return { phase: cp.phase, label: cp.label,
+                progress: r3(cp.progress),
+                elapsed: r3(cp.elapsed),
+                recoveryElapsed: r3(cp.recoveryElapsed),
+                crouch: r3(cp.crouch),
+                stretch: r3(cp.stretch),
+                hold: r3(cp.hold), settle: r3(cp.settle),
+                spin: r3(cp.spin), burst: r3(cp.burst),
+                dx: r3(cp.dx), dy: r3(cp.dy),
+                sx: r3(cp.sx), sy: r3(cp.sy),
+                rot: r3(cp.rot),
+                profile: Object.assign({},
+                  SKILL_CAST_PROFILES.penjagaUpdraft) };
+            })(),
+            worldFxOff: WORLD_FX_OFF,
             worldName: worldNameFor(selectedChar),
             theme: obstacleThemeNow(),
             bird: { x: Math.round(bird.x),
@@ -98812,6 +99733,237 @@
                 }).length > 0
             } : null
           };
+        },
+        /* QA pose cast murni (sistem umum): fase dari
+           elapsed/recovery tanpa gameplay */
+        qaSkillCastPose: function (elapsed, active,
+                                   recoveryElapsed, key) {
+          var prof = (key && SKILL_CAST_PROFILES[key])
+            ? SKILL_CAST_PROFILES[key]
+            : SKILL_CAST_PROFILES.penjagaUpdraft;
+          return skillCastPose(prof,
+            elapsed || 0, !!active,
+            recoveryElapsed == null ? 99
+                                    : recoveryElapsed,
+            time);
+        },
+        /* QA profil cast semua hero: kunci ter-resolve
+           per karakter + semua profil terdaftar */
+        qaSkillCastProfiles: function () {
+          return {
+            worldFxOff: WORLD_FX_OFF,
+            profiles: Object.keys(SKILL_CAST_PROFILES),
+            byChar: CHARACTERS.map(function (c) {
+              var pr = skillCastProfileFor(c);
+              return { charId: c.id, key: pr.key,
+                anticipation: pr.anticipation,
+                castEnd: pr.castEnd,
+                recovery: pr.recovery, amp: pr.amp,
+                socketX: pr.socketX, socketY: pr.socketY,
+                shape: pr.shape, timer: pr.timer,
+                cols: pr.cols };
+            })
+          };
+        },
+        /* QA scene cast hero/skin apa pun deterministik:
+           cast skill asli, timer/jam digeser ke fase yg
+           diminta, frame dibekukan buat screenshot
+           sequence anticipation/cast/hold/recovery
+           portrait+landscape. Skin opsional di-own+
+           equip dulu (playtest ke-unlock). */
+        qaSkillCastScene: function (charId, phase,
+                                    skinId) {
+          var c = charById(charId) || selectedChar;
+          if (skinId) {
+            gachaState.owned[skinId] = true;
+            gachaState.equip.variantByChar =
+              gachaState.equip.variantByChar || {};
+            gachaState.equip.variantByChar[c.id] = skinId;
+            saveGacha();
+          }
+          selectCharacter(c.id);
+          startPlaying('normal');
+          var gap = currentGap();
+          obstacles = [];
+          for (var i = 0; i < 3; i++) {
+            var o = makeObstacle(
+              W * 0.60 + i * Math.max(190, W * 0.34),
+              playH * (0.46 + i * 0.03), gap);
+            o.topVariant = i % 2;
+            o.botVariant = (i + 1) % 2;
+            o.moveAmp = 0;
+            obstacles.push(o);
+          }
+          countdown = { t: 9, go: true, goT: 0,
+                        lastStep: 3 };
+          birdScale = 1;
+          bird.y = playH * 0.48;
+          bird.vy = 0;
+          bird.angle = 0;
+          bird.squash = 0;
+          bird.squashV = 0;
+          weightFx.anticipT = 9;
+          if (typeof charShow !== 'undefined')
+            charShow.t = -1;
+          if (typeof legendFx !== 'undefined')
+            legendFx.entranceT = -1;
+          banner = null;
+          ability.cd = 0;
+          invulnT = 99;
+          var ok = useAbility();
+          popups = [];
+          countdown = null;
+          activeHint = null;
+          var prof = skillCastProfileFor(selectedChar);
+          var cs = ability.castState;
+          var target = phase === 'cast'
+            ? (prof.anticipation + prof.castEnd) / 2
+            : phase === 'hold' ? prof.castEnd + 0.35
+            : phase === 'recovery' ? -1
+            : prof.anticipation * 0.7;
+          if (ok && cs && prof.key === 'penjagaUpdraft') {
+            if (target >= 0) {
+              ability.updraftT = UPDRAFT_DUR - target;
+              ability.updraftVisT = 0;
+            } else {
+              ability.updraftT = 0;
+              ability.updraftPassed = UPDRAFT_COVER;
+              ability.updraftVisT = prof.recovery - 0.24;
+            }
+          } else if (ok && cs) {
+            if (target >= 0) {
+              if (cs.timer && cs.timer !== 'rope') {
+                /* timer asli digeser: sisa = durasi -
+                   target (durasi diperpanjang cuma di
+                   scene QA beku kalau skill-nya pendek) */
+                cs.timerDur = Math.max(cs.timerDur,
+                                       target + 0.6);
+                ability[cs.timer] =
+                  cs.timerDur - target;
+                cs.recoveryStartT = null;
+              } else {
+                cs.activeDur = Math.max(cs.activeDur,
+                                        target + 0.6);
+                cs.startT = time - target;
+                cs.recoveryStartT = null;
+              }
+            } else {
+              if (cs.timer && cs.timer !== 'rope' &&
+                  cs.timerDur > 0) {
+                ability[cs.timer] = 0;
+                cs.recoveryStartT = time - 0.24;
+              } else {
+                cs.startT = time - cs.activeDur - 0.24;
+                cs.recoveryStartT = time - 0.24;
+                if (cs.timer === 'rope')
+                  ability.rope = null;
+              }
+            }
+          }
+          qaSceneHold = false;
+          qaFrozen = true;
+          var cp = skillCastCurrentPose();
+          return { ok: ok, charId: selectedChar.id,
+                   key: prof.key, phase: cp.phase,
+                   label: cp.label,
+                   elapsed: Math.round(
+                     cp.elapsed * 100) / 100,
+                   recoveryElapsed: Math.round(
+                     cp.recoveryElapsed * 100) / 100,
+                   amp: prof.amp, shape: prof.shape,
+                   timer: prof.timer,
+                   cd: abilityDef().cd,
+                   cdLeft: Math.round(ability.cd * 10) / 10,
+                   worldFxOff: WORLD_FX_OFF,
+                   W: W, playH: Math.round(playH),
+                   drawH: Math.round(charDrawH()) };
+        },
+        /* QA scene cast Penjaga deterministik: 3
+           rintangan di frame, cast UPDRAFT asli, timer
+           field digeser ke fase yg diminta lalu frame
+           dibekukan buat screenshot sequence
+           anticipation/cast/hold/recovery. */
+        qaPenjagaCastScene: function (phase) {
+          selectCharacter('mas-amba');
+          gachaState.equip.variantByChar =
+            gachaState.equip.variantByChar || {};
+          gachaState.owned['legend-mas-amba-penjaga'] =
+            true;
+          gachaState.equip.variantByChar['mas-amba'] =
+            'legend-mas-amba-penjaga';
+          saveGacha();
+          startPlaying('normal');
+          var gap = currentGap();
+          obstacles = [];
+          for (var i = 0; i < 3; i++) {
+            var o = makeObstacle(
+              W * 0.60 + i * Math.max(190, W * 0.34),
+              playH * (0.46 + i * 0.03), gap);
+            o.topVariant = i % 2;
+            o.botVariant = (i + 1) % 2;
+            o.moveAmp = 0;
+            obstacles.push(o);
+          }
+          countdown = { t: 9, go: true, goT: 0,
+                        lastStep: 3 };
+          birdScale = 1;
+          bird.y = playH * 0.48;
+          bird.vy = 0;
+          bird.angle = 0;
+          bird.squash = 0;
+          bird.squashV = 0;
+          weightFx.anticipT = 9;
+          penjagaEntranceStart = -99;
+          if (typeof charShow !== 'undefined') {
+            charShow.t = -1;
+          }
+          if (typeof legendFx !== 'undefined') {
+            legendFx.entranceT = -1;
+          }
+          banner = null;
+          ability.cd = 0;
+          invulnT = 99;
+          var ok = useAbility();
+          popups = [];
+          countdown = null; /* tanpa overlay GO beku */
+          activeHint = null;
+          var target = phase === 'cast' ? 0.62
+            : phase === 'hold' ? 1.65
+            : phase === 'recovery' ? -1 : 0.17;
+          if (ok && target >= 0) {
+            ability.updraftT = UPDRAFT_DUR - target;
+            ability.updraftVisT = 0;
+          } else if (ok) {
+            ability.updraftT = 0;
+            ability.updraftPassed = UPDRAFT_COVER;
+            ability.updraftVisT =
+              SKILL_CAST_PROFILES.penjagaUpdraft
+                .recovery - 0.24;
+          }
+          qaSceneHold = false;
+          qaFrozen = true;
+          var cp = penjagaCastPose();
+          return { ok: ok, phase: cp.phase,
+                   label: cp.label,
+                   elapsed: Math.round(
+                     cp.elapsed * 100) / 100,
+                   recoveryElapsed: Math.round(
+                     cp.recoveryElapsed * 100) / 100,
+                   kind: penjagaFrameKind(),
+                   heroSrc: (function () {
+                     var im = penjagaFrameImg();
+                     return im ? (im.__bakedSrc ||
+                       im.currentSrc || im.src || '')
+                       .split('/').pop() : null;
+                   })(),
+                   updraftT: Math.round(
+                     ability.updraftT * 100) / 100,
+                   updraftVisT: Math.round(
+                     ability.updraftVisT * 100) / 100,
+                   updraftLeft: updraftLeftCount(ability),
+                   worldFxOff: WORLD_FX_OFF,
+                   W: W, playH: Math.round(playH),
+                   drawH: Math.round(charDrawH()) };
         },
         qaPenggembala: function () {
           return { equipped: penggembalaEquipped(selectedChar),
@@ -99297,7 +100449,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1191; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1192; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
