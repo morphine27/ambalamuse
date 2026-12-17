@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1187 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1188 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1489,6 +1489,30 @@
         ctx.drawImage(cache.cv, ob.x - 48, cache.y0 + dy,
                       cache.w, cache.h);
       }
+      /* BUILD 1188 (Kathleen 2026-12-17: "delete semua
+         efek yg ada di semua world, gw mau liat gimana
+         feelnya dimainin" — di REAL, bukan playtest):
+         SEMUA efek ambient world dimatikan — partikel
+         ambient, hujan/kabut/weather, aktor world-life,
+         reactive, foreground parallax, glow/grade world,
+         reaksi world. Art background + lantai tetap
+         digambar tapi jam animasinya dibekukan
+         (worldFxFrozen) jadi flicker/bobbing/twinkle
+         berhenti; parallax scroll gameplay tetap jalan.
+         Efek hero tap/skill/trail/pet + obstacle TIDAK
+         disentuh (kabut skill Ratu/Kuburan + kabut pet
+         Hantu Putih tetap hidup). Backup build 1187
+         tersimpan di luar artifact buat restore.
+         Balikin: WORLD_FX_OFF = false. */
+      var WORLD_FX_OFF = true;
+      function worldFxFrozen(fn) {
+        if (!WORLD_FX_OFF) { fn(); return; }
+        var keepTime = time, keepUiTime = uiTime;
+        time = 40; uiTime = 40;
+        try { fn(); } finally {
+          time = keepTime; uiTime = keepUiTime;
+        }
+      }
       function polishGrade(front) {
         if (W <= 0 || playH <= 0) return;
         var st = polishStyle();
@@ -1517,7 +1541,9 @@
             g.fillStyle = grad;
             g.fillRect(0, 0, w, h);
           });
-        ctx.drawImage(layer, 0, 0, W, playH);
+        if (!WORLD_FX_OFF) {
+          ctx.drawImage(layer, 0, 0, W, playH);
+        }
         if (front && juice.flashT > 0 && juice.flashMax > 0) {
           var fa = clamp(juice.flashT / juice.flashMax, 0, 1);
           ctx.save();
@@ -1626,6 +1652,7 @@
         ctx.restore();
       }
       function drawPolishAmbientBack() {
+        if (WORLD_FX_OFF) return;
         if (W <= 0 || playH <= 0) return;
         polishGrade(false);
         var st = polishStyle();
@@ -1711,7 +1738,7 @@
             !(typeof variantFor === 'function' &&
               variantFor(selectedChar)) &&
             typeof drawHallBackground === 'function') {
-          drawHallBackground();
+          worldFxFrozen(drawHallBackground);
           var hShade = ctx.createLinearGradient(0, 0, 0,
                                                 playH);
           hShade.addColorStop(0, 'rgba(24,18,54,0.34)');
@@ -1731,7 +1758,7 @@
             !(typeof variantFor === 'function' &&
               variantFor(selectedChar)) &&
             typeof drawMountainBackground === 'function') {
-          drawMountainBackground();
+          worldFxFrozen(drawMountainBackground);
           ctx.drawImage(shadeLayer('mythic', [[0, 'rgba(4,24,38,0.34)'], [0.45, 'rgba(4,24,38,0.30)'], [1, 'rgba(3,18,30,0.62)']]),
                         0, 0, W, playH);
           return;
@@ -2797,6 +2824,7 @@
         return worldReaction;
       }
       function drawWorldReactionBack() {
+        if (WORLD_FX_OFF) return;
         if (worldReaction.t >= worldReaction.dur) return;
         var world = worldConfigNow();
         var t = clamp(worldReaction.t / worldReaction.dur, 0, 1);
@@ -2851,6 +2879,7 @@
         ctx.globalAlpha = 1;
       }
       function drawWorldReactionFront() {
+        if (WORLD_FX_OFF) return;
         if (worldReaction.t >= worldReaction.dur) return;
         var t = clamp(worldReaction.t / worldReaction.dur, 0, 1);
         var a = (1 - t) * worldReaction.power;
@@ -8906,7 +8935,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.17-mas-amba-penjaga-1187';
+      var BUILD_VERSION = '2026.12.17-world-fx-off-1188';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -51288,6 +51317,7 @@
          di belakang rintangan: celah tetap terbaca). Semua
          deterministik dari time/bgScroll, tanpa state baru. */
       function drawCharWorldLife() {
+        if (WORLD_FX_OFF) return;
         var theme = selectedChar.theme, i;
         /* RATU KLIWON (Kathleen 2026-12-15): ambient
            Ratu dikunci ke kuburan Kliwon (kelelawar +
@@ -66113,6 +66143,7 @@
 
       /* ---- reactive drawing: back layer (behind obstacles) ---- */
       function drawReactiveBack() {
+        if (WORLD_FX_OFF) return;
         var theme = selectedChar.theme, i;
         if (theme === 'lake') {
           var waterY = playH * 0.74 + 12;
@@ -66345,6 +66376,7 @@
 
       /* ---- reactive drawing: front layer (over the character) ---- */
       function drawReactiveFront() {
+        if (WORLD_FX_OFF) return;
         var theme = selectedChar.theme, i;
         if (theme === 'mountain') {
           for (i = 0; i < passClouds.length; i++) {
@@ -66435,6 +66467,7 @@
       /* foreground parallax: a faster near layer at the frame edges,
          kept low / in the corners so it never hides the gap */
       function drawForegroundParallax() {
+        if (WORLD_FX_OFF) return;
         var theme = selectedChar.theme;
         var spacingF = 190;
         var off = -wrapSpan(bgScroll * 0.88, spacingF);
@@ -76690,6 +76723,7 @@
         ctx.globalAlpha = 1;
       }
       function drawFogBands(yBase, count, alpha, speed) {
+        if (WORLD_FX_OFF) return;
         for (var i = 0; i < count; i++) {
           var fy = yBase - i * Math.max(16, playH * 0.05);
           var fx = wrapSpan(time * (speed + i * 3) + i * W * 0.5, W + 420) - 210;
@@ -77429,6 +77463,7 @@
       }
       /* REWORK WORLD AMBALANAK BASIC + HUJAN (batch 1170, dari playtest) */
       function drawAmbalanakRain(depth, calm) {
+        if (WORLD_FX_OFF) return;
         var lite = (typeof perfScale !== 'undefined' &&
                     perfScale < 0.9);
         var front = depth > 0;
@@ -80673,6 +80708,7 @@
          need no state and survive resize/rotation. Alphas are
          capped low: weather dresses the world, never hides the gap. */
       function drawWeather() {
+        if (WORLD_FX_OFF) return;
         var kind = weatherKind();
         var i, hx, hy, x, y;
         if (kind === 'rain-grave') {
@@ -85767,6 +85803,9 @@
         ctx.globalAlpha = 1;
       }
       function drawBackground() {
+        worldFxFrozen(drawBackgroundInner);
+      }
+      function drawBackgroundInner() {
         if (typeof mythicEquipped === 'function' &&
             mythicEquipped(selectedChar)) {
           drawMythicBackground(); return;
@@ -86219,6 +86258,9 @@
       }
 
       function drawTaskbar() {
+        worldFxFrozen(drawTaskbarWorldInner);
+      }
+      function drawTaskbarWorldInner() {
         /* versus: the floor under the bottom lane is P2's world floor;
            select: P1's once picked */
         if (state === 'versus' && versus) {
@@ -92195,6 +92237,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1188: semua efek world dimatikan di build real (perintah Kathleen buat ngerasain feel-nya) — partikel ambient, hujan/kabut/weather, aktor world-life, reactive, foreground parallax, glow/grade + reaksi world mati di menu, gameplay, versus; art background + lantai tetap tampil tapi animasinya dibekukan, parallax scroll tetap jalan. Efek hero tap/skill/trail/pet + rintangan tidak berubah. Backup 1187 tersimpan buat balikin kapan pun',
           '★ BUILD 1187: MAS AMBA LEGEND PENJAGA PUNCAK RONGAWI masuk game real dari playtest — klaim 2.500 total tempe di LIST SKIN Mas Amba (LEGEND biasa, bukan LIMITED, bukan gacha). Sheet Gemini Kathleen idle 8 + tap ANGIN DAUN PUNCAK 6 spiral daun dari kincir bambu backpack + skill UPDRAFT PUNCAK CD 11 area tornado daun lebar nutup 3 rintangan berikutnya (gravitasi di dalam area 0,65x + tap 0,85x sampai lewat rintangan ke-3 maks 5 detik, chip sisa rintangan, tidak kebal/slow/hancur/melebar, celah tetap) + entrance zipline 6 + death 6 + poster HD + pet eksklusif Kambing Batu Mini TENDANG TEMPE CD 14 lari manjat tepi rintangan nendang tempe bonus ke hero tanpa teleport + world Puncak Rongawi sunrise laut awan rintangan tebing slate + trail daun/edelweiss/kristal salju/pita angin. Tap semua skin LEGEND/MYTHIC dibersihkan: ring/glow/ripple generik basic tidak bocor lagi ke skin tier atas (basic + varian EPIK biasa tidak berubah). Baseline smooth 1186 dipertahankan.',
           '★ BUILD 1186: fix lag + feel aneh build asli/APK (laporan Kathleen: Beranda/Karakter/gameplay tidak smooth, animasi skin ngeframe pas masuk world sebelum cooldown, mati di 2-5 rintangan; playtest smooth). Akarnya jalur packaged, bukan HP: pacing gambar 60fps dulu memacing semua permukaan selamanya (sekarang cuma in-game, menu full-refresh kayak playtest), background solo sekarang lewat cache adaptif yg cuma nyala pas frame terbukti berat (tidak dipaksa di WebView jadi tidak judder 30fps), langkah governor tidak lagi rebake background+obstacle serentak, death set skin besar tidak decode+bake di awal run, run-set skin terpasang resident sejak Beranda, drain bake/decode menu di-throttle, shade menu dari cache. Visual, gap, hitbox, physics tap, cooldown, harga tidak berubah',
           '★ BUILD 1185: fix deskripsi skill kepotong di kartu KARAKTER — tinggi kartu SKILL TAP sekarang dihitung dari jumlah baris deskripsi asli + padding bawah, jadi DEFRAG RONGAWI (dan skill panjang lain: JEMBATAN AWAN, PANGGILAN KUBURAN, SIRAM KECAP) kebaca utuh sampai akhir, panel SKIN/PET/TRAILS di bawahnya kegeser scroll tanpa overlap hero/pet/tombol. Preview karakter terkunci juga dihitung dari baris teks asli. Mekanik DEFRAG/UPS, harga, cooldown tidak berubah',
@@ -94252,16 +94295,16 @@
               browsePenggembala || browseArsitek ||
               browsePenjaga) {
             if (browsePenjaga)
-              drawPenjagaBackground();
+              worldFxFrozen(drawPenjagaBackground);
             else if (browseArsitek)
-              drawArsitekBackground();
+              worldFxFrozen(drawArsitekBackground);
             else if (browsePenggembala)
-              drawPenggembalaBackground();
-            else if (browseTongkang) drawTongkangBackground();
-            else if (browseKecapWarung) drawKecapBackground();
-            else if (browseSukiRoad) drawSukiRoadBackground();
-            else if (browseBasicReza) drawStreamBackground();
-            else drawMountainBackground();
+              worldFxFrozen(drawPenggembalaBackground);
+            else if (browseTongkang) worldFxFrozen(drawTongkangBackground);
+            else if (browseKecapWarung) worldFxFrozen(drawKecapBackground);
+            else if (browseSukiRoad) worldFxFrozen(drawSukiRoadBackground);
+            else if (browseBasicReza) worldFxFrozen(drawStreamBackground);
+            else worldFxFrozen(drawMountainBackground);
             /* 1186: shade menu dari cache layer statis,
                bukan gradient baru + fill full-screen
                tiap frame idle Beranda/Karakter */
@@ -94276,7 +94319,7 @@
             if (!kStops) { kShadeKey = 'amba'; kStops = [[0, 'rgba(10,24,16,0.42)'], [0.45, 'rgba(10,24,16,0.34)'], [1, 'rgba(8,18,12,0.66)']]; }
             ctx.drawImage(shadeLayer('menu:' + kShadeKey, kStops), 0, 0, W, playH);
           } else {
-            drawMenuBackdrop();
+            worldFxFrozen(drawMenuBackdrop);
           }
           drawCharShadow();
         } else {
@@ -98534,7 +98577,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1187; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1188; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
