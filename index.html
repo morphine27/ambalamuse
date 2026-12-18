@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1203 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1204 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -9031,7 +9031,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-ambacong-mythic-penjaga-gerbang-1203';
+      var BUILD_VERSION = '2026.12.18-fix-ikat-gerbang-beranda-1204';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -28618,6 +28618,17 @@
       }
       function drawGerbangFx() {
         if (!gerbangEquipped(selectedChar)) return;
+        /* FIX 1204 (screenshot Kathleen 2026-12-18:
+           "ini bug ya?" skill kelihatan aktif di
+           Beranda): field IKAT GERBANG + cast FX cuma
+           gameplay. Dulu fungsi ini satu-satunya Fx
+           skin TANPA guard state (Penjaga/Samudra/
+           RajaLantai semua punya), jadi timer skill
+           yg beku pas mati/keluar run tetap gambar
+           3 untaian tali merah + lilin + daun +
+           chevron selebar layar di atas Beranda. */
+        if (state !== 'playing' && state !== 'paused' &&
+            state !== 'versus') return;
         if (typeof ability !== 'undefined' && ability &&
             (ability.updraftT > 0 ||
              ability.updraftVisT > 0) &&
@@ -28992,6 +29003,13 @@
       var gerbangTrailSeq = 0;
       function emitGerbangTrail(n, burstMode) {
         if (!gerbangTrailOn()) return;
+        /* FIX 1204: trail Gerbang cuma gameplay
+           (playing/countdown/versus) + preview
+           terkandung (drawTrailLivePreview). Di
+           Beranda/title tidak emit sama sekali,
+           biar partikel pita/lilin/daun tidak
+           melayang di atas teks/kartu menu. */
+        if (state === 'title') return;
         var heroH = charDrawH() * birdScale;
         var heroW = charDrawW() * birdScale;
         var menu = state === 'title' ||
@@ -53375,6 +53393,8 @@
         score = 0; newBest = false;
         obstaclePairSeq = 0;
         obstacles = []; particles = []; binaryTrail = []; bubbles = []; fxTrail = [];
+        trailFx = []; /* FIX 1204: sisa trail run lama
+           tidak bocor ke Beranda/run berikutnya */
         collectibles = []; popups = [];
         runCollected = 0; nyarisCount = 0; gapsToCollectible = 2;
         skinBonusCount = 0;
@@ -53398,6 +53418,12 @@
         kecapAnimReset(); /* urutan tap run lama tidak bocor */
         resetReactive();
         if (toTitle) {
+          /* FIX 1204: cast state skill dibersihkan pas
+             keluar gameplay ke Beranda — timer field
+             (updraftT/updraftVisT/gempaT/dll) cuma
+             berkurang di update playing, jadi tanpa
+             ini dia beku >0 selamanya di menu. */
+          abilityReset();
           state = 'title';
           /* homescreen dibuka: entrance tali Mas Amba
              main sekali lagi sebelum idle */
@@ -55559,6 +55585,14 @@
 
       function die() {
         if (state !== 'playing') return;
+        /* FIX 1204: skill field/cast selesai pas mati;
+           cooldown tetap di-reset startPlaying/
+           abilityReset berikutnya, panel mati tidak
+           ditimpa tali/field skill yg masih aktif. */
+        ability.updraftT = 0; ability.updraftVisT = 0;
+        ability.updraftX = 0; ability.updraftW = 0;
+        ability.gempaT = 0; ability.gempaVisT = 0;
+        ability.castState = null;
         legendPetDismount('mati'); /* turun smooth, bukan hilang */
         countdown = null;
         state = 'dead';
@@ -100660,6 +100694,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1204 — FIX BUG SKILL NYANGKUT DI BERANDA (screenshot Kathleen 2026-12-18 "ini bug ya?"): IKAT GERBANG Ambacong MYTHIC kelihatan aktif di Beranda — 3 untaian tali merah + lilin + daun bambu + chevron emas selebar layar nutupin teks/kartu menu. Akar: drawGerbangFx satu-satunya FX skin tanpa guard state gameplay (Penjaga/Samudra/RajaLantai semua punya) + timer skill beku pas mati/keluar run karena cuma berkurang pas playing + reset ke Beranda tidak bersihin cast state/trail. Fix berlapis: field+cast IKAT GERBANG cuma digambar pas playing/paused/versus, mati langsung matiin field, balik Beranda bersihin semua cast state skill + sisa trail, trail Gerbang tidak emit di Beranda (cuma gameplay + preview terkandung). Skill di gameplay persis sama: CD 11, ikat 3 rintangan, auto-steer, tidak kebal.',
           '★ BUILD 1203 — AMBACONG MYTHIC PENJAGA GERBANG RONGAWI MASUK REAL (perintah Kathleen 2026-12-18 "ok dah perfect, gas ke real", dari playtest yang dia nilai 1000/10): skin MYTHIC baru Ambacong, klaim 5.000 total tempe di LIST SKIN Ambacong (bukan gacha). Sutra ivory bordir emas + armor bambu emerald trim emas + tali merah talisman + permata gerbang bulan, pocong tanpa tangan/kaki, muka ketawa kacamata asli. Sheet generate VM idle/tap/skill/entrance/death + poster death lebar HD.',
           '★ SKILL IKAT GERBANG (CD 11, solo + versus): tali merah kepang tebal dari talisman dada mengikat 3 rintangan berikutnya tetap utuh, hero auto-steer lembut ke tengah celah, gravitasi di dalam area 0,65x + tap 0,85x maks 5 detik, chip sisa rintangan. Tidak kebal, rintangan tidak hancur/melebar/slow — salah timing tetap mati. Tap LOMPAT BAMBU 6 frame daun bambu + kabut emerald.',
           '★ PET EKSKLUSIF ANAK BAMBU MINI sepaket skin, 4 frame ukuran gede semua permukaan: ANTAR TUNAS (CD 12) terbang terlihat ke tempe terdekat, ambil, antar ke hero, dikreditkan pas sampai. Tanpa teleport.',
@@ -107203,7 +107238,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1203; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1204; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
