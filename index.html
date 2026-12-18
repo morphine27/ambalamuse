@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1205 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1206 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -4452,13 +4452,52 @@
             }
             break;
           case 'iwak-tempe':
-            if (vid === 'legend-iwak-tempe') {
+            if (vid === 'mythic-iwak-dewa-sungai') {
+              add(typeof SUNGAI_IDLE_IMGS !== 'undefined'
+                    ? SUNGAI_IDLE_IMGS : null);
+              add(typeof BERANG_PET_IMGS !== 'undefined'
+                    ? BERANG_PET_IMGS : null);
+              add(typeof SUNGAI_TAP_IMGS !== 'undefined'
+                    ? SUNGAI_TAP_IMGS : null, 512, true);
+              add(typeof SUNGAI_SKILL_IMGS !== 'undefined'
+                    ? SUNGAI_SKILL_IMGS : null, 512, true);
+              add(typeof SUNGAI_ENT_IMGS !== 'undefined'
+                    ? SUNGAI_ENT_IMGS : null, 512, true);
+              add(typeof SUNGAI_DEATH_IMGS !== 'undefined'
+                    ? SUNGAI_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-iwak-kapten-samudra') {
+              add(typeof SAMUDRA_IDLE_IMGS !== 'undefined'
+                    ? SAMUDRA_IDLE_IMGS : null);
+              add(typeof PENYU_PET_IMGS !== 'undefined'
+                    ? PENYU_PET_IMGS : null);
+              add(typeof SAMUDRA_TAP_IMGS !== 'undefined'
+                    ? SAMUDRA_TAP_IMGS : null, 512, true);
+              add(typeof SAMUDRA_SKILL_IMGS !== 'undefined'
+                    ? SAMUDRA_SKILL_IMGS : null, 512, true);
+              add(typeof SAMUDRA_ENT_IMGS !== 'undefined'
+                    ? SAMUDRA_ENT_IMGS : null, 512, true);
+              add(typeof SAMUDRA_DEATH_IMGS !== 'undefined'
+                    ? SAMUDRA_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-iwak-tempe') {
               add(typeof LEVIATHAN_FRAME_IMGS !== 'undefined'
                     ? LEVIATHAN_FRAME_IMGS : null);
             }
             break;
           case 'ambacong':
-            if (vid === 'legend-ambacong') {
+            if (vid === 'mythic-ambacong-gerbang') {
+              add(typeof GERBANG_IDLE_IMGS !== 'undefined'
+                    ? GERBANG_IDLE_IMGS : null);
+              add(typeof ANAK_BAMBU_PET_IMGS !== 'undefined'
+                    ? ANAK_BAMBU_PET_IMGS : null);
+              add(typeof GERBANG_TAP_IMGS !== 'undefined'
+                    ? GERBANG_TAP_IMGS : null, 512, true);
+              add(typeof GERBANG_SKILL_IMGS !== 'undefined'
+                    ? GERBANG_SKILL_IMGS : null, 512, true);
+              add(typeof GERBANG_ENT_IMGS !== 'undefined'
+                    ? GERBANG_ENT_IMGS : null, 512, true);
+              add(typeof GERBANG_DEATH_IMGS !== 'undefined'
+                    ? GERBANG_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-ambacong') {
               add(typeof RAJA_KUBURAN_FRAME_IMGS !== 'undefined'
                     ? RAJA_KUBURAN_FRAME_IMGS : null);
               add(typeof SET_PET_FRAME_IMGS !== 'undefined'
@@ -4505,7 +4544,33 @@
             }
             break;
           case 'ambatron':
-            if (vid === 'var-ambatron') {
+            if (vid === 'mythic-ambatron-gerbang-data') {
+              add(typeof GDATA_IDLE_IMGS !== 'undefined'
+                    ? GDATA_IDLE_IMGS : null);
+              add(typeof GDATA_PET_IMGS !== 'undefined'
+                    ? GDATA_PET_IMGS : null);
+              add(typeof GDATA_TAP_IMGS !== 'undefined'
+                    ? GDATA_TAP_IMGS : null, 512, true);
+              add(typeof GDATA_SKILL_IMGS !== 'undefined'
+                    ? GDATA_SKILL_IMGS : null, 512, true);
+              add(typeof GDATA_ENT_IMGS !== 'undefined'
+                    ? GDATA_ENT_IMGS : null, 512, true);
+              add(typeof GDATA_DEATH_IMGS !== 'undefined'
+                    ? GDATA_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-ambatron-arsitek') {
+              add(typeof ARSITEK_IDLE_IMGS !== 'undefined'
+                    ? ARSITEK_IDLE_IMGS : null);
+              add(typeof UPS_PET_IMGS !== 'undefined'
+                    ? UPS_PET_IMGS : null);
+              add(typeof ARSITEK_TAP_IMGS !== 'undefined'
+                    ? ARSITEK_TAP_IMGS : null, 512, true);
+              add(typeof ARSITEK_SKILL_IMGS !== 'undefined'
+                    ? ARSITEK_SKILL_IMGS : null, 512, true);
+              add(typeof ARSITEK_ENT_IMGS !== 'undefined'
+                    ? ARSITEK_ENT_IMGS : null, 512, true);
+              add(typeof ARSITEK_DEATH_IMGS !== 'undefined'
+                    ? ARSITEK_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'var-ambatron') {
               add(typeof TRON_HIJAU_IDLE_IMGS !== 'undefined'
                     ? TRON_HIJAU_IDLE_IMGS : null);
               add(typeof TRON_HIJAU_TAP_IMGS !== 'undefined'
@@ -4533,7 +4598,20 @@
                boost cuma manual pas equip solo, versus/
                browse/warm-frame tidak pernah menaikkan set-
                nya. Sekarang satu jalur sama skin lain. */
-            if (vid === 'legend-hambatuhan-penggembala') {
+            if (vid === 'mythic-hambatuhan-fajar') {
+              add(typeof FAJAR_IDLE_IMGS !== 'undefined'
+                    ? FAJAR_IDLE_IMGS : null);
+              add(typeof FAJAR_PET_IMGS !== 'undefined'
+                    ? FAJAR_PET_IMGS : null);
+              add(typeof FAJAR_TAP_IMGS !== 'undefined'
+                    ? FAJAR_TAP_IMGS : null, 512, true);
+              add(typeof FAJAR_SKILL_IMGS !== 'undefined'
+                    ? FAJAR_SKILL_IMGS : null, 512, true);
+              add(typeof FAJAR_ENT_IMGS !== 'undefined'
+                    ? FAJAR_ENT_IMGS : null, 512, true);
+              add(typeof FAJAR_DEATH_IMGS !== 'undefined'
+                    ? FAJAR_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-hambatuhan-penggembala') {
               add(typeof PENGGEMBALA_IDLE_IMGS !== 'undefined'
                     ? PENGGEMBALA_IDLE_IMGS : null);
               add(typeof DOMBA_PET_IMGS !== 'undefined'
@@ -4549,6 +4627,33 @@
             }
             break;
           case 'mas-amba':
+            if (vid === 'mythic-mas-amba-langit') {
+              add(typeof LANGIT_IDLE_IMGS !== 'undefined'
+                    ? LANGIT_IDLE_IMGS : null);
+              add(typeof LANGIT_PET_IMGS !== 'undefined'
+                    ? LANGIT_PET_IMGS : null);
+              add(typeof LANGIT_TAP_IMGS !== 'undefined'
+                    ? LANGIT_TAP_IMGS : null, 512, true);
+              add(typeof LANGIT_SKILL_IMGS !== 'undefined'
+                    ? LANGIT_SKILL_IMGS : null, 512, true);
+              add(typeof LANGIT_ENT_IMGS !== 'undefined'
+                    ? LANGIT_ENT_IMGS : null, 512, true);
+              add(typeof LANGIT_DEATH_IMGS !== 'undefined'
+                    ? LANGIT_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-mas-amba-penjaga') {
+              add(typeof PENJAGA_IDLE_IMGS !== 'undefined'
+                    ? PENJAGA_IDLE_IMGS : null);
+              add(typeof KAMBING_PET_IMGS !== 'undefined'
+                    ? KAMBING_PET_IMGS : null);
+              add(typeof PENJAGA_TAP_IMGS !== 'undefined'
+                    ? PENJAGA_TAP_IMGS : null, 512, true);
+              add(typeof PENJAGA_SKILL_IMGS !== 'undefined'
+                    ? PENJAGA_SKILL_IMGS : null, 512, true);
+              add(typeof PENJAGA_ENT_IMGS !== 'undefined'
+                    ? PENJAGA_ENT_IMGS : null, 512, true);
+              add(typeof PENJAGA_DEATH_IMGS !== 'undefined'
+                    ? PENJAGA_DEATH_IMGS : null, 512, true);
+            }
             add(typeof AMBA_IDLE_IMGS !== 'undefined'
                   ? AMBA_IDLE_IMGS : null);
             add(typeof AMBA_LAYER_IMGS !== 'undefined'
@@ -4578,6 +4683,33 @@
             }
             break;
           case 'milos':
+            if (vid === 'mythic-milos-dewa-lantai') {
+              add(typeof DEWA_IDLE_IMGS !== 'undefined'
+                    ? DEWA_IDLE_IMGS : null);
+              add(typeof KRISTAL_PET_IMGS !== 'undefined'
+                    ? KRISTAL_PET_IMGS : null);
+              add(typeof DEWA_TAP_IMGS !== 'undefined'
+                    ? DEWA_TAP_IMGS : null, 512, true);
+              add(typeof DEWA_SKILL_IMGS !== 'undefined'
+                    ? DEWA_SKILL_IMGS : null, 512, true);
+              add(typeof DEWA_ENT_IMGS !== 'undefined'
+                    ? DEWA_ENT_IMGS : null, 512, true);
+              add(typeof DEWA_DEATH_IMGS !== 'undefined'
+                    ? DEWA_DEATH_IMGS : null, 512, true);
+            } else if (vid === 'legend-milos-raja-lantai') {
+              add(typeof RAJA_LANTAI_IDLE_IMGS !== 'undefined'
+                    ? RAJA_LANTAI_IDLE_IMGS : null);
+              add(typeof DISCO_PET_IMGS !== 'undefined'
+                    ? DISCO_PET_IMGS : null);
+              add(typeof RAJA_LANTAI_TAP_IMGS !== 'undefined'
+                    ? RAJA_LANTAI_TAP_IMGS : null, 512, true);
+              add(typeof RAJA_LANTAI_SKILL_IMGS !== 'undefined'
+                    ? RAJA_LANTAI_SKILL_IMGS : null, 512, true);
+              add(typeof RAJA_LANTAI_ENT_IMGS !== 'undefined'
+                    ? RAJA_LANTAI_ENT_IMGS : null, 512, true);
+              add(typeof RAJA_LANTAI_DEATH_IMGS !== 'undefined'
+                    ? RAJA_LANTAI_DEATH_IMGS : null, 512, true);
+            }
             add(typeof MILOS_FRAME_IMGS !== 'undefined'
                   ? MILOS_FRAME_IMGS : null, 640);
             break;
@@ -9097,7 +9229,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.18-batch-mythic-1205';
+      var BUILD_VERSION = '2026.12.18-fix-mythic-1206';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -24113,6 +24245,15 @@
                  off: Math.max(0, ry - rx) };
       }
       function penggembalaFrameTarget() {
+        /* FIX 1206 (Kathleen: "hamba tuhan mythic
+           skinnya jadi legend limited"): set FAJAR/
+           PENGGEMBALA sudah dipilih benar di bawah,
+           tapi img dulu selalu diambil dari array
+           PENGGEMBALA_* — hero MYTHIC tampil art
+           LEGEND LIMITED di semua permukaan walau
+           world/pet/plate sudah Fajar. Sekarang img
+           dari set terpilih (DEATH_I/SKILL_I/dst),
+           idle modulo panjang set (Fajar 6, bukan 8). */
         var kind = penggembalaFrameKind();
         var img = null;
         var FJ = fajarOn();
@@ -24134,33 +24275,34 @@
           var di = Math.min(5, Math.floor(
             (previewNow() - penggembalaDeathStart) /
               0.30));
-          img = PENGGEMBALA_DEATH_IMGS[di];
+          img = DEATH_I[di];
         } else if (kind === 'skill') {
           penggembalaWasDead = false;
           var se = previewNow() - penggembalaSkillStart;
           var si = se < 0.21 ? 0 : se < 0.42 ? 1
             : se < 0.68 ? 2 : se < 0.98 ? 3
             : se < 1.22 ? 4 : 5;
-          img = PENGGEMBALA_SKILL_IMGS[si];
+          img = SKILL_I[si];
         } else if (kind === 'entrance') {
           penggembalaWasDead = false;
           var ei = Math.min(5, Math.floor(
             (previewNow() - penggembalaEntranceStart) /
               0.20));
-          img = PENGGEMBALA_ENT_IMGS[ei];
+          img = ENT_I[ei];
         } else if (kind === 'tap') {
           penggembalaWasDead = false;
           var ti = Math.min(5, Math.floor(
             penggembalaTapElapsed() / 0.07));
-          img = PENGGEMBALA_TAP_IMGS[ti];
+          img = TAP_I[ti];
         } else {
           penggembalaWasDead = false;
           var step = (state === 'title' ||
                       state === 'characters') ? 0.30
                                                : 0.24;
-          var ii = ((Math.floor(uiTime / step) % 8) + 8) %
-                   8;
-          img = PENGGEMBALA_IDLE_IMGS[ii];
+          var ii = ((Math.floor(uiTime / step) %
+                     IDLE_I.length) + IDLE_I.length) %
+                   IDLE_I.length;
+          img = IDLE_I[ii];
         }
         return imgReady(img) ? img : null;
       }
@@ -24238,6 +24380,17 @@
       }
       function penggembalaFrameImg() {
         boostPenggembalaAssets();
+        /* frame sisa skin sebelah (LEGEND LIMITED vs
+           MYTHIC) tidak boleh tampil walau sesaat */
+        if (penggembalaLastFrame &&
+            ((fajarOn() &&
+              penggembalaLastFrame.src.indexOf(
+                'hambatuhan-penggembala') >= 0) ||
+             (!fajarOn() &&
+              penggembalaLastFrame.src.indexOf(
+                'hambatuhan-fajar') >= 0))) {
+          penggembalaLastFrame = null;
+        }
         var target = penggembalaFrameTarget();
         if (target) penggembalaLastFrame = target;
         if (penggembalaLastFrame &&
@@ -27597,6 +27750,56 @@
           cols: ['#7ac74f', '#4e9a3d', '#a5d66d',
                  '#f2e8c9', '#ffffff']
         },
+        /* FIX 1206 (Kathleen: "mas amba mythic selalu
+           stuck di tombol main"): profil penjagaLangit/
+           fajarPutaran/sungaiArus tidak pernah dibuat
+           pas batch MYTHIC 1205, padahal skillCastKeyFor
+           + penjagaCastPoseFromState menunjuk ke sini.
+           Beranda aman (pose idle), tapi begitu MULAI
+           state=playing -> profile undefined ->
+           profile.recovery throw tiap frame -> loop
+           mati, layar beku di sheet MAIN. Profil di
+           bawah persis pola penjagaUpdraft/samudraArus
+           (timer field asli updraftT, cover 3 obstacle),
+           socket+warna ikut skin MYTHIC masing-masing. */
+        penjagaLangit: {
+          anticipation: 0.24, castEnd: 1.02,
+          holdSheetEnd: 1.30, recovery: 0.55, amp: 1,
+          socketX: 0.30, socketY: -0.05, shape: 'leaf',
+          timer: 'updraftT', activeDur: 5,
+          cols: ['#3b4cc0', '#5b6ee1', '#f5e3b3',
+                 '#d9a93b', '#ffffff']
+        },
+        fajarPutaran: {
+          anticipation: 0.24, castEnd: 1.02,
+          holdSheetEnd: 1.30, recovery: 0.55, amp: 1,
+          socketX: 0.36, socketY: -0.30, shape: 'ray',
+          timer: 'updraftT', activeDur: 5,
+          cols: ['#f5b301', '#ffd97a', '#fff3c4',
+                 '#ffffff']
+        },
+        sungaiArus: {
+          anticipation: 0.24, castEnd: 1.02,
+          holdSheetEnd: 1.30, recovery: 0.55, amp: 1,
+          socketX: 0.18, socketY: 0.16, shape: 'bubble',
+          timer: 'updraftT', activeDur: 5,
+          cols: ['#10b981', '#6ee7b7', '#f9a8d4',
+                 '#f5b301', '#ffffff']
+        },
+        bayanganCermin: {
+          anticipation: 0.24, castEnd: 0.95,
+          recovery: 0.55, amp: 0.9, holdAmp: 0.65,
+          socketX: 0.30, socketY: -0.12, shape: 'mist',
+          timer: 'fogT', activeDur: 3,
+          cols: ['#a855f7', '#e9d5ff', '#ffffff']
+        },
+        bosTembok: {
+          anticipation: 0.24, castEnd: 0.95,
+          recovery: 0.55, amp: 0.9, holdAmp: 0.65,
+          socketX: 0.34, socketY: -0.14, shape: 'ring',
+          timer: null, activeDur: 1.2,
+          cols: ['#c084fc', '#f472b6', '#ffffff']
+        },
         samudraArus: {
           anticipation: 0.24, castEnd: 1.02,
           holdSheetEnd: 1.30, recovery: 0.55, amp: 1,
@@ -27929,7 +28132,7 @@
         var profile = langitOn()
           ? SKILL_CAST_PROFILES.penjagaLangit
           : SKILL_CAST_PROFILES.penjagaUpdraft;
-        if (!st) return skillCastIdlePose();
+        if (!st || !profile) return skillCastIdlePose();
         var active = (st.updraftT || 0) > 0;
         var elapsed = active
           ? clamp(UPDRAFT_DUR - st.updraftT,
@@ -28035,7 +28238,10 @@
       }
       function skillCastProfileFor(c) {
         var key = skillCastKeyFor(c);
-        var prof = SKILL_CAST_PROFILES[key];
+        /* pertahanan: key tanpa profil tidak boleh
+           bikin pose {} -> NaN/throw di frame loop */
+        var prof = SKILL_CAST_PROFILES[key] ||
+          SKILL_CAST_PROFILES.penjagaUpdraft;
         var out = Object.assign({}, prof);
         out.key = key;
         /* skin murni LEGEND/MYTHIC/EPIK: amplitudo naik
@@ -28154,9 +28360,10 @@
             castPose.phase === 'cast' ||
             (castPose.phase === 'hold' &&
              castPose.elapsed <
-               (langitOn()
+               ((langitOn()
                  ? SKILL_CAST_PROFILES.penjagaLangit
-                 : SKILL_CAST_PROFILES.penjagaUpdraft)
+                 : SKILL_CAST_PROFILES.penjagaUpdraft) ||
+                SKILL_CAST_PROFILES.penjagaUpdraft)
                  .holdSheetEnd) ||
             (castPose.phase === 'recovery' &&
              castPose.recoveryElapsed < 0.28)) {
@@ -28245,7 +28452,7 @@
           }
           var di = Math.min(5, Math.floor(
             (previewNow() - penjagaDeathStart) / 0.30));
-          img = PENJAGA_DEATH_IMGS[di];
+          img = DEATH_I[di];
         } else if (kind === 'skill') {
           penjagaWasDead = false;
           /* retime frame sheet ke fase: 1 anticipation
@@ -28342,6 +28549,15 @@
       }
       function penjagaFrameImg() {
         boostPenjagaAssets();
+        if (penjagaLastFrame &&
+            ((langitOn() &&
+              penjagaLastFrame.src.indexOf(
+                'mas-amba-penjaga') >= 0) ||
+             (!langitOn() &&
+              penjagaLastFrame.src.indexOf(
+                'mas-amba-langit') >= 0))) {
+          penjagaLastFrame = null;
+        }
         var target = penjagaFrameTarget();
         if (target) penjagaLastFrame = target;
         if (penjagaLastFrame &&
@@ -30034,9 +30250,10 @@
       function drawPenjagaCastFx(dw, dh) {
         var pose = penjagaCastPose();
         if (pose.phase === 'idle') return;
-        var profile = langitOn()
+        var profile = (langitOn()
           ? SKILL_CAST_PROFILES.penjagaLangit
-          : SKILL_CAST_PROFILES.penjagaUpdraft;
+          : SKILL_CAST_PROFILES.penjagaUpdraft) ||
+          SKILL_CAST_PROFILES.penjagaUpdraft;
         var millX = bird.x + pose.dx * dw +
           profile.socketX * dw;
         var millY = bird.y + pose.dy * dh +
@@ -31067,8 +31284,9 @@
         var fadeOut = active
           ? clamp(tLeft / 0.35, 0, 1)
           : clamp((visT || 0) /
-              SKILL_CAST_PROFILES.penjagaLangit
-                .recovery, 0, 1);
+              ((SKILL_CAST_PROFILES.penjagaLangit ||
+                SKILL_CAST_PROFILES.penjagaUpdraft)
+                .recovery || 0.55), 0, 1);
         var fade = Math.min(fadeIn, fadeOut);
         if (fade <= 0) return;
         var vx0 = Math.max(cx0, -40);
@@ -36362,9 +36580,10 @@
             castPose.phase === 'cast' ||
             (castPose.phase === 'hold' &&
              castPose.elapsed <
-               (sungaiOn()
+               ((sungaiOn()
                  ? SKILL_CAST_PROFILES.sungaiArus
-                 : SKILL_CAST_PROFILES.samudraArus)
+                 : SKILL_CAST_PROFILES.samudraArus) ||
+                SKILL_CAST_PROFILES.samudraArus)
                  .holdSheetEnd) ||
             (castPose.phase === 'recovery' &&
              castPose.recoveryElapsed < 0.28)) {
@@ -41817,7 +42036,8 @@
               boostArsitekRunAssets();
               arsitekEntrancePlay();
             }
-            if (item.id === 'legend-mas-amba-penjaga') {
+            if (item.id === 'legend-mas-amba-penjaga' ||
+                item.id === 'mythic-mas-amba-langit') {
               boostPenjagaAssets();
               boostPenjagaRunAssets();
               penjagaEntrancePlay();
@@ -108418,6 +108638,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1206 — FIX 2 BUG LAPORAN KATHLEEN 2026-12-18: (1) HambaTuhan MYTHIC Penjaga Fajar tampil art LEGEND LIMITED Penggembala Awan — akar: frame idle/tap/skill/entrance/death selalu diambil dari set Penggembala walau set Fajar sudah dipilih; sekarang hero MYTHIC armor navy-emas perisai jam matahari di Beranda/Karakter/gameplay/death, LEGEND LIMITED tetap art aslinya. (2) Mas Amba MYTHIC Penjaga Langit stuck pas tombol MAIN — akar: profil animasi cast penjagaLangit (plus fajarPutaran Hamba + sungaiArus Iwak) tidak pernah dibuat di batch 1205, begitu MULAI loop frame error dan layar beku; profil dibuat + guard berlapis, JEMBATAN LANGIT jalan normal. Sekalian: frame death Mas Amba MYTHIC, equip boost Mas Amba MYTHIC, registry resident semua skin MYTHIC batch 1205, sisa panggilan FX Bos yang sudah dihapus. Harga klaim MYTHIC tetap 5.000 total tempe, mekanik skill/CD/pet/world tidak berubah.',
           '★ BUILD 1205 — UPDATE GEDE BATCH MYTHIC MASUK REAL (perintah Kathleen 2026-12-18 "gas semua ke real kecuali yg di skip, QC semua aspek biar free gada bug"): 5 skin MYTHIC baru klaim 5.000 total tempe di LIST SKIN masing-masing (bukan gacha), sepaket pet eksklusifnya. Ambalanak MYTHIC di-SKIP sesuai perintah, tidak masuk real.',
           '★ MILOS MYTHIC DEWA LANTAI RONGAWI: dance signature 8 pose suit putih-emas-magenta kristal muka side profile, skill MIRROR STEP CD 11 — dia bergerak otomatis mengikuti music, nyelam lane bawah nutup 3 rintangan pita cermin magenta-emas, TAP 2x keluar, tidak kebal. Pet Kucing Kristal putih totol hitam sayap kristal mahkota, SOROT KRISTAL magnet tempe 3,5d. World Lantai Kristal tenang, obstacle speaker kristal / gerbang cermin selang-seling.',
           '★ AMBATRON MYTHIC PENJAGA GERBANG DATA: keramik putih-emas-teal beda total dari LEGEND, skill KUNCI GERBANG DATA CD 11 kabel kepang tebal mengunci 3 rintangan tetap utuh celah selaras hero auto-steer, tidak kebal. Pet UPS Gerbang evolusi FAST CHARGE GERBANG cooldown -2d. World Gerbang Data tenang, obstacle gerbang data / kuil server.',
@@ -110405,8 +110626,10 @@
           if (typeof drawSkillCastFx === 'function')
             drawSkillCastFx(charDrawW() * birdScale,
                             charDrawH() * birdScale);
-          drawMerpatiFx();
-          drawBosFx();
+          if (typeof drawMerpatiFx === 'function')
+            drawMerpatiFx();
+          if (typeof drawBosFx === 'function')
+            drawBosFx();
           }
           drawWorldReactionFront();
         }
@@ -114995,7 +115218,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1205; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1206; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
