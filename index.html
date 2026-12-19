@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1213 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1214 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -975,6 +975,12 @@
             softParticlePool) clearSoftParticles();
         if (typeof polishReset === 'function') {
           polishReset();
+        }
+        /* state hero baru kosong dari awal: fallback
+           frame terakhir skin/build sebelumnya dibuang,
+           bukan nempel ke skin berikutnya */
+        if (typeof lastValidHeroImg !== 'undefined') {
+          lastValidHeroImg = {};
         }
       }
       function skinThemeAccent(c) {
@@ -9448,7 +9454,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.19-suki-hutan-roh-pace-1213';
+      var BUILD_VERSION = '2026.12.19-cache-skin-semua-1214';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -9539,7 +9545,17 @@
         }
         var base = (skinEquipped(c) && c.skinCanvas)
           ? c.skinCanvas : c.img;
-        if (imgReady(base)) return rememberHeroImg(c, base);
+        /* BUILD 1214: frame skin belum siap -> basic
+           boleh tampil SEMENTARA tapi TIDAK PERNAH
+           di-remember di bawah kunci skin itu; dulu
+           basic ke-cache sebagai art skin dan bisa
+           menutupi skinnya terus (cache skin semua
+           karakter). */
+        if (imgReady(base)) {
+          var vNow = (typeof variantFor === 'function')
+            ? variantFor(c) : null;
+          return vNow ? base : rememberHeroImg(c, base);
+        }
         if (c.img && typeof lazyBoostImg === 'function') {
           lazyBoostImg(c.img);
         }
@@ -10612,6 +10628,7 @@
       function shieldSave(ob) {
         if (!power.shield || invulnT > 0) return false;
         var name = power.name;
+        var saveCol = power.color || '#ffd166';
         clearPower();
         invulnT = 1.25;
         combo = 0; /* the save breaks the tempe combo too */
@@ -10625,10 +10642,10 @@
         flashT = Math.max(flashT, 0.3);
         setExpression('surprised', 0.9);
         popups.push({ x: bird.x, y: bird.y - charDrawH() * 1.0,
-                      text: name + ' MENYELAMATKAN!', color: '#ffd166',
+                      text: name + ' MENYELAMATKAN!', color: saveCol,
                       age: 0, maxLife: 1.2, size: 18 });
-        burst(bird.x, bird.y, 22, '#ffd166', 170, 0.6);
-        juiceShieldSave('#ffd166');
+        burst(bird.x, bird.y, 22, saveCol, 170, 0.6);
+        juiceShieldSave(saveCol);
         tone(523, 784, 0.16, 'triangle', 0.14);
         tone(784, 1046, 0.18, 'triangle', 0.12, 0.1);
         bossChaseMistake(0.18);
@@ -55724,7 +55741,7 @@
           return Object.assign({}, def, {
             name: 'IKAT GERBANG', icon: '⌘', cd: 11,
             color: '#2ec4a6',
-            desc: 'talisman dada nyala, tali merah kepang tebal keluar mengikat 3 rintangan berikutnya tetap utuh: hero auto-steer lembut ke tengah celah, gravitasi di dalam area berkurang jadi ringan dan tap dilembutkan biar tidak overshoot, sampai lewat rintangan ke-3 maks 5 detik, daun bambu + kabut emerald + lilin melayang + talisman (tidak kebal, tidak slow, tidak hancur, tidak melebar, CD 11 dtk)'
+            desc: 'Tali merah mengikat 3 rintangan: auto-steer lembut ke tengah celah, gravitasi ringan, maks 5 dtk. Tidak kebal, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'ambalanak' &&
@@ -55742,7 +55759,7 @@
           return Object.assign({}, def, {
             name: 'KUNCI GERBANG DATA', icon: '⚿', cd: 11,
             color: '#14b8a6',
-            desc: 'kunci emas raksasa muter, kabel data kepang TEBAL putih-emas-teal keluar dari core mengunci 3 rintangan berikutnya tetap utuh dengan gembok emas: celah obstacle diselaraskan bertahap ke tengah, hero auto-steer ke garis kunci, ukuran celah tetap (tidak kebal, tidak slow, tidak hancur, tidak melebar, CD 11 dtk)'
+            desc: 'Kabel data mengunci 3 rintangan: celah diselaraskan ke tengah, auto-steer ke garis kunci. Tidak kebal, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'ambatron' &&
@@ -55751,7 +55768,7 @@
           return Object.assign({}, def, {
             name: 'DEFRAG RONGAWI', icon: '⌬', cd: 12,
             color: '#67e8f9',
-            desc: 'stream data dari core+antena menggeser 3 rintangan berikutnya sampai celahnya sejajar jadi terowongan lurus, ukuran celah tetap timing ETA telegraph garis+gembok (tidak kebal, tidak slow, tidak hancur, tidak melebar, CD 12 dtk)'
+            desc: 'Stream data menggeser 3 rintangan sampai celahnya sejajar jadi terowongan lurus. Ukuran celah tetap, tidak kebal, CD 12.'
           });
         }
         if ((c || selectedChar).id === 'lord-reza' &&
@@ -55760,7 +55777,7 @@
           return Object.assign({}, def, {
             name: 'DEKRI SINYAL', icon: '≋', cd: 11,
             color: '#a78bfa',
-            desc: 'charge cincin data konsentrik A mengumpul dari telapak+headset crown membentuk gelombang dekri, lalu 3 gelombang 5 lapis tebal terbang berurutan menghantam 3 gerbang berikutnya: gap membuka +35% sebagai reaksi hantaman (shockwave A cincin data konsentrik raksasa, gerbang retak menghilang larut jadi kubus data, flash, shake, tanpa kristal melayang menutupi hero), tap selalu flap naik kendali penuh dengan afterimage+shockwave A, tidak kebal, bukan auto-steer, selesai lewat gerbang ke-3 atau 7 detik, CD 11 detik'
+            desc: 'Charge cincin data, 3 gelombang dekri menghantam 3 gerbang: gap +35%, gerbang retak larut jadi kubus data. TAP flap naik, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'lord-reza' &&
@@ -55796,7 +55813,7 @@
           return Object.assign({}, def, {
             name: 'MIRROR STEP', icon: '♪', cd: 11,
             color: '#ff2e88',
-            desc: 'Dia bergerak secara otomatis mengikuti music! Pita cermin magenta-emas keluar dari permata dada, hero auto menyesuaikan lane bawah celah 3 rintangan berikutnya satu-satu (geser antisipatif ke celah berikutnya, pita mengikat lane + obstacle tetap utuh, serpih kristal + not musik, gravitasi mati), lalu naik balik sendiri sesudah rintangan ke-3. Tap sekali TIDAK membatalkan dan tidak bisa melayang naik — keluar cuma TAP 2x cepat. Tidak kebal, tabrakan tetap normal, CD 11 dtk'
+            desc: 'Dia bergerak otomatis mengikuti music! Lane bawah 3 rintangan, naik balik sendiri. Keluar TAP 2x cepat, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'milos' &&
@@ -55805,7 +55822,7 @@
           return Object.assign({}, def, {
             name: 'DANCE MASTER', icon: '↓', cd: 11,
             color: '#ff2e88',
-            desc: 'Dia bergerak secara otomatis mengikuti music! Hero NYELAM LANGSUNG ke lane bawah celah dan nempel di bawah nutup 3 rintangan berikutnya (gravitasi mati), lalu naik balik sendiri. Tap sekali TIDAK membatalkan dan tidak bisa melayang naik — keluar cuma TAP 2x cepat. Tidak kebal, tabrakan tetap normal, CD 11 dtk'
+            desc: 'Dia bergerak otomatis mengikuti music! Hero nyelam ke lane bawah nutup 3 rintangan berikutnya, lalu naik balik sendiri. Keluar cuma TAP 2x cepat. Tidak kebal, CD 11 dtk'
           });
         }
         if ((c || selectedChar).id === 'iwak-tempe' &&
@@ -55814,7 +55831,7 @@
           return Object.assign({}, def, {
             name: 'ARUS DEWA SUNGAI', icon: '≋', cd: 11,
             color: '#10b981',
-            desc: 'ombak sungai TEBAL kepang 3 pita + curl spiral + lotus di crest bawa hero selancar lewat 3 rintangan berikutnya: TAHAN layar/tombol = ombak NAIK, LEPAS = ombak TURUN, tinggi ombak timing tangan lo sendiri sampai lewat rintangan ke-3 maks 5 detik lalu lepas lembut. Bukan auto-steer/bind/jembatan/orbit: obstacle tidak diikat/diselaraskan/dilebarkan, gauge panah + label tahan/lepas jadi telegraph-nya (tidak kebal, tidak slow, tidak hancur, CD 11 dtk)'
+            desc: 'Ombak sungai bawa selancar 3 rintangan: TAHAN naik, LEPAS turun, maks 5 dtk. Bukan auto-steer, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'iwak-tempe' &&
@@ -55823,7 +55840,7 @@
           return Object.assign({}, def, {
             name: 'ARUS SAMUDRA', icon: '≋', cd: 11,
             color: '#38bdf8',
-            desc: 'life ring tempe manggil area arus lebar nutup 3 rintangan berikutnya: hero auto mengikuti arus ke tengah celah, gravitasi di dalam area berkurang jadi ringan dan tap dilembutkan biar tidak overshoot, sampai lewat rintangan ke-3 maks 5 detik (tidak kebal, tidak slow, tidak hancur, tidak melebar, CD 11 dtk)'
+            desc: 'area arus lebar nutup 3 rintangan berikutnya: hero auto mengikuti arus ke tengah celah, gravitasi ringan + tap dilembutkan, maks 5 detik (tidak kebal, CD 11 dtk)'
           });
         }
         if ((c || selectedChar).id === 'hambatuhan' &&
@@ -55859,7 +55876,7 @@
           return Object.assign({}, def, {
             name: 'LEMPAR PAPAN ROH', icon: '❧', cd: 11,
             color: '#4ade80',
-            desc: 'Tombol manual CD11, tanpa pet: charge papan Anti JMK 48 tua di tangan, lalu papan dilempar berputar nancap obstacle depan dan nyala hijau daun jelas dengan tulisan tetap terbaca. Kontak melahirkan LEAF MARK besar, akar tumbuh menarik gap melebar sekitar 35%, papan cabut berputar ke obstacle ke-2 lalu ke-3 dengan mark+akar yang sama, sesudahnya papan balik berputar ditangkap tangan. TAP selalu flap naik + shockwave daun, kendali penuh, tidak kebal, bukan auto-steer'
+            desc: 'CD11 manual, tanpa pet. Papan Anti JMK 48 dilempar nancap 3 obstacle nyala hijau, sulur berduri nahan, LEAF MARK + akar melebar gap 35%, papan balik ke tangan.'
           });
         }
         if ((c || selectedChar).id === 'suki-liar' &&
@@ -55885,7 +55902,7 @@
           return Object.assign({}, def, {
             name: 'SEGEL RODA TAKDIR', icon: '⌛', cd: 11,
             color: '#c9973f',
-            desc: 'TAP selalu flap naik kayak game normal, telapak menghantam rim roda. Charge 0,54 dtk Sepuh memutar cakram di tangan sampai siap lempar, lalu 3 cakram segel dilempar berputar menghantam 3 rintangan berikutnya: gap membuka sekitar 35% sebagai reaksi hantaman cakram, pasir/daun/ember menyembur dari titik hantaman, cakram nempel berputar di tengah gap lalu balik bumerang ditangkap. Kamu kendali penuh: bukan auto-steer/bind/slow, speed obstacle tetap, collision ikut gap baru, TIDAK kebal. Selesai lewat rintangan tersegel ke-3 atau 7 dtk, CD 11 dtk'
+            desc: 'Charge lalu 3 cakram segel menghantam 3 rintangan: gap +35%, cakram balik bumerang ditangkap. TAP flap naik, tidak kebal, CD 11.'
           });
         }
         if ((c || selectedChar).id === 'suki-liar' &&
@@ -55932,6 +55949,20 @@
         ability.graceT = 0; ability.lastTapT = -9;
         ability.pressT = 0;
         ability.castState = null;
+        /* state baru wajib kosong dari awal (Kathleen
+           2026-12-19): tidak ada sisa cast/run/build lama
+           yang nempel. Field-field ini sebelumnya tidak
+           ke-reset dan bisa kebawa antar run/skin. */
+        ability.defragTargetY = 0;
+        ability.fajarEntryY = 0; ability.fajarPhase = '';
+        ability.gempaHintT = 0; ability.gempaTapT = -9;
+        ability.ketelT = 0; ability.ketelX = 0;
+        ability.ketelY = 0;
+        ability.kunciData = null;
+        ability.langitEntryY = 0;
+        ability.langitHopFromY = 0; ability.langitLane = 0;
+        ability.lasoX = 0; ability.lasoY = 0;
+        ability.tembokSeq = 0;
         if (typeof karmaInit === 'function') {
           karmaInit(ability);
         }
@@ -77662,8 +77693,16 @@
           ob.segelApplied = desired;
         }
       }
+      /* BUILD 1214: parameter kind WAJIB ada — badan
+         fungsi baca kind ('hutan-papan') dan caller
+         Hutan Roh ngirim argumen ke-6, tapi signature
+         lama cuma 5 parameter: ReferenceError kind
+         not defined tiap skill karma ditekan
+         (LEMPAR PAPAN ROH / SEGEL RODA TAKDIR /
+         DEKRI SINYAL, solo + versus) = skill MYTHIC
+         tidak keluar in-game (laporan Kathleen). */
       function karmaCastState(actor, obsList, hero,
-                              laneTop, laneH) {
+                              laneTop, laneH, kind) {
         actor.karmaSeq = (actor.karmaSeq || 0) + 1;
         actor.karmaChargeT = KARMA_CHARGE_DUR;
         actor.karmaT = 0;
@@ -77684,6 +77723,13 @@
         actor.karmaKind = kind || '';
         actor.hutanPapanCaught = false;
         actor.hutanMarksMade = 0;
+        /* cast baru dari nol: posisi lemparan, titik
+           balik, recoil dan flash cast lama dibuang */
+        actor.karmaDiscPos = [];
+        actor.karmaReturnFrom = [];
+        actor.karmaRecoilT = 0;
+        actor.karmaFlashT = 0;
+        actor.karmaWheelA = 0;
         if (typeof ability !== 'undefined' &&
             actor === ability &&
             !(typeof sinyalEquipped === 'function' &&
@@ -116547,7 +116593,14 @@
         if (leviathanEquipped(c)) return 'DANAU BAWAH AIR';
         if (kingEjaEquipped(c)) return 'ISTANA RONGAWI';
         if (ratuKliwonEquipped(c)) return 'KUBURAN KLIWON';
-        if (legendWorldOn()) return 'ISTANA PROMPT RONGAWI';
+        /* BUILD 1214: label dunia ikut karakter yg
+           DILIHAT, bukan selectedChar — browse
+           Ambacong basic pas Ambalamuse LEGEND
+           terpilih dulu labelnya ISTANA PROMPT
+           (cache label dunia antar karakter). */
+        if (typeof legendAmbEquipped === 'function' &&
+            legendAmbEquipped(c))
+          return 'ISTANA PROMPT RONGAWI';
         var names = { vm: 'VM RONGAWI', lake: 'DANAU RONGAWI',
           bamboo: 'KUBURAN BAMBU', ceremony: 'LAPANGAN UPACARA',
           graveyard: 'KUBURAN RONGAWI', cyber: 'SERVER RONGAWI',
@@ -117659,6 +117712,19 @@
            Raven, Raja Kuburan = Set Belatung — dulu
            pick kunang menimpa Hantu Putih di Karakter
            tapi tidak di Beranda/gameplay */
+        /* BUILD 1214: pet eksklusif Milos ikut skin
+           terpasang di hero Karakter (Raja Lantai =
+           Kucing Tolol Disco, Dewa Lantai = Kucing
+           Kristal) — dulu cuma preview yang punya
+           cabang ini, equip malah kosong/pet pick. */
+        if (typeof dewaEquipped === 'function' &&
+            dewaEquipped(c) &&
+            typeof KRISTAL_PET_ITEM !== 'undefined')
+          return KRISTAL_PET_ITEM;
+        if (typeof rajaLantaiEquipped === 'function' &&
+            rajaLantaiEquipped(c) &&
+            typeof DISCO_PET_ITEM !== 'undefined')
+          return DISCO_PET_ITEM;
         if (typeof takdirEquipped === 'function' &&
             takdirEquipped(c)) return GAGAK_PET_ITEM;
         if (putriBulanEquipped(c)) return OWL_PET_ITEM;
@@ -118109,11 +118175,21 @@
           }
           if (c.pixel) ctx.imageSmoothingEnabled = false;
           var heroCy = feetY - fit.h / 2 + bob;
+          /* BUILD 1214 cache skin: komposit kuda basic
+             HANYA buat basic + Raja Suki. Gerhana/Hutan
+             Roh (dan skin Suki berikutnya) menggambar
+             heroImg skinnya sendiri — dulu gate cuma
+             mengecualikan Gerhana, jadi Hutan Roh
+             terpasang tapi hero Karakter tetap Suki
+             basic naik kuda api biru (screenshot
+             Kathleen 2026-12-19 build real 1213). */
+          var sukiVar = variantFor(c);
           var sukiHero = c.id === 'suki-liar' &&
-            !gerhanaEquipped(c) &&
+            (!sukiVar ||
+             sukiVar.id === 'legend-suki-liar') &&
             !(previewEntry && previewEntry.item &&
-              previewEntry.item.id ===
-                'legend-suki-gerhana');
+              previewEntry.item.id !==
+                'legend-suki-liar');
           if (sukiHero) {
             /* hero Karakter Suki = komposit di atas kuda
                (basic gallop / Raja duduk astride), bukan
@@ -118203,7 +118279,9 @@
                 (previewEntry.item.id ===
                   'legend-iwak-tempe' ||
                  previewEntry.item.id ===
-                  'legend-iwak-kapten-samudra')) &&
+                  'legend-iwak-kapten-samudra' ||
+                 previewEntry.item.id ===
+                  'mythic-iwak-dewa-sungai')) &&
               (previewEntry ||
                !(typeof accessoryDisplayed === 'function' &&
                  accessoryDisplayed(c)))) {
@@ -118620,7 +118698,9 @@
               !(e.item &&
                 (e.item.id === 'legend-iwak-tempe' ||
                  e.item.id ===
-                   'legend-iwak-kapten-samudra'))) {
+                   'legend-iwak-kapten-samudra' ||
+                 e.item.id ===
+                   'mythic-iwak-dewa-sungai'))) {
             ctx.save();
             if (locked) ctx.globalAlpha = 0.5;
             drawIwakHelmet(r.centerX, imgY + ih / 2,
@@ -118903,7 +118983,9 @@
           var pvKub = rajaKuburanEquipped(c);
           var pvPutri = putriBulanEquipped(c);
           var pvSepuh = sepuhLegendEquipped(c);
-          var pvPose = (c.id === 'milos' || c.id === 'lord-reza' ||
+          var pvVar = variantFor(c);
+          var pvPose = (pvVar || c.id === 'milos' ||
+                        c.id === 'lord-reza' ||
                         pvLev || pvRatu || pvRaja || pvKub ||
                         pvPutri || pvSepuh)
             ? { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 }
@@ -118927,6 +119009,18 @@
           if (hamba) {
             ctx.drawImage(charSprite(c), artCx - imgW * 0.46 + imgW * 0.10,
                           artCy - imgH * 0.46, imgW * 0.92, imgH * 0.92);
+          } else if (pvVar && !pvRaja &&
+                     !gerhanaEquipped(c)) {
+            /* BUILD 1214 cache skin preview: skin
+               terpasang apa pun menggambar frame
+               skinnya sendiri (charHeroImg), bukan
+               cycle basic karakter (Sinyal/Takdir/
+               Hutan Roh/Dewa Lantai/Gerbang Data/
+               Sungai dulu jatuh ke frame basic). */
+            var pvHero = charHeroImg(c);
+            ctx.drawImage(pvHero || charSprite(c),
+                          artCx - imgW / 2,
+                          artCy - imgH / 2, imgW, imgH);
           } else if (c.id === 'milos') {
             /* preview = dance IN-GAME persis: frame sheet
                utuh full-body urutan 1-8 timing merata,
@@ -119069,7 +119163,7 @@
             drawAngelCloudFront(ctx, artCx + imgW * 0.10, artCy,
                                 imgW * 0.92, imgH * 0.92, sweep, 1);
           }
-          if (c.id === 'iwak-tempe') {
+          if (c.id === 'iwak-tempe' && !pvVar) {
             drawIwakHelmet(artCx, artCy, imgW * HELMET_R, 0);
           }
           ctx.restore();
@@ -119835,8 +119929,7 @@
             /* helm Iwak diameter 1.08x lebar sprite ikut
                contain, tidak keluar frame thumb */
             if (c.id === 'iwak-tempe' &&
-                !(e.kind === 'variant' &&
-                  e.item.id === 'legend-iwak-tempe')) {
+                e.kind !== 'variant') {
               ih = Math.min(ih, (thumbW - 8) /
                             (thumbAsp * HELMET_R * 2));
             }
@@ -120617,6 +120710,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1214 — FIX CACHE SKIN SEMUA KARAKTER SEMUA SKIN DI REAL (screenshot Kathleen 2026-12-19 build real 1213: skin Suki MYTHIC Hutan Roh terpasang + dunia Hutan Roh, tapi hero KARAKTER masih Suki basic naik kuda api biru): akar = gate komposit kuda Suki di Karakter cuma mengecualikan Gerhana, Hutan Roh ketimpa kuda basic — sekarang komposit kuda HANYA basic + Raja Suki, skin Suki lain menggambar art skinnya sendiri. Sekalian audit cache semua skin semua karakter: preview karakter skin terpasang apa pun menggambar frame skinnya (Sinyal/Takdir/Hutan Roh/Dewa Lantai/Gerbang Data/Sungai tidak jatuh ke cycle basic lagi), fishbowl basic Iwak tidak nempel di kartu/list/preview skin Leviathan/Kapten/Dewa Sungai, frame basic sementara tidak pernah ke-cache sebagai art skin, popup penyelamat powerup ikut warna skin (bukan emas generic), deskripsi kartu skill Hutan Roh + Takdir dipendekkan biar kartu tidak nabrak nav/toast. In-game semua karakter semua skin dicek sisa cache generic-nya (hero/pet/world/powerup/palette/trail) lewat QA matrix portrait+landscape. Skill MYTHIC mesin karma yang tidak keluar in-game juga dibenerin: karmaCastState kehilangan parameter kind sehingga LEMPAR PAPAN ROH/SEGEL RODA TAKDIR/DEKRI SINYAL crash pas ditekan solo+versus — sekarang skill keluar dan CD jalan. Pet Milos LEGEND/MYTHIC muncul lagi di KARAKTER, label dunia browse ikut karakter yang dilihat, deskripsi skill panjang lain dipendekkan. State baru wajib kosong dari awal: sisa cast/run/skin lama tidak nempel ke state berikutnya, bukan copas cache build lama. Mekanik/skill/CD/harga klaim/pace tidak berubah.',
           '★ BUILD 1213 — SUKI MYTHIC HUTAN ROH RONGAWI + PACE BARU MASUK REAL (perintah Kathleen 2026-12-19 "done gas ke real" + "pace playtest masuk real juga", persis playtest yang dia approve): skin MYTHIC baru Suki Liar, klaim 5.000 total tempe di LIST SKIN Suki (bukan gacha). Suki terbang bawa papan Anti JMK 48 tua lumut tipis, TANPA pet. Tap swing papan shockwave daun tebal tanpa garis lengkung. Skill LEMPAR PAPAN ROH CD 11 manual: papan dilempar berputar nancap 3 obstacle berurutan, pas nancap papan nyala hijau daun jelas tulisan Anti JMK 48 tetap terbaca, sulur berduri melilit nahan papan, LEAF MARK + akar melebar gap 35% sebagai reaksi kontak, papan balik tertangkap tangan (tap selalu naik, tidak kebal, bukan auto-steer). World Hutan Roh Rongawi detail hidup tenang efek world mati, obstacle pohon roh/batu berlumut akar daun jamur shape benda. Poster death HD full-scene berframe standar MYTHIC, Suki berlutut papan jatuh dililit sulur. BERSIH CACHE EFEK GENERIC SEMUA SKIN: powerup ikut skin terpasang (Hutan Roh = PERISAI DAUN ROH hijau, bukan API BIRU KUDA basic), palette tema skin tier atas buat countdown/collect/ring/label, sisa trail/particle/popup/ring/powerup skin lama dibuang tiap ganti karakter, equip/unequip skin, mulai run, mati, balik menu, mulai versus — tidak ada lagi bubble/tulisan/lingkaran biru basic nyangkut di skin lain. PACE GLOBAL SEMUA KARAKTER: base speed turun 13,5%, bonus kecepatan per skor ikut turun, gravitasi 0,88x flap 0,94x — waktu antar-obstacle naik ~16%, tinggi arc tap tetap sama, versus ikut pace yang sama.',
           '★ BUILD 1212 — LORD REZA MYTHIC SOVEREIGN OF THE SIGNAL + SEPUH LEGEND PENJAGA TAKDIR MASUK REAL (perintah Kathleen 2026-12-19 "dah upload ke real"): Lord Reza MYTHIC klaim 5.000 total tempe di LIST SKIN Lord Reza — suit hitam-navy trim emas takhta black chrome aksen emas-cyan (violet cuma core/headset/efek, hero terbaca di world violet), tap SATU shockwave A cincin konsentrik cyan-putih-emas di bawah takhta tanpa kristal melayang tanpa cincin kecil di atas karakter, skill DEKRI SINYAL CD 11 tiga gelombang menghantam 3 gerbang berikutnya gap membuka 35% sebagai reaksi impact gate retak larut (tap selalu naik, tidak kebal, bukan auto-steer), pet eksklusif Camera Orb Mini emas-cyan-putih gede FETCH TEMPE CD 12 chip SIAP terbang terlihat tanpa teleport, world Penthouse Sinyal tenang efek world mati, obstacle holo gate/speaker pillar bergantian ujung bersih tanpa garis kotak. Sepuh LEGEND Penjaga Takdir klaim 2.500 total tempe di LIST SKIN Sepuh Sakti — skill SEGEL RODA TAKDIR CD 11 tiga cakram segel menghantam 3 gerbang berikutnya gap membuka 35% sebagai reaksi, trail jam pasir + gear bronze berputar + bulu gagak VM, pet eksklusif Gagak Takdir PUTAR BALIK TEMPE CD 12, world Menara Waktu tenang efek world mati, obstacle gerbang gear/monolit hourglass bergantian. FIX UPDATER: begitu download update beres game langsung nutup + buka sendiri masuk build baru — watcher latar tetap hidup habis tap NANTI/MAIN DULU dan sesudah timeout, swap file terdeteksi langsung diterapkan otomatis tanpa tap TERAPKAN, lagi main ditunda sampai balik menu, tidak download ulang, tidak keluar ke browser.',
           '★ BUILD 1211 — HAMBA TUHAN + MAS AMBA PENDAKI DIHAPUS (perintah Kathleen 2026-12-18 "delete hamba tuhan sama mas amba pendaki", real langsung): dua karakter itu keluar total dari roster KARAKTER, story, kalender ultah, versus/bot, gacha, dan daftar skin — sepaket skin LEGEND/MYTHIC + pet eksklusifnya (Domba Awan Mini, Burung Fajar, Kambing Batu Mini, Kambing Batu Evolusi) ikut dihapus. Save lama aman: karakter terpilih yang kehapus otomatis pindah Ambalamuse, unlock 450+600 tempe + skin/pet yang dimiliki di-refund tempe setara rarity sekali jalan, equip dibersihkan. Roster sekarang 10 karakter, achievement RONGAWI LENGKAP disesuaikan. Karakter/skin/pet/world lain tidak berubah.',
@@ -124237,7 +124331,12 @@
                                 page.hero.h - ui(14), 0.66);
           var pet = heroPetFor(c);
           return {
-            charId: c.id, heroW: page.hero.w,
+            charId: c.id,
+            variantId: variantFor(c) ? variantFor(c).id : null,
+            heroSrc: img ? (img.__bakedSrc || img.currentSrc ||
+                            img.src || '').split('/').pop()
+                         : null,
+            heroW: page.hero.w,
             heroH: page.hero.h, fitW: fit.w, fitH: fit.h,
             effH: skinEffDrawH(c, null),
             petId: pet ? pet.id : null,
@@ -127513,7 +127612,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1213; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1214; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
