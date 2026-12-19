@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1215 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1216 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -9502,7 +9502,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.19-state-kosong-1215';
+      var BUILD_VERSION = '2026.12.19-skill-obstacle-hero-utuh-1216';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -19418,7 +19418,10 @@
             typeof drawGempaField === 'function') {
           drawGempaField(pl, laneTop, laneH, pl.y, pl.x);
         }
-        drawVersusBird(pl);
+        /* BUILD 1216: FX transformasi obstacle di
+           belakang hero juga di versus (badan bawah
+           tidak ke-cut sulur/mark pas overlap kolom
+           obstacle yg lagi berubah) */
         if (typeof drawHutanSkillFx === 'function' &&
             typeof hutanEquipped === 'function' &&
             hutanEquipped(pl.char)) {
@@ -19427,6 +19430,7 @@
               clamp(versusLaneH() / 430, 0.72, 0.90) *
               1.18, false);
         }
+        drawVersusBird(pl);
         /* 1183: pet bound skin tampil di lane versus
            (dulu versus tidak menggambar pet apa pun —
            Domba/Kursor/Tuyul/Botol ilang di versus walau
@@ -120867,6 +120871,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1216 — FIX BADAN BAWAH KE-CUT PAS SKILL AKTIF GANTI OBSTACLE, SEMUA SKIN (laporan Kathleen 2026-12-19 build real 1215: pas skill aktif ganti obstacle badan kebawah karakter ke cut; perintahnya benerin real semua skin): akar = FX skill skin yang mengubah obstacle (akar/sulur/LEAF MARK, tali IKAT GERBANG, field arus/defrag/updraft, gelombang DEKRI SINYAL, cakram SEGEL RODA TAKDIR, papan LEMPAR PAPAN ROH nancap) digambar SESUDAH hero, jadi pas hero overlap kolom obstacle yang lagi berubah, transformasi obstacle menimpa badan bawah hero dan kebaca ke-cut. Obstacle sendiri sudah di belakang hero; sekarang FX perubahannya ikut satu layer di belakang hero di solo + versus, semua karakter semua skin — badan hero selalu utuh di atas obstacle dan efek perubahannya. Mekanik, skill, cooldown, hitbox, harga klaim, dan pace tidak berubah.',
           '★ BUILD 1215 — STATE KOSONG DIBANGUN DARI AWAL, SISA CACHE LAMA DIBERSIHKAN TOTAL (laporan Kathleen 2026-12-19 build real 1214: masih ada cache lama, lewat obstacle warnanya biru, mati ada bubble biru; perintahnya bersihin semua state, copy hanya yang memang sesuai build-nya sesuai posisinya, build semua dari awal): update/state baru sekarang wajib kosong dari awal, bukan nempel copas build/skin lama. Semua antrian efek transien dikosongkan total tiap ganti karakter, equip/unequip skin, mulai run, mati, balik menu, dan mulai versus — cincin lewat obstacle (gapRings), bubble mati, ripples, tap khas, trail, particle, popup, ring, powerup, efek LEGEND/MYTHIC, soft particle, fallback frame hero skin sebelumnya, plus cache palette/world/rarity dibuang dan dibangun ulang hanya dari skin terpasang. Warna lewat obstacle dan bubble mati sekarang ikut palette skin terpasang, bukan biru generic/basic yang nyangkut dari skin sebelumnya. Yang sesuai build dan posisinya tetap persis: mekanik, skill, cooldown, harga klaim, pace, roster, skin, pet, dan world tidak berubah.',
           '★ BUILD 1214 — FIX CACHE SKIN SEMUA KARAKTER SEMUA SKIN DI REAL (screenshot Kathleen 2026-12-19 build real 1213: skin Suki MYTHIC Hutan Roh terpasang + dunia Hutan Roh, tapi hero KARAKTER masih Suki basic naik kuda api biru): akar = gate komposit kuda Suki di Karakter cuma mengecualikan Gerhana, Hutan Roh ketimpa kuda basic — sekarang komposit kuda HANYA basic + Raja Suki, skin Suki lain menggambar art skinnya sendiri. Sekalian audit cache semua skin semua karakter: preview karakter skin terpasang apa pun menggambar frame skinnya (Sinyal/Takdir/Hutan Roh/Dewa Lantai/Gerbang Data/Sungai tidak jatuh ke cycle basic lagi), fishbowl basic Iwak tidak nempel di kartu/list/preview skin Leviathan/Kapten/Dewa Sungai, frame basic sementara tidak pernah ke-cache sebagai art skin, popup penyelamat powerup ikut warna skin (bukan emas generic), deskripsi kartu skill Hutan Roh + Takdir dipendekkan biar kartu tidak nabrak nav/toast. In-game semua karakter semua skin dicek sisa cache generic-nya (hero/pet/world/powerup/palette/trail) lewat QA matrix portrait+landscape. Skill MYTHIC mesin karma yang tidak keluar in-game juga dibenerin: karmaCastState kehilangan parameter kind sehingga LEMPAR PAPAN ROH/SEGEL RODA TAKDIR/DEKRI SINYAL crash pas ditekan solo+versus — sekarang skill keluar dan CD jalan. Pet Milos LEGEND/MYTHIC muncul lagi di KARAKTER, label dunia browse ikut karakter yang dilihat, deskripsi skill panjang lain dipendekkan. State baru wajib kosong dari awal: sisa cast/run/skin lama tidak nempel ke state berikutnya, bukan copas cache build lama. Mekanik/skill/CD/harga klaim/pace tidak berubah.',
           '★ BUILD 1213 — SUKI MYTHIC HUTAN ROH RONGAWI + PACE BARU MASUK REAL (perintah Kathleen 2026-12-19 "done gas ke real" + "pace playtest masuk real juga", persis playtest yang dia approve): skin MYTHIC baru Suki Liar, klaim 5.000 total tempe di LIST SKIN Suki (bukan gacha). Suki terbang bawa papan Anti JMK 48 tua lumut tipis, TANPA pet. Tap swing papan shockwave daun tebal tanpa garis lengkung. Skill LEMPAR PAPAN ROH CD 11 manual: papan dilempar berputar nancap 3 obstacle berurutan, pas nancap papan nyala hijau daun jelas tulisan Anti JMK 48 tetap terbaca, sulur berduri melilit nahan papan, LEAF MARK + akar melebar gap 35% sebagai reaksi kontak, papan balik tertangkap tangan (tap selalu naik, tidak kebal, bukan auto-steer). World Hutan Roh Rongawi detail hidup tenang efek world mati, obstacle pohon roh/batu berlumut akar daun jamur shape benda. Poster death HD full-scene berframe standar MYTHIC, Suki berlutut papan jatuh dililit sulur. BERSIH CACHE EFEK GENERIC SEMUA SKIN: powerup ikut skin terpasang (Hutan Roh = PERISAI DAUN ROH hijau, bukan API BIRU KUDA basic), palette tema skin tier atas buat countdown/collect/ring/label, sisa trail/particle/popup/ring/powerup skin lama dibuang tiap ganti karakter, equip/unequip skin, mulai run, mati, balik menu, mulai versus — tidak ada lagi bubble/tulisan/lingkaran biru basic nyangkut di skin lain. PACE GLOBAL SEMUA KARAKTER: base speed turun 13,5%, bonus kecepatan per skor ikut turun, gravitasi 0,88x flap 0,94x — waktu antar-obstacle naik ~16%, tinggi arc tap tetap sama, versus ikut pace yang sama.',
@@ -122917,35 +122922,21 @@
           drawTrailFx();
           drawTapKhas(-1); /* di belakang hero, HUD/dial di atas */
         }
-        if (legendPetEquipped()) drawPet(); /* naga di belakang karakter: riding tanpa pop layer */
-          if (state !== 'characters' && state !== 'leaderboard' &&
-            state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
-            state !== 'achievements' && state !== 'ghostshare' &&
-            state !== 'story' && state !== 'storylore' &&
-            state !== 'trailshop' && state !== 'liga' &&
-            state !== 'profile' && state !== 'versus' &&
-            state !== 'versusselect' && state !== 'duelsetup' &&
-            state !== 'gacha' && state !== 'koleksi' &&
-            state !== 'kalender' &&
-            state !== 'season' && state !== 'komunitas' &&
-            state !== 'base' && state !== 'kartu' &&
-            state !== 'raid' && state !== 'jukebox' &&
-            state !== 'suara' &&
-            !(state === 'title' && menuTab !== 'beranda' &&
-              W <= playH * 1.15)) {
-            drawPolishHeroGlow();
-            drawBird();
-            drawAmbaRope(); /* tali tegang di depan hero+obstacle */
-          }
-        if (!legendPetEquipped()) drawPet();
+        /* BUILD 1216 (laporan Kathleen 2026-12-19: pas
+           skill aktif ganti obstacle badan kebawah
+           karakter ke-cut): FX skill skin yg mengubah
+           obstacle (akar/sulur/mark, tali ikat, field
+           arus/defrag/updraft, gelombang, cakram segel,
+           papan nancap) dulu digambar SESUDAH hero, jadi
+           pas hero overlap kolom obstacle yg lagi
+           berubah, transformasi obstacle menimpa badan
+           bawah hero dan kebaca ke-cut. Obstacle sendiri
+           sudah di belakang hero; sekarang FX
+           perubahannya ikut satu layer di belakang hero
+           semua skin semua karakter — badan hero selalu
+           utuh di atas obstacle + efek perubahannya.
+           Mekanik/skill/CD/hitbox tidak berubah. */
         if (heroFxOn) {
-          drawSetBonusFx();
-          drawPowerAura();
-          drawExpression();
-          drawReactiveFront();
-          drawParticles();
-          drawSoftParticles();
-          drawPolishRings();
           if (typeof drawMythicFx === 'function') {
             drawMythicFx();
           }
@@ -123009,6 +123000,36 @@
             drawBosFx();
           }
           drawWorldReactionFront();
+        }
+        if (legendPetEquipped()) drawPet(); /* naga di belakang karakter: riding tanpa pop layer */
+          if (state !== 'characters' && state !== 'leaderboard' &&
+            state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
+            state !== 'achievements' && state !== 'ghostshare' &&
+            state !== 'story' && state !== 'storylore' &&
+            state !== 'trailshop' && state !== 'liga' &&
+            state !== 'profile' && state !== 'versus' &&
+            state !== 'versusselect' && state !== 'duelsetup' &&
+            state !== 'gacha' && state !== 'koleksi' &&
+            state !== 'kalender' &&
+            state !== 'season' && state !== 'komunitas' &&
+            state !== 'base' && state !== 'kartu' &&
+            state !== 'raid' && state !== 'jukebox' &&
+            state !== 'suara' &&
+            !(state === 'title' && menuTab !== 'beranda' &&
+              W <= playH * 1.15)) {
+            drawPolishHeroGlow();
+            drawBird();
+            drawAmbaRope(); /* tali tegang di depan hero+obstacle */
+          }
+        if (!legendPetEquipped()) drawPet();
+        if (heroFxOn) {
+          drawSetBonusFx();
+          drawPowerAura();
+          drawExpression();
+          drawReactiveFront();
+          drawParticles();
+          drawSoftParticles();
+          drawPolishRings();
         }
         /* NYARIS! / +1 popups float up from the character */
         textLayer = 'overlay';
@@ -127803,7 +127824,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1215; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1216; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
