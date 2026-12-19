@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1214 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1215 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -912,7 +912,11 @@
           secondary: base.secondary, glow: base.glow,
           ink: base.ink, motif: base.motif,
           lightX: base.lightX, lightY: base.lightY,
-          accent: c && c.accent ? c.accent : base.primary,
+          /* accent ikut skin terpasang, BUKAN accent
+             basic karakter (Suki/Ambatron biru bocor
+             ke skin tema lain) */
+          accent: variant && variant.color
+            ? variant.color : base.primary,
           worldId: base.id || '', worldName: base.name || '',
           reaction: base.reaction || ''
         };
@@ -953,9 +957,23 @@
            run, mati, balik menu, mulai versus. */
         binaryTrail = []; bubbles = []; fxTrail = [];
         trailFx = []; particles = []; popups = [];
+        /* STATE KOSONG DARI AWAL (Kathleen 2026-12-19:
+           update/state baru wajib kosong dibangun dari
+           awal, bukan nempel copas build/skin lama):
+           SEMUA antrian efek transien dikosongkan,
+           termasuk gapRings cincin lewat obstacle,
+           ripples, dan tapKhasFx yang sebelumnya
+           lolos dan membawa warna skin lama. */
+        if (typeof gapRings !== 'undefined') gapRings = [];
+        if (typeof ripples !== 'undefined') ripples = [];
+        if (typeof tapKhasFx !== 'undefined') {
+          tapKhasFx = [];
+        }
         if (typeof legendFx !== 'undefined' && legendFx) {
           legendFx.rings = [];
           legendFx.entranceT = -1; legendFx.deathT = -1;
+          legendFx.deathX = 0; legendFx.deathY = 0;
+          legendFx.spawnT = 0;
           legendFx.flapT = 9; legendFx.popped = false;
           legendFx.goBurst = false;
         }
@@ -982,6 +1000,17 @@
         if (typeof lastValidHeroImg !== 'undefined') {
           lastValidHeroImg = {};
         }
+        /* palette/world/rarity dibangun ULANG dari awal
+           dari skin terpasang saat dibaca berikutnya,
+           bukan warisan cache skin/build sebelumnya */
+        if (typeof activeWorldConfig !== 'undefined' &&
+            activeWorldConfig) {
+          activeWorldConfig.key = '';
+        }
+        if (typeof rarityProfile !== 'undefined' &&
+            rarityProfile) {
+          rarityProfile.key = '';
+        }
       }
       function skinThemeAccent(c) {
         c = c || selectedChar;
@@ -989,6 +1018,25 @@
           ? variantFor(c) : null;
         return (v && v.color) || (c && c.accent) ||
           polishStyle().primary;
+      }
+      /* PALETTE EFEK SKIN TERPASANG (primary/secondary/
+         glow) dibangun dari data skin itu sendiri.
+         null = basic, pakai palette tema basic.
+         Dipakai pass obstacle/death/collect supaya
+         tidak ada warna basic/generik nyangkut. */
+      function skinFxCols(c) {
+        c = c || (typeof selectedChar !== 'undefined'
+                  ? selectedChar : null);
+        if (!c || typeof variantFor !== 'function') {
+          return null;
+        }
+        var v = variantFor(c);
+        if (!v) return null;
+        var st = typeof SKIN_THEME_STYLE !== 'undefined'
+          ? SKIN_THEME_STYLE[v.id] : null;
+        if (st) return [st.primary, st.secondary, st.glow];
+        if (v.color) return [v.color, v.color, v.color];
+        return null;
       }
       function polishQuality() {
         var q = clamp(typeof perfScale === 'number' ? perfScale : 1,
@@ -9454,7 +9502,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.19-cache-skin-semua-1214';
+      var BUILD_VERSION = '2026.12.19-state-kosong-1215';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -10600,7 +10648,7 @@
       var invulnT = 0; /* brief grace after a shield save */
       function clearPower() {
         power.kind = null; power.name = ''; power.t = 0; power.dur = 0;
-        power.shield = false;
+        power.shield = false; power.color = '#ffd166';
       }
       function activatePower() {
         var def = powerDef();
@@ -19009,8 +19057,10 @@
                 dailyProgress('gaps', 1, 'add');
               if (pl.afterburnerT > 0) pl.score += 1;
               scoredAny = true;
-              obstaclePassFx(pl.char.theme, ob, false);
-              burst(pl.x + 18, pl.y - 14, 6, pl.char.accent, 80, 0.4);
+              obstaclePassFx(obstacleThemeFor(pl.char), ob,
+                             false, pl.char);
+              burst(pl.x + 18, pl.y - 14, 6,
+                    skinThemePrimary(pl.char), 80, 0.4);
             }
             if (ob.x + ob.w < -70) pl.obstacles.splice(i, 1);
           }
@@ -19133,7 +19183,8 @@
         perfQualityReset(); /* panel pemenang kualitas penuh */
         died.forEach(function (pl) {
           pl.alive = false;
-          burst(pl.x, pl.y, 20, pl.char.accent, 180, 0.65);
+          burst(pl.x, pl.y, 20, skinThemePrimary(pl.char),
+                180, 0.65);
           burst(pl.x, pl.y, 10, CREAM, 150, 0.6);
         });
         sfxCrash();
@@ -47049,6 +47100,10 @@
         }
         saveGacha();
         rarityProfile.key = '';
+        /* equip/unequip dari koleksi/gacha = state baru
+           kosong dari awal juga (pintu ini sebelumnya
+           tidak membersihkan sisa efek skin lama) */
+        clearHeroFxResidue();
         /* equip = world config swap + presentasi rarity item:
            burst pool, flash/shake/hitstop/slowmo per tier,
            world bereaksi, audio rarity. Silent equip dari
@@ -69022,7 +69077,7 @@
              (Kathleen 2026-12-15) */
           burst(bird.x, bird.y, 22,
                 ratuCrash || congBasicDie ? '#eef6f0'
-                  : selectedChar.accent,
+                  : skinThemePrimary(),
                 190, 0.7);
           burst(bird.x, bird.y, 10,
                 ratuCrash ? '#9fd8cf'
@@ -69037,7 +69092,8 @@
           color: ratuCrash || congBasicDie ? '#eef6f0'
                  : polishStyle().primary,
           secondary: ratuCrash ? '#9fd8cf'
-                     : congBasicDie ? '#cfe8c0' : CORAL,
+                     : congBasicDie ? '#cfe8c0'
+                     : polishStyle().secondary,
           radius: 82,
           hitStop: 0.062, shake: 0.88,
           dirX: -0.85, dirY: bird.vy < 0 ? -0.45 : 0.65,
@@ -69085,9 +69141,24 @@
               emitHutanTrail(14, true);
             }
             burst(bird.x, bird.y, 14, skinThemePrimary(), 260, 0.85);
+          } else if (typeof legendTierEquipped ===
+                     'function' &&
+                     legendTierEquipped(selectedChar)) {
+            /* skin LEGEND/MYTHIC di luar daftar
+               legendKind lama (Signal/Takdir/Gerbang/
+               Samudra/Sungai/dst): mati pakai palette
+               skin sendiri, BUKAN fxBurst tema basic
+               (thruster/chat/binary biru bocor) */
+            var dieSkinCols = skinFxCols() ||
+              [skinThemePrimary(), polishStyle().secondary];
+            burst(bird.x, bird.y, 16, dieSkinCols[0],
+                  260, 0.85);
+            burst(bird.x, bird.y, 10, dieSkinCols[1],
+                  190, 0.7);
           } else {
             fxBurst();
-            burst(bird.x, bird.y, 14, selectedChar.accent, 260, 0.85);
+            burst(bird.x, bird.y, 14, skinThemeAccent(),
+                  260, 0.85);
           }
           emitSkinFx(16, true);
         }
@@ -69338,7 +69409,12 @@
           maxLife: burstMode ? 0.7 + Math.random() * 0.5
                              : 0.95 + Math.random() * 0.55,
           phase: Math.random() * Math.PI * 2,
-          alpha: 0.50 + Math.random() * 0.35
+          alpha: 0.50 + Math.random() * 0.35,
+          /* warna bubble dari skin terpasang (Dewa
+             Sungai hijau, Kapten/basic biru legit),
+             bukan biru hardcoded semua skin */
+          color: (typeof skinThemePrimary === 'function')
+            ? skinThemePrimary() : '#38bdf8'
         });
       }
       function emitBubble() {
@@ -71779,7 +71855,7 @@
             r: charDrawH() * birdScale * 0.16,
             age: 0, maxLife: 0.42,
             phase: Math.random() * Math.PI * 2, alpha: 0.85,
-            kind: 'tapring', color: selectedChar.accent });
+            kind: 'tapring', color: skinThemeAccent() });
           emitSkinFx(9, true);
         }
       }
@@ -91113,8 +91189,9 @@
               worldReact('score',
                          0.20 + equippedRarityProfile().tier * 0.045,
                          bird.x, bird.y);
-              obstaclePassFx(obstacleThemeNow(), ob, true);
-              burst(bird.x + charDrawW() * 0.4, bird.y - charDrawH() * 0.3, 7, selectedChar.accent, 90, 0.45);
+              obstaclePassFx(obstacleThemeNow(), ob, true,
+                             selectedChar);
+              burst(bird.x + charDrawW() * 0.4, bird.y - charDrawH() * 0.3, 7, skinThemePrimary(), 90, 0.45);
               /* threaded the edge without touching it: +1 bonus, once */
               if (!ob.tembusCrossed &&
                   ob.minClear <= clamp(hitR * 0.55, 8, 15) *
@@ -91336,7 +91413,7 @@
               }
               juice.walletT = 0.34;
               if (combo >= 2) juice.comboT = 0.34;
-              burst(col.x, col.y, 14, col.golden ? '#ffd166' : selectedChar.accent, 130, 0.55);
+              burst(col.x, col.y, 14, col.golden ? '#ffd166' : skinThemePrimary(), 130, 0.55);
               burst(col.x, col.y, 6, '#ffffff', 80, 0.4);
               if (col.golden || comboDouble || kliwonDouble) {
                 juiceImpact(col.x, col.y, {
@@ -91370,7 +91447,7 @@
                                             : '+' + colValue),
                             color: comboDouble ? '#ffd166'
                               : kliwonDouble ? '#ff9d8a'
-                              : (col.golden ? '#ffd166' : selectedChar.accent),
+                              : (col.golden ? '#ffd166' : skinThemePrimary()),
                             age: 0, maxLife: col.golden || kliwonDouble || comboDouble ? 1.1 : 0.8,
                             size: col.golden || kliwonDouble || comboDouble ? 20 : 17 });
               collectibles.splice(i, 1);
@@ -91530,7 +91607,27 @@
             deathFxTimer -= dt;
             if (deathFxTimer <= 0) {
               deathFxTimer = 0.07;
-              if (deadId === 'iwak-tempe') bubbleBurst();
+              if (deadId !== 'iwak-tempe' &&
+                  deadId !== 'ambatron' &&
+                  !(typeof hutanEquipped === 'function' &&
+                    hutanEquipped(selectedChar)) &&
+                  typeof variantFor === 'function' &&
+                  variantFor(selectedChar)) {
+                /* jatuh mati skin apa pun: serpih palette
+                   skin sendiri. Bukan bubble/thruster/
+                   binary biru basic (Gerhana/King Eja/
+                   Raja Prompt/Takdir/Signal dst). Iwak
+                   tetap bubble tapi warnanya ikut skin;
+                   Hutan Roh tetap daun hijau di bawah. */
+                var fallCols = skinFxCols() ||
+                  [skinThemePrimary()];
+                burst(bird.x - charDrawW() * birdScale * 0.2,
+                      bird.y, 3,
+                      fallCols[Math.floor(Math.random() *
+                                          fallCols.length)],
+                      110, 0.5);
+              }
+              else if (deadId === 'iwak-tempe') bubbleBurst();
               else if (deadId === 'king-fuad') {
                 if (Math.random() < 0.55) fxBurst(); /* jetpack sputters */
                 spawnFx(bird.x - charDrawW() * 0.42, bird.y, 'jetsmoke', true);
@@ -94635,54 +94732,61 @@
         return { half: last[1], center: last[2] };
       }
 
-      function obstacleThemeNow() {
+      function obstacleThemeFor(c) {
+        c = c || selectedChar;
+        if (!c) return 'vm';
         return (typeof hutanEquipped === 'function' &&
-                hutanEquipped(selectedChar))
+                hutanEquipped(c))
           ? 'hutanroh'
           : (typeof takdirEquipped === 'function' &&
-                takdirEquipped(selectedChar))
+                takdirEquipped(c))
           ? 'takdir'
           : (typeof sinyalEquipped === 'function' &&
-                sinyalEquipped(selectedChar))
+                sinyalEquipped(c))
           ? 'sinyal'
           : (typeof gerbangEquipped === 'function' &&
-                gerbangEquipped(selectedChar))
+                gerbangEquipped(c))
           ? 'gerbang'
           : (typeof bosEquipped === 'function' &&
-                bosEquipped(selectedChar))
+                bosEquipped(c))
           ? 'bos'
           : (typeof penjagaEquipped === 'function' &&
-                penjagaEquipped(selectedChar))
+                penjagaEquipped(c))
           ? 'penjaga'
           : (typeof rajaLantaiEquipped === 'function' &&
-                rajaLantaiEquipped(selectedChar))
+                rajaLantaiEquipped(c))
           ? 'raja-lantai'
           : (typeof bayanganEquipped === 'function' &&
-                bayanganEquipped(selectedChar))
+                bayanganEquipped(c))
           ? 'bayangan'
           : (typeof sungaiEquipped === 'function' &&
-                sungaiEquipped(selectedChar))
+                sungaiEquipped(c))
           ? 'sungai'
           : (typeof samudraEquipped === 'function' &&
-                samudraEquipped(selectedChar))
+                samudraEquipped(c))
           ? 'samudra'
           : (typeof arsitekEquipped === 'function' &&
-                arsitekEquipped(selectedChar))
+                arsitekEquipped(c))
           ? 'arsitek'
           : (typeof fajarEquipped === 'function' &&
-                fajarEquipped(selectedChar))
+                fajarEquipped(c))
           ? 'fajar'
           : (typeof penggembalaEquipped === 'function' &&
-                penggembalaEquipped(selectedChar))
+                penggembalaEquipped(c))
           ? 'penggembala'
           : (typeof tongkangEquipped === 'function' &&
-                tongkangEquipped(selectedChar)) ? 'tongkang'
-          : ratuKliwonEquipped(selectedChar) ? 'ratu'
-          : gerhanaEquipped(selectedChar) ? 'gerhana'
-          : putriBulanEquipped(selectedChar) ? 'putribulan'
-          : rajaKuburanEquipped(selectedChar) ? 'kuburan'
-          : leviathanEquipped(selectedChar) ? 'leviathan'
-          : legendWorldOn() ? 'legend' : selectedChar.theme;
+                tongkangEquipped(c)) ? 'tongkang'
+          : ratuKliwonEquipped(c) ? 'ratu'
+          : gerhanaEquipped(c) ? 'gerhana'
+          : putriBulanEquipped(c) ? 'putribulan'
+          : rajaKuburanEquipped(c) ? 'kuburan'
+          : leviathanEquipped(c) ? 'leviathan'
+          : legendKind(c) === 'king-eja' ? 'istana'
+          : legendKind(c) === 'raja-suki' ? 'hutan'
+          : legendKind(c) ? 'legend' : c.theme;
+      }
+      function obstacleThemeNow() {
+        return obstacleThemeFor(selectedChar);
       }
       function obstacleSeedOf(ob, isTop) {
         return (ob.seed || 0) + (isTop ? 0 : 7919);
@@ -94876,25 +94980,66 @@
         gerhana:  { cols: ['#ff2e2e', '#ff7a4a', '#e8dcc3'],
                     shape: 'glow', grav: -26, sway: 16,
                     tone: 466 },
-        takdir:   { cols: ['#10b981', '#f5b301', '#d1fae5'],
-                    shape: 'leaf', grav: 18, sway: 26,
+        takdir:   { cols: ['#8b7cf6', '#d9a45b', '#ddd6fe'],
+                    shape: 'rune', grav: -14, sway: 12,
                     tone: 784 },
+        sinyal:   { cols: ['#f5c451', '#22d3ee', '#f8fafc'],
+                    shape: 'data', glyphs: '01>',
+                    grav: -22, sway: 8, tone: 1318 },
+        bos:      { cols: ['#d9a93b', '#f8fafc', '#fde68a'],
+                    shape: 'glow', grav: -16, sway: 10,
+                    tone: 988 },
+        bayangan: { cols: ['#e8b84b', '#67e8f9', '#fde68a'],
+                    shape: 'rune', grav: -14, sway: 12,
+                    tone: 1046 },
+        sungai:   { cols: ['#10b981', '#a7f3d0', '#6ee7b7'],
+                    shape: 'bubble', grav: -30, sway: 10,
+                    tone: 587 },
+        samudra:  { cols: ['#38bdf8', '#f8fafc', '#bae6fd'],
+                    shape: 'bubble', grav: -30, sway: 10,
+                    tone: 587 },
+        fajar:    { cols: ['#ffb347', '#fff3d6', '#ffe9b8'],
+                    shape: 'ember', grav: -18, sway: 14,
+                    tone: 880 },
         hutanroh: { cols: ['#4ade80', '#a7f3d0', '#fde68a'],
                     shape: 'leaf', grav: 18, sway: 28,
                     tone: 740 },
       };
-      function themeFx(theme) { return THEME_FX[theme] || THEME_FX.vm; }
+      function themeFx(theme) {
+        if (THEME_FX[theme]) return THEME_FX[theme];
+        /* tema skin tak dikenal: palette dibangun dari
+           skin terpasang, JANGAN jatuh ke VM biru-cyan
+           (akar "lewatin obstacle warnanya biru") */
+        var cols = (typeof skinFxCols === 'function')
+          ? skinFxCols() : null;
+        var st = (typeof polishStyle === 'function')
+          ? polishStyle() : null;
+        return {
+          cols: cols || (st ? [st.primary, st.secondary,
+                                st.glow]
+                            : ['#f5c451', '#f8fafc',
+                               '#fde68a']),
+          shape: st && typeof motifParticleShape ===
+                 'function'
+            ? motifParticleShape(st.motif) : 'glow',
+          glyphs: st && typeof motifGlyph === 'function'
+            ? motifGlyph(st.motif) : '',
+          grav: -16, sway: 14, tone: 880
+        };
+      }
 
-      function spawnThemeParticle(theme, x, y, vx, vy, scale) {
+      function spawnThemeParticle(theme, x, y, vx, vy, scale,
+                                  colsOverride) {
         if (particles.length > 220) return;
         var fx = themeFx(theme);
+        var cols = colsOverride || fx.cols;
         var s = scale || 1;
         particles.push({
           x: x, y: y, vx: vx, vy: vy,
           r: (fx.shape === 'glyph' || fx.shape === 'note'
                 ? 9 + Math.random() * 6 : 2.4 + Math.random() * 3.4) * s,
           life: 0.9 + Math.random() * 0.9, maxLife: 1.6,
-          color: fx.cols[Math.floor(Math.random() * fx.cols.length)],
+          color: cols[Math.floor(Math.random() * cols.length)],
           shape: fx.shape, grav: fx.grav, sway: fx.sway,
           glyph: fx.glyphs
             ? fx.glyphs[Math.floor(Math.random() * fx.glyphs.length)] : '',
@@ -94950,28 +95095,38 @@
         var sp = currentSpeed();
         spawnThemeParticle(theme, pt.x, pt.y,
           -sp * (0.55 + Math.random() * 0.3) + pt.side * 14,
-          (Math.random() - 0.5) * 36 - 8, 0.9 + prox * 0.5);
+          (Math.random() - 0.5) * 36 - 8, 0.9 + prox * 0.5,
+          (typeof skinFxCols === 'function')
+            ? skinFxCols() : null);
         if (prox > 0.55 && Math.random() < 0.4) {
           var pt2 = obstacleEdgePoint(theme, best, !isTop, 160);
           spawnThemeParticle(theme, pt2.x, pt2.y,
-            -sp * 0.6 + pt2.side * 20, (Math.random() - 0.5) * 44, 1.1);
+            -sp * 0.6 + pt2.side * 20, (Math.random() - 0.5) * 44, 1.1,
+            (typeof skinFxCols === 'function')
+              ? skinFxCols() : null);
         }
       }
 
       /* lolos celah: cincin + semburan khas world dari kedua tepi
          celah + bunyi whoosh pendek bernada tema */
-      function obstaclePassFx(theme, ob, withSound) {
+      function obstaclePassFx(theme, ob, withSound, charOpt) {
         var fx = themeFx(theme);
+        /* warna lewat obstacle dari skin terpasang
+           pemain itu sendiri, bukan tema basic/generik */
+        var cols = (typeof skinFxCols === 'function')
+          ? (skinFxCols(charOpt || selectedChar) || fx.cols)
+          : fx.cols;
         var cx = ob.x + ob.w / 2;
         [ob.gapTop, ob.gapBottom].forEach(function (ey, idx) {
           gapRings.push({ x: cx, y: ey, r: 8, vr: 150,
                           life: 0.5, maxLife: 0.5,
-                          color: fx.cols[idx % fx.cols.length] });
+                          color: cols[idx % cols.length] });
           for (var i = 0; i < 7; i++) {
             spawnThemeParticle(theme,
               cx + (Math.random() - 0.5) * ob.w * 0.8, ey,
               -currentSpeed() * 0.35 + (Math.random() - 0.5) * 130,
-              (idx === 0 ? -1 : 1) * (30 + Math.random() * 80), 1.05);
+              (idx === 0 ? -1 : 1) * (30 + Math.random() * 80), 1.05,
+              cols);
           }
         });
         if (withSound) {
@@ -96438,13 +96593,12 @@
           }
         }
         ctx.restore();
-        /* garis rim persis di tepi celah, selebar siluet */
-        ctx.fillStyle = selectedChar.accent;
-        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 2.6 : edgeY,
-                     capHalf * 2, 2.6);
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        ctx.fillRect(capCx - capHalf, isTop ? edgeY - 1.1 : edgeY,
-                     capHalf * 2, 1.1);
+        /* TIDAK ADA garis rim/lit cap di tepi celah
+           (perintah Kathleen: glow obstacle dihapus
+           total tanpa pengganti; rim accent basic ini
+           sisa biru pas lewat obstacle semua skin).
+           Tepi celah dibaca dari cap tema obstacle
+           itu sendiri. */
       }
 
       /* rintangan yang masih jauh di luar layar tidak usah digambar
@@ -102975,7 +103129,7 @@
           ctx.imageSmoothingEnabled = true;
           ctx.globalAlpha = showAlpha;
         } else {
-          ctx.fillStyle = selectedChar.accent;
+          ctx.fillStyle = skinThemePrimary();
           ctx.beginPath(); ctx.arc(0, 0, hitR + 8, 0, Math.PI * 2); ctx.fill();
         }
         /* breathing bowl over the sprite (gameplay + menu preview) */
@@ -103363,9 +103517,11 @@
           var r = b.r * pop;
           var x = b.x + Math.sin(b.age * 5.2 + b.phase) * 2.4;
           ctx.globalAlpha = a;
-          ctx.fillStyle = 'rgba(165,220,255,0.16)';
+          ctx.fillStyle = b.color
+            ? hexA(b.color, 0.16) : 'rgba(165,220,255,0.16)';
           ctx.beginPath(); ctx.arc(x, b.y, r, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = 'rgba(205,238,255,0.80)';
+          ctx.strokeStyle = b.color
+            ? hexA(b.color, 0.80) : 'rgba(205,238,255,0.80)';
           ctx.lineWidth = 1.3;
           ctx.beginPath(); ctx.arc(x, b.y, r, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -113758,7 +113914,7 @@
           ? 'rgba(205,230,200,0.34)'
           : theme === 'graveyard'
           ? 'rgba(190,215,250,0.42)'
-          : hexA(selectedChar.accent, 0.45);
+          : hexA(skinThemePrimary(), 0.45);
         ctx.fillRect(0, y, W, 2);
         if (typeof takdirEquipped === 'function' &&
             takdirEquipped(selectedChar)) {
@@ -114604,7 +114760,8 @@
           ctx.font = '600 12px "IBM Plex Mono", monospace';
           ctx.textAlign = 'right';
           var barAccent = state === 'versus' && versus
-            ? versus.p1.char.accent : selectedChar.accent;
+            ? skinThemePrimary(versus.p1.char)
+            : skinThemePrimary();
           ctx.fillStyle = hexA(barAccent, 0.9);
           ctx.fillText(runLabel, W - 14, cy + 0.5);
         }
@@ -114658,7 +114815,7 @@
           var bh = 6 + (Math.sin(time * 5 + b * 1.7) * 0.5 + 0.5) *
                    (wh - 26) * (selectedChar.theme === 'vm' ? 0.45 + cpuHeat * 0.75 : 1);
           ctx.fillStyle = b === 3 ? 'rgba(255,122,107,0.9)'
-            : hexA(selectedChar.accent, 0.85);
+            : hexA(hudStyle.primary, 0.85);
           ctx.fillRect(barsX + b * 7, barsBase - bh, 4.5, bh);
         }
         ctx.font = '600 8px "IBM Plex Mono", monospace';
@@ -120710,6 +120867,7 @@
         drawPanel(page, 'APA YG BARU',
                   { y: titleY, size: titleSize });
         var items = [
+          '★ BUILD 1215 — STATE KOSONG DIBANGUN DARI AWAL, SISA CACHE LAMA DIBERSIHKAN TOTAL (laporan Kathleen 2026-12-19 build real 1214: masih ada cache lama, lewat obstacle warnanya biru, mati ada bubble biru; perintahnya bersihin semua state, copy hanya yang memang sesuai build-nya sesuai posisinya, build semua dari awal): update/state baru sekarang wajib kosong dari awal, bukan nempel copas build/skin lama. Semua antrian efek transien dikosongkan total tiap ganti karakter, equip/unequip skin, mulai run, mati, balik menu, dan mulai versus — cincin lewat obstacle (gapRings), bubble mati, ripples, tap khas, trail, particle, popup, ring, powerup, efek LEGEND/MYTHIC, soft particle, fallback frame hero skin sebelumnya, plus cache palette/world/rarity dibuang dan dibangun ulang hanya dari skin terpasang. Warna lewat obstacle dan bubble mati sekarang ikut palette skin terpasang, bukan biru generic/basic yang nyangkut dari skin sebelumnya. Yang sesuai build dan posisinya tetap persis: mekanik, skill, cooldown, harga klaim, pace, roster, skin, pet, dan world tidak berubah.',
           '★ BUILD 1214 — FIX CACHE SKIN SEMUA KARAKTER SEMUA SKIN DI REAL (screenshot Kathleen 2026-12-19 build real 1213: skin Suki MYTHIC Hutan Roh terpasang + dunia Hutan Roh, tapi hero KARAKTER masih Suki basic naik kuda api biru): akar = gate komposit kuda Suki di Karakter cuma mengecualikan Gerhana, Hutan Roh ketimpa kuda basic — sekarang komposit kuda HANYA basic + Raja Suki, skin Suki lain menggambar art skinnya sendiri. Sekalian audit cache semua skin semua karakter: preview karakter skin terpasang apa pun menggambar frame skinnya (Sinyal/Takdir/Hutan Roh/Dewa Lantai/Gerbang Data/Sungai tidak jatuh ke cycle basic lagi), fishbowl basic Iwak tidak nempel di kartu/list/preview skin Leviathan/Kapten/Dewa Sungai, frame basic sementara tidak pernah ke-cache sebagai art skin, popup penyelamat powerup ikut warna skin (bukan emas generic), deskripsi kartu skill Hutan Roh + Takdir dipendekkan biar kartu tidak nabrak nav/toast. In-game semua karakter semua skin dicek sisa cache generic-nya (hero/pet/world/powerup/palette/trail) lewat QA matrix portrait+landscape. Skill MYTHIC mesin karma yang tidak keluar in-game juga dibenerin: karmaCastState kehilangan parameter kind sehingga LEMPAR PAPAN ROH/SEGEL RODA TAKDIR/DEKRI SINYAL crash pas ditekan solo+versus — sekarang skill keluar dan CD jalan. Pet Milos LEGEND/MYTHIC muncul lagi di KARAKTER, label dunia browse ikut karakter yang dilihat, deskripsi skill panjang lain dipendekkan. State baru wajib kosong dari awal: sisa cast/run/skin lama tidak nempel ke state berikutnya, bukan copas cache build lama. Mekanik/skill/CD/harga klaim/pace tidak berubah.',
           '★ BUILD 1213 — SUKI MYTHIC HUTAN ROH RONGAWI + PACE BARU MASUK REAL (perintah Kathleen 2026-12-19 "done gas ke real" + "pace playtest masuk real juga", persis playtest yang dia approve): skin MYTHIC baru Suki Liar, klaim 5.000 total tempe di LIST SKIN Suki (bukan gacha). Suki terbang bawa papan Anti JMK 48 tua lumut tipis, TANPA pet. Tap swing papan shockwave daun tebal tanpa garis lengkung. Skill LEMPAR PAPAN ROH CD 11 manual: papan dilempar berputar nancap 3 obstacle berurutan, pas nancap papan nyala hijau daun jelas tulisan Anti JMK 48 tetap terbaca, sulur berduri melilit nahan papan, LEAF MARK + akar melebar gap 35% sebagai reaksi kontak, papan balik tertangkap tangan (tap selalu naik, tidak kebal, bukan auto-steer). World Hutan Roh Rongawi detail hidup tenang efek world mati, obstacle pohon roh/batu berlumut akar daun jamur shape benda. Poster death HD full-scene berframe standar MYTHIC, Suki berlutut papan jatuh dililit sulur. BERSIH CACHE EFEK GENERIC SEMUA SKIN: powerup ikut skin terpasang (Hutan Roh = PERISAI DAUN ROH hijau, bukan API BIRU KUDA basic), palette tema skin tier atas buat countdown/collect/ring/label, sisa trail/particle/popup/ring/powerup skin lama dibuang tiap ganti karakter, equip/unequip skin, mulai run, mati, balik menu, mulai versus — tidak ada lagi bubble/tulisan/lingkaran biru basic nyangkut di skin lain. PACE GLOBAL SEMUA KARAKTER: base speed turun 13,5%, bonus kecepatan per skor ikut turun, gravitasi 0,88x flap 0,94x — waktu antar-obstacle naik ~16%, tinggi arc tap tetap sama, versus ikut pace yang sama.',
           '★ BUILD 1212 — LORD REZA MYTHIC SOVEREIGN OF THE SIGNAL + SEPUH LEGEND PENJAGA TAKDIR MASUK REAL (perintah Kathleen 2026-12-19 "dah upload ke real"): Lord Reza MYTHIC klaim 5.000 total tempe di LIST SKIN Lord Reza — suit hitam-navy trim emas takhta black chrome aksen emas-cyan (violet cuma core/headset/efek, hero terbaca di world violet), tap SATU shockwave A cincin konsentrik cyan-putih-emas di bawah takhta tanpa kristal melayang tanpa cincin kecil di atas karakter, skill DEKRI SINYAL CD 11 tiga gelombang menghantam 3 gerbang berikutnya gap membuka 35% sebagai reaksi impact gate retak larut (tap selalu naik, tidak kebal, bukan auto-steer), pet eksklusif Camera Orb Mini emas-cyan-putih gede FETCH TEMPE CD 12 chip SIAP terbang terlihat tanpa teleport, world Penthouse Sinyal tenang efek world mati, obstacle holo gate/speaker pillar bergantian ujung bersih tanpa garis kotak. Sepuh LEGEND Penjaga Takdir klaim 2.500 total tempe di LIST SKIN Sepuh Sakti — skill SEGEL RODA TAKDIR CD 11 tiga cakram segel menghantam 3 gerbang berikutnya gap membuka 35% sebagai reaksi, trail jam pasir + gear bronze berputar + bulu gagak VM, pet eksklusif Gagak Takdir PUTAR BALIK TEMPE CD 12, world Menara Waktu tenang efek world mati, obstacle gerbang gear/monolit hourglass bergantian. FIX UPDATER: begitu download update beres game langsung nutup + buka sendiri masuk build baru — watcher latar tetap hidup habis tap NANTI/MAIN DULU dan sesudah timeout, swap file terdeteksi langsung diterapkan otomatis tanpa tap TERAPKAN, lagi main ditunda sampai balik menu, tidak download ulang, tidak keluar ke browser.',
@@ -124881,6 +125039,39 @@
             dtCap: 0.05
           };
         },
+        /* QA state kosong + warna efek skin (Kathleen
+           2026-12-19 cache lama biru): antrian efek,
+           warna gapRings/bubble terakhir, palette skin,
+           tema obstacle + cols pass-nya. */
+        qaFxState: function () {
+          var v = variantFor(selectedChar);
+          return {
+            state: state, charId: selectedChar.id,
+            variantId: v ? v.id : null,
+            obstacleTheme: obstacleThemeNow(),
+            passCols: skinFxCols() ||
+              themeFx(obstacleThemeNow()).cols,
+            skinPrimary: skinThemePrimary(),
+            counts: {
+              gapRings: gapRings.length,
+              bubbles: bubbles.length,
+              binaryTrail: binaryTrail.length,
+              fxTrail: fxTrail.length,
+              trailFx: trailFx.length,
+              particles: particles.length,
+              popups: popups.length,
+              ripples: ripples.length,
+              tapKhasFx: tapKhasFx.length,
+              soft: softParticleActiveCount
+            },
+            gapRingColors: gapRings.map(function (r) {
+              return r.color;
+            }),
+            bubbleColors: bubbles.map(function (b) {
+              return b.color || null;
+            })
+          };
+        },
         /* QA PERF (build 1171): frame time + tier governor
            semua state buat bukti optimasi, bukan klaim */
         qaPerf: function () {
@@ -127612,7 +127803,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1214; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1215; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
