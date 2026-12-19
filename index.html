@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
     <title>AMBALAMUSE</title>
-    <!-- AMBA_BUILD:1216 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
+    <!-- AMBA_BUILD:1217 -- naik bareng BUILD_VERSION + CURRENT_BUILD tiap publish; dibaca probe modal update -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -1345,6 +1345,31 @@
          Bake pakai ctx offscreen native (tanpa wrapper
          audit teks): teks world di dalam sprite tidak
          masuk audit bbox, HUD tetap di atasnya. */
+      /* BUILD 1217 (video Kathleen 2026-12-19: badan
+         hero ke-cut obstacle, papan dobel, obstacle
+         transparan): akar kelasnya state canvas bocor
+         antar frame/layer. Alpha/composite/filter/
+         shadow/dash sisa frame atau skin sebelumnya
+         bikin background + obstacle + hero digambar
+         semi-transparan di atas frame lama, jadi
+         obstacle lama meng-ghost menimpa badan hero,
+         papan lama kelihatan dobel, kolom obstacle
+         tembus. State gambar wajib kosong dari awal
+         tiap frame, tiap bake cache, sebelum obstacle
+         dan sebelum hero — semua karakter semua skin. */
+      function resetCanvasState(g) {
+        if (!g) return;
+        try { if (g.reset) g.reset(); } catch (e) {}
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        try { g.filter = 'none'; } catch (e) {}
+        g.shadowBlur = 0;
+        g.shadowColor = 'rgba(0,0,0,0)';
+        g.shadowOffsetX = 0;
+        g.shadowOffsetY = 0;
+        if (g.setLineDash) g.setLineDash([]);
+        g.lineDashOffset = 0;
+      }
       var bgCacheCanvas = null, bgCacheKey = '';
       var bgCacheFrame = -1, bgCacheOn = false;
       /* 1178: slot cache per permukaan (solo + lane
@@ -1453,9 +1478,11 @@
           var keepCtx = ctx, keepLayer = textLayer;
           ctx = g;
           textLayer = 'bg';
+          resetCanvasState(g);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, slot.canvas.width,
+                      slot.canvas.height);
           g.setTransform(ss, 0, 0, ss, 0, 0);
-          g.globalAlpha = 1;
-          g.shadowBlur = 0;
           try {
             drawBackground();
             drawPolishAmbientBack();
@@ -1545,11 +1572,10 @@
            bereaksi ke pemain */
         obFocus.x = ob.x - 150;
         obFocus.y = edgeY;
+        resetCanvasState(g);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, cv.width, cv.height);
         g.setTransform(ss, 0, 0, ss, -x0 * ss, -y0 * ss);
-        g.globalAlpha = 1;
-        g.shadowBlur = 0;
         try {
           drawObstacleLive(ob, isTop);
         } catch (obErr) {
@@ -9502,7 +9528,7 @@
          hints, first-run tutorial, in-game changelog, and an endgame rank +
          golden tempe layer. All of it persists in the same localStorage
          save family the wallet/best/unlocks already use. */
-      var BUILD_VERSION = '2026.12.19-skill-obstacle-hero-utuh-1216';
+      var BUILD_VERSION = '2026.12.19-canvas-state-kosong-1217';
       var DAILY_KEY = 'ambalamuse-daily-v1';
       var TUTORIAL_KEY = 'ambalamuse-tutorial-seen';
       var HINTS_KEY = 'ambalamuse-hints-seen';
@@ -19245,7 +19271,10 @@
         return { x: (W - cw) / 2, y: cy, w: cw, h: ch };
       }
       function drawVersusBird(pl) {
-        if (!pl.alive) ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = pl.alive ? 1 : 0.35;
+        ctx.globalCompositeOperation = 'source-over';
+        try { ctx.filter = 'none'; } catch (e) {}
+        ctx.shadowBlur = 0;
         withVersusPlayer(pl, function () {
           drawPolishHeroGlow();
           drawBird();
@@ -19300,6 +19329,10 @@
         playH = keepPlayH;
         ctx.restore();
         /* themed obstacles (absolute coords, clipped to the lane) */
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        try { ctx.filter = 'none'; } catch (e) {}
+        ctx.shadowBlur = 0;
         obFocus.x = pl.x; obFocus.y = pl.y;
         for (var i = 0; i < pl.obstacles.length; i++) {
           if (obstacleOffscreen(pl.obstacles[i])) {
@@ -36711,7 +36744,10 @@
            tidak ada papan dobel di tangan */
         var papanAway = typeof hutanPapanInHand ===
           'function' && typeof ability !== 'undefined' &&
-          ability && !hutanPapanInHand(ability) &&
+          ability && ability.karmaKind === 'hutan-papan' &&
+          ((ability.karmaT || 0) > 0 ||
+           (ability.karmaAfterT || 0) > 0) &&
+          !hutanPapanInHand(ability) &&
           (state === 'playing' || state === 'paused' ||
            state === 'versus' || state === 'dead');
         if (kind !== 'tap' && !papanAway) {
@@ -38249,23 +38285,18 @@
           ctx.shadowBlur = 0;
         }
         ctx.shadowColor = 'rgba(74,222,128,' +
-          (st.stuck ? 1 : 0.65) + ')';
+          (st.stuck ? 0.85 : 0.55) + ')';
         ctx.shadowBlur = ph * (st.stuck
-                               ? 0.34 + pulse * 0.10
-                               : 0.10);
+                               ? 0.14 + pulse * 0.04
+                               : 0.06);
         if (imgReady(HUTAN_PAPAN_IMG)) {
           /* anchor = tengah muka papan (0,62/0,34),
              gagang menjulur kiri-bawah nancap obstacle.
-             Pas nancap digambar DOBEL posisi persis
-             sama: silhouette glow makin pekat, muka +
-             tulisan tetap tajam terbaca. */
+             SATU papan saja (video Kathleen papan
+             dobel): glow dari halo + shadow tipis,
+             muka papan tidak digambar dua kali. */
           ctx.drawImage(HUTAN_PAPAN_IMG,
                         -pw * 0.62, -ph * 0.34, pw, ph);
-          if (st.stuck) {
-            ctx.shadowBlur = ph * (0.20 + pulse * 0.06);
-            ctx.drawImage(HUTAN_PAPAN_IMG,
-                          -pw * 0.62, -ph * 0.34, pw, ph);
-          }
           ctx.shadowBlur = 0;
           drawHutanPapanFx(-pw * 0.62, -ph * 0.34,
                            pw, ph, true);
@@ -122627,7 +122658,13 @@
         frameCounter++;
         obBakeBudget = state === 'versus' ? 2 : 1;
         textBeginFrame(); /* layer bg: world kalah dari teks UI */
+        resetCanvasState(ctx);
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        /* frame lama dibuang total: tidak ada ghost
+           obstacle/papan/hero frame sebelumnya yang
+           bisa menimpa badan hero frame ini */
+        ctx.fillStyle = '#071018';
+        ctx.fillRect(0, 0, W, H);
         /* 1180: hangatkan tekstur frame tap di strip atas
            (ditutup titlebar/strip menu di akhir draw) */
         if (countdown) warmRunFrames();
@@ -122856,7 +122893,10 @@
         drawRajaHorseBack();
         /* Ambalanak KABUT PENYAMARAN: obstacles go translucent */
         var fogOn = state === 'playing' && power.kind === 'fog' && power.t > 0;
-        if (fogOn) ctx.globalAlpha = 0.42;
+        ctx.globalAlpha = fogOn ? 0.42 : 1;
+        ctx.globalCompositeOperation = 'source-over';
+        try { ctx.filter = 'none'; } catch (e) {}
+        ctx.shadowBlur = 0;
         obFocus.x = bird.x; obFocus.y = bird.y;
         for (i = 0; i < (menuFxOff ? 0 : obstacles.length); i++) {
           var dob = obstacles[i];
@@ -123001,6 +123041,10 @@
           }
           drawWorldReactionFront();
         }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        try { ctx.filter = 'none'; } catch (e) {}
+        ctx.shadowBlur = 0;
         if (legendPetEquipped()) drawPet(); /* naga di belakang karakter: riding tanpa pop layer */
           if (state !== 'characters' && state !== 'leaderboard' &&
             state !== 'daily' && state !== 'tutorial' && state !== 'changelog' &&
@@ -127824,7 +127868,7 @@
     <script>
     (function () {
       'use strict';
-      var CURRENT_BUILD = 1216; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
+      var CURRENT_BUILD = 1217; /* naik bareng AMBA_BUILD + BUILD_VERSION + feed */
       var FEED_BASE = 'https://raw.githubusercontent.com/morphine27/ambalamuse/main/';
       /* Fallback ukuran asli kalau feed belum bawa indexBytes:
          GitHub API ngasih size byte asli file, bukan gzip. */
